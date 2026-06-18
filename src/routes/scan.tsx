@@ -475,31 +475,36 @@ function StatusBadge({ connected }: { connected: boolean }) {
 }
 
 /* ---------------- 2. Scan ---------------- */
-function ScanView({ onComplete }: { onComplete: () => void }) {
+function ScanView({ sources, onComplete }: { sources: Source[]; onComplete: () => void }) {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [done, setDone] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const filteredLogs = useMemo(
+    () => SCAN_LOGS.filter((l) => l.source === "system" || sources.includes(l.source as Source)),
+    [sources],
+  );
 
   useEffect(() => {
     let cancelled = false;
     let i = 0;
     const push = () => {
       if (cancelled) return;
-      if (i >= SCAN_LOGS.length) {
+      if (i >= filteredLogs.length) {
         setDone(true);
         setTimeout(() => !cancelled && onComplete(), 1800);
         return;
       }
       const now = new Date();
       const ts = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0").slice(0, 2)}`;
-      setLogs((prev) => [...prev, { ...SCAN_LOGS[i], ts }]);
+      setLogs((prev) => [...prev, { ...filteredLogs[i], ts }]);
       i++;
       const delay = 480 + Math.random() * 520;
       setTimeout(push, delay);
     };
     const t = setTimeout(push, 400);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [onComplete]);
+  }, [onComplete, filteredLogs]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
