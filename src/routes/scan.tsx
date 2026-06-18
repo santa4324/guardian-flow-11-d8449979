@@ -22,7 +22,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/scan")({
   head: () => ({
     meta: [
       { title: "Sentinel — Autonomous Security Agent" },
