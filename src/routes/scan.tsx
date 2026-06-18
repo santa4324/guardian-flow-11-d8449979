@@ -801,8 +801,48 @@ function SummaryCard({
 }
 
 /* ---------------- 4. Verify ---------------- */
-function VerifyView({ onRestart }: { onRestart: () => void }) {
-  const [tab, setTab] = useState<"supabase" | "vercel">("supabase");
+const VERIFY_TABS: Record<Source, { label: string; icon: typeof Database; title: string; link: { label: string; href: string }; steps: { title: string; body: string }[] }> = {
+  supabase: {
+    label: "Supabase",
+    icon: Database,
+    title: "Supabase — Confirm active policies",
+    link: { label: "Open Supabase Auth Settings", href: "https://app.supabase.com" },
+    steps: [
+      { title: "Open your project dashboard", body: "Go to app.supabase.com and select your project." },
+      { title: "Navigate to Authentication → Policies", body: "Find the 'profiles' table in the policy list." },
+      { title: "Confirm rls_fixer_select is active", body: "You should see a green 'Enabled' badge next to the policy. The rule reads: auth.uid() = user_id." },
+      { title: "Spot check other tables", body: "Repeat for 'orders' and 'payments' — each should show admin-only or owner-only policies." },
+    ],
+  },
+  github: {
+    label: "GitHub",
+    icon: Github,
+    title: "GitHub — Review the remediation PR",
+    link: { label: "Open Pull Request #482", href: "https://github.com" },
+    steps: [
+      { title: "Open the repository on github.com", body: "Navigate to the repo Sentinel scanned." },
+      { title: "Go to Pull Requests", body: "Find PR #482 opened by sentinel-bot." },
+      { title: "Review the diff in Checkout.tsx", body: "The inline STRIPE_SECRET_KEY is removed and replaced with process.env.STRIPE_SECRET_KEY." },
+      { title: "Merge to lock it in", body: "Once you've reviewed, merge the PR — Sentinel won't merge without your approval." },
+    ],
+  },
+  vercel: {
+    label: "Vercel",
+    icon: Cloud,
+    title: "Vercel — Confirm secured environment",
+    link: { label: "Open Vercel Project Settings", href: "https://vercel.com" },
+    steps: [
+      { title: "Open your project on vercel.com", body: "Select the project Sentinel connected." },
+      { title: "Go to Settings → Environment Variables", body: "You should see STRIPE_SECRET_KEY listed for Production with the value masked." },
+      { title: "Check the latest deployment", body: "Under Deployments, verify dpl_92ba is marked 'Ready' — this is the rebuild triggered after secret rotation." },
+      { title: "Inspect vercel.json", body: "CORS allowlist is now explicit — no more wildcard origins." },
+    ],
+  },
+};
+
+function VerifyView({ sources, onRestart }: { sources: Source[]; onRestart: () => void }) {
+  const available = sources.length > 0 ? sources : (Object.keys(VERIFY_TABS) as Source[]);
+  const [tab, setTab] = useState<Source>(available[0]);
 
   return (
     <section>
@@ -820,16 +860,14 @@ function VerifyView({ onRestart }: { onRestart: () => void }) {
 
       <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
         <div className="space-y-2 rounded-2xl border border-border/60 bg-surface/40 p-2 backdrop-blur-xl">
-          {[
-            { id: "supabase" as const, label: "Supabase", icon: Database },
-            { id: "vercel" as const,   label: "Vercel",   icon: Cloud },
-          ].map((t) => {
+          {available.map((id) => {
+            const t = VERIFY_TABS[id];
             const Icon = t.icon;
-            const active = tab === t.id;
+            const active = tab === id;
             return (
               <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
+                key={id}
+                onClick={() => setTab(id)}
                 className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-left text-sm transition-all ${
                   active
                     ? "bg-primary/12 text-foreground ring-1 ring-primary/35"
@@ -848,43 +886,14 @@ function VerifyView({ onRestart }: { onRestart: () => void }) {
 
         <div className="rounded-2xl border border-border/60 bg-surface/40 p-6 backdrop-blur-xl">
           <AnimatePresence mode="wait">
-            {tab === "supabase" ? (
-              <motion.div
-                key="supa"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-              >
-                <VerifySection
-                  title="Supabase — Confirm active policies"
-                  link={{ label: "Open Supabase Auth Settings", href: "#" }}
-                  steps={[
-                    { title: "Open your project dashboard", body: "Go to app.supabase.com and select your project." },
-                    { title: "Navigate to Authentication → Policies", body: "Find the 'profiles' table in the policy list." },
-                    { title: "Confirm rls_fixer_select is active", body: "You should see a green 'Enabled' badge next to the policy. The rule reads: auth.uid() = user_id." },
-                    { title: "Spot check other tables", body: "Repeat for 'orders' and 'payments' — each should show admin-only or owner-only policies." },
-                  ]}
-                />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="vercel"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-              >
-                <VerifySection
-                  title="Vercel — Confirm secured environment"
-                  link={{ label: "Open Vercel Project Settings", href: "#" }}
-                  steps={[
-                    { title: "Open your project on vercel.com", body: "Select the project Sentinel connected (acme/storefront)." },
-                    { title: "Go to Settings → Environment Variables", body: "You should see STRIPE_SECRET_KEY listed for Production with the value masked." },
-                    { title: "Check the latest deployment", body: "Under Deployments, verify dpl_92ba is marked 'Ready' — this is the rebuild triggered after secret rotation." },
-                    { title: "Review the diff in GitHub", body: "Open the PR Sentinel opened — Checkout.tsx no longer contains the inline key. Merge to lock it in." },
-                  ]}
-                />
-              </motion.div>
-            )}
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+            >
+              <VerifySection title={VERIFY_TABS[tab].title} link={VERIFY_TABS[tab].link} steps={VERIFY_TABS[tab].steps} />
+            </motion.div>
           </AnimatePresence>
         </div>
       </div>
