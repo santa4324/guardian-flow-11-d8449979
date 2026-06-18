@@ -619,14 +619,15 @@ function ScanView({ sources, onComplete }: { sources: Source[]; onComplete: () =
             <div className="mt-3 space-y-2.5">
               {CONNECTORS.map((c) => {
                 const Icon = c.icon;
+                const active = sources.includes(c.id);
                 return (
-                  <div key={c.id} className="flex items-center justify-between rounded-lg bg-background/40 p-2.5">
+                  <div key={c.id} className={`flex items-center justify-between rounded-lg p-2.5 ${active ? "bg-background/40" : "bg-background/20 opacity-50"}`}>
                     <div className="flex items-center gap-2.5">
                       <Icon className="h-4 w-4 text-muted-foreground" />
                       <span className="text-xs font-medium">{c.name}</span>
                     </div>
-                    <span className="font-mono text-[10px] text-primary">
-                      {done ? "secured" : "scanning…"}
+                    <span className={`font-mono text-[10px] ${active ? "text-primary" : "text-muted-foreground"}`}>
+                      {active ? (done ? "secured" : "scanning…") : "skipped"}
                     </span>
                   </div>
                 );
