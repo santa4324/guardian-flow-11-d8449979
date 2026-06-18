@@ -25,13 +25,14 @@ import {
 export const Route = createFileRoute("/scan")({
   head: () => ({
     meta: [
-      { title: "Sentinel — Autonomous Security Agent" },
-      { name: "description", content: "Connect your stack. Let the agent scan, patch, and verify your security posture autonomously." },
+      { title: "Run a Scan — Sentinel" },
+      { name: "description", content: "Connect any combination of your stack — Supabase, GitHub, Vercel — and let the agent scan, patch, and verify." },
     ],
   }),
   component: SentinelApp,
 });
 
+type Source = "supabase" | "github" | "vercel";
 type Step = "connect" | "scan" | "receipt" | "verify";
 
 type Connector = {
