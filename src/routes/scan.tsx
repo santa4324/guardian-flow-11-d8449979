@@ -253,12 +253,16 @@ function TopBar({ step }: { step: Step }) {
 function ConnectView({
   connected,
   setConnected,
+  anyConnected,
   allConnected,
+  connectedCount,
   onContinue,
 }: {
   connected: Record<string, boolean>;
   setConnected: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  anyConnected: boolean;
   allConnected: boolean;
+  connectedCount: number;
   onContinue: () => void;
 }) {
   return (
@@ -273,9 +277,9 @@ function ConnectView({
           <span className="text-gradient">Sentinel does the rest.</span>
         </h1>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-          Connect the three surfaces where security incidents actually happen.
-          The agent operates with least privilege and remediates inside atomic
-          transactions — no breaking changes, no surprises.
+          Connect one, two, or all three surfaces — whichever you've shipped so far.
+          Sentinel will only scan what you authorize, operates with least privilege,
+          and remediates inside atomic transactions.
         </p>
       </div>
 
@@ -299,26 +303,34 @@ function ConnectView({
         transition={{ delay: 0.4 }}
       >
         <div className="flex items-center gap-3">
-          <div className={`grid h-10 w-10 place-items-center rounded-xl ${allConnected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-            {allConnected ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+          <div className={`grid h-10 w-10 place-items-center rounded-xl ${anyConnected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+            {anyConnected ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
           </div>
           <div>
             <p className="text-sm font-medium">
-              {allConnected ? "All systems connected" : `${Object.values(connected).filter(Boolean).length} of 3 connected`}
+              {allConnected
+                ? "All three surfaces connected"
+                : anyConnected
+                ? `${connectedCount} of 3 connected — partial scan ready`
+                : "Connect at least one surface to begin"}
             </p>
             <p className="text-xs text-muted-foreground">
-              {allConnected ? "Sentinel is ready to perform a full surface scan." : "Connect all three to initialize the agent."}
+              {allConnected
+                ? "Sentinel will run a full surface scan."
+                : anyConnected
+                ? "You can scan now and add the others later."
+                : "Pick whichever surfaces are live — database only is fine."}
             </p>
           </div>
         </div>
 
         <button
-          disabled={!allConnected}
+          disabled={!anyConnected}
           onClick={onContinue}
           className="group relative inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] hover:shadow-[0_12px_36px_-10px_oklch(0.85_0.18_165/0.7)] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
         >
           <Zap className="h-4 w-4" />
-          Initialize Security Agent
+          {allConnected ? "Initialize Full Scan" : anyConnected ? `Scan ${connectedCount} surface${connectedCount > 1 ? "s" : ""}` : "Initialize Security Agent"}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </button>
       </motion.div>
