@@ -123,7 +123,12 @@ function SentinelApp() {
   const [step, setStep] = useState<Step>("connect");
   const [connected, setConnected] = useState<Record<string, boolean>>({});
 
-  const allConnected = CONNECTORS.every((c) => connected[c.id]);
+  const connectedSources = useMemo(
+    () => CONNECTORS.map((c) => c.id).filter((id) => connected[id]) as Source[],
+    [connected],
+  );
+  const anyConnected = connectedSources.length > 0;
+  const allConnected = connectedSources.length === CONNECTORS.length;
 
   return (
     <div className="min-h-screen text-foreground">
@@ -141,7 +146,9 @@ function SentinelApp() {
               <ConnectView
                 connected={connected}
                 setConnected={setConnected}
+                anyConnected={anyConnected}
                 allConnected={allConnected}
+                connectedCount={connectedSources.length}
                 onContinue={() => setStep("scan")}
               />
             </motion.div>
@@ -154,7 +161,7 @@ function SentinelApp() {
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             >
-              <ScanView onComplete={() => setStep("receipt")} />
+              <ScanView sources={connectedSources} onComplete={() => setStep("receipt")} />
             </motion.div>
           )}
           {step === "receipt" && (
@@ -165,7 +172,7 @@ function SentinelApp() {
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             >
-              <ReceiptView onVerify={() => setStep("verify")} />
+              <ReceiptView sources={connectedSources} onVerify={() => setStep("verify")} />
             </motion.div>
           )}
           {step === "verify" && (
@@ -176,7 +183,7 @@ function SentinelApp() {
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             >
-              <VerifyView onRestart={() => { setStep("connect"); setConnected({}); }} />
+              <VerifyView sources={connectedSources} onRestart={() => { setStep("connect"); setConnected({}); }} />
             </motion.div>
           )}
         </AnimatePresence>
