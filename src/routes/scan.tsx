@@ -83,38 +83,40 @@ const CONNECTORS: Connector[] = [
 type LogEntry = {
   ts: string;
   kind: "agent" | "alert" | "fix" | "info";
+  source: Source | "system";
   text: string;
 };
 
 const SCAN_LOGS: Omit<LogEntry, "ts">[] = [
-  { kind: "info",  text: "Session bootstrapped • agent_id=stnl_a4f9 • region=iad1" },
-  { kind: "agent", text: "Authenticating with Supabase service role…" },
-  { kind: "agent", text: "Scanning public schema for table permissions…" },
-  { kind: "alert", text: "Table 'profiles' has RLS disabled! Public write access exposed." },
-  { kind: "agent", text: "Generating custom authenticated user ownership policy…" },
-  { kind: "fix",   text: "Patched 'profiles' RLS inside atomic transaction." },
-  { kind: "agent", text: "Auditing 'orders' and 'payments' for anon SELECT grants…" },
-  { kind: "alert", text: "'orders' exposes anon SELECT on customer_email column." },
-  { kind: "fix",   text: "Revoked anon SELECT, added has_role(auth.uid(),'admin') policy." },
-  { kind: "agent", text: "Cloning repo acme-inc/web-app @ main (sha 8f2a1c4)…" },
-  { kind: "agent", text: "Scanning frontend codebase for hardcoded string constants…" },
-  { kind: "alert", text: "Found active Stripe Secret Key exposed in /components/Checkout.tsx!" },
-  { kind: "agent", text: "Moving key to secure Vercel Env Variables and triggering fresh production rebuild…" },
-  { kind: "fix",   text: "STRIPE_SECRET_KEY migrated • Vercel deployment dpl_92ba queued." },
-  { kind: "agent", text: "Rotating compromised credential via Stripe API…" },
-  { kind: "fix",   text: "Old Stripe key revoked. New key issued and synced to production." },
-  { kind: "agent", text: "Verifying CSP headers and CORS allowlist on vercel.json…" },
-  { kind: "fix",   text: "Tightened CORS — removed wildcard origin, added strict-origin-when-cross-origin." },
-  { kind: "info",  text: "All remediations committed atomically. Generating receipt…" },
+  { source: "system",   kind: "info",  text: "Session bootstrapped • agent_id=stnl_a4f9 • region=iad1" },
+  { source: "supabase", kind: "agent", text: "Authenticating with Supabase service role…" },
+  { source: "supabase", kind: "agent", text: "Scanning public schema for table permissions…" },
+  { source: "supabase", kind: "alert", text: "Table 'profiles' has RLS disabled! Public write access exposed." },
+  { source: "supabase", kind: "agent", text: "Generating custom authenticated user ownership policy…" },
+  { source: "supabase", kind: "fix",   text: "Patched 'profiles' RLS inside atomic transaction." },
+  { source: "supabase", kind: "agent", text: "Auditing 'orders' and 'payments' for anon SELECT grants…" },
+  { source: "supabase", kind: "alert", text: "'orders' exposes anon SELECT on customer_email column." },
+  { source: "supabase", kind: "fix",   text: "Revoked anon SELECT, added has_role(auth.uid(),'admin') policy." },
+  { source: "github",   kind: "agent", text: "Cloning repo acme-inc/web-app @ main (sha 8f2a1c4)…" },
+  { source: "github",   kind: "agent", text: "Scanning frontend codebase for hardcoded string constants…" },
+  { source: "github",   kind: "alert", text: "Found active Stripe Secret Key exposed in /components/Checkout.tsx!" },
+  { source: "github",   kind: "fix",   text: "Opened PR #482: removed inline key from Checkout.tsx." },
+  { source: "vercel",   kind: "agent", text: "Moving key to secure Vercel Env Variables and triggering fresh production rebuild…" },
+  { source: "vercel",   kind: "fix",   text: "STRIPE_SECRET_KEY migrated • Vercel deployment dpl_92ba queued." },
+  { source: "vercel",   kind: "agent", text: "Rotating compromised credential via Stripe API…" },
+  { source: "vercel",   kind: "fix",   text: "Old Stripe key revoked. New key issued and synced to production." },
+  { source: "vercel",   kind: "agent", text: "Verifying CSP headers and CORS allowlist on vercel.json…" },
+  { source: "vercel",   kind: "fix",   text: "Tightened CORS — removed wildcard origin, added strict-origin-when-cross-origin." },
+  { source: "system",   kind: "info",  text: "All remediations committed atomically. Generating receipt…" },
 ];
 
-const RECEIPT_ROWS = [
-  { id: "RLS-001", area: "Supabase", target: "public.profiles", before: "RLS Disabled", after: "RLS Enforced", fix: "Added owner-scope policy on auth.uid() = user_id" },
-  { id: "RLS-002", area: "Supabase", target: "public.orders",   before: "Anon SELECT", after: "Admin Only",   fix: "Revoked anon, applied has_role(uid,'admin') policy" },
-  { id: "RLS-003", area: "Supabase", target: "public.payments", before: "Public Read", after: "Owner Read",   fix: "Tightened SELECT to user_id = auth.uid()" },
-  { id: "SEC-014", area: "GitHub",   target: "Checkout.tsx",    before: "Key Exposed", after: "Env Secured",  fix: "Moved STRIPE_SECRET_KEY → Vercel encrypted env" },
-  { id: "SEC-015", area: "Stripe",   target: "sk_live_*",       before: "Compromised", after: "Rotated",      fix: "Revoked old key, issued sk_live_new via Stripe API" },
-  { id: "DEP-022", area: "Vercel",   target: "vercel.json",     before: "CORS: *",     after: "Strict CORS",  fix: "Replaced wildcard with explicit origin allowlist" },
+const RECEIPT_ROWS: { id: string; source: Source; area: string; target: string; before: string; after: string; fix: string }[] = [
+  { id: "RLS-001", source: "supabase", area: "Supabase", target: "public.profiles", before: "RLS Disabled", after: "RLS Enforced", fix: "Added owner-scope policy on auth.uid() = user_id" },
+  { id: "RLS-002", source: "supabase", area: "Supabase", target: "public.orders",   before: "Anon SELECT", after: "Admin Only",   fix: "Revoked anon, applied has_role(uid,'admin') policy" },
+  { id: "RLS-003", source: "supabase", area: "Supabase", target: "public.payments", before: "Public Read", after: "Owner Read",   fix: "Tightened SELECT to user_id = auth.uid()" },
+  { id: "SEC-014", source: "github",   area: "GitHub",   target: "Checkout.tsx",    before: "Key Exposed", after: "PR Opened",    fix: "PR #482 removes inline STRIPE_SECRET_KEY" },
+  { id: "SEC-015", source: "vercel",   area: "Vercel",   target: "STRIPE_SECRET_KEY", before: "Compromised", after: "Rotated",    fix: "Stored encrypted in Vercel env, old key revoked" },
+  { id: "DEP-022", source: "vercel",   area: "Vercel",   target: "vercel.json",     before: "CORS: *",     after: "Strict CORS",  fix: "Replaced wildcard with explicit origin allowlist" },
 ];
 
 function SentinelApp() {
