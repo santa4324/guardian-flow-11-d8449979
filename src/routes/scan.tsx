@@ -733,7 +733,7 @@ function ReceiptView({ sources, onVerify }: { sources: Source[]; onVerify: () =>
               </tr>
             </thead>
             <tbody>
-              {RECEIPT_ROWS.map((r, i) => (
+              {rows.map((r, i) => (
                 <motion.tr
                   key={r.id}
                   initial={{ opacity: 0, y: 8 }}
