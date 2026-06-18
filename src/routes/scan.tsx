@@ -684,7 +684,10 @@ function StatPill({
 }
 
 /* ---------------- 3. Receipt ---------------- */
-function ReceiptView({ onVerify }: { onVerify: () => void }) {
+function ReceiptView({ sources, onVerify }: { sources: Source[]; onVerify: () => void }) {
+  const rows = RECEIPT_ROWS.filter((r) => sources.includes(r.source));
+  const rlsCount = rows.filter((r) => r.source === "supabase").length;
+  const keyRotated = rows.filter((r) => /key|secret|stripe/i.test(r.target)).length;
   return (
     <section>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -695,7 +698,7 @@ function ReceiptView({ onVerify }: { onVerify: () => void }) {
           </div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Remediation Receipt</h1>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            A signed, atomic record of every change Sentinel made. Reproducible, reversible, auditable.
+            A signed, atomic record of every change Sentinel made across the {sources.length} surface{sources.length > 1 ? "s" : ""} you connected. Reproducible, reversible, auditable.
           </p>
         </div>
         <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
@@ -706,16 +709,16 @@ function ReceiptView({ onVerify }: { onVerify: () => void }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard icon={Database} value="3" label="RLS Tables Secured" tone="primary" />
-        <SummaryCard icon={KeyRound} value="1" label="Leaked API Key Rotated" tone="warning" />
-        <SummaryCard icon={ShieldCheck} value="6" label="Total Patches Applied" tone="accent" />
+        <SummaryCard icon={Database} value={String(rlsCount)} label="RLS Tables Secured" tone="primary" />
+        <SummaryCard icon={KeyRound} value={String(keyRotated)} label="Leaked Keys Rotated" tone="warning" />
+        <SummaryCard icon={ShieldCheck} value={String(rows.length)} label="Total Patches Applied" tone="accent" />
         <SummaryCard icon={FileCode} value="0" label="Codebases Broken" tone="primary" />
       </div>
 
       <div className="mt-8 overflow-hidden rounded-2xl border border-border/60 bg-surface/40 backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
-          <h2 className="text-sm font-semibold tracking-tight">Targeted Issues · 6 records</h2>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-primary">all resolved</span>
+          <h2 className="text-sm font-semibold tracking-tight">Targeted Issues · {rows.length} record{rows.length === 1 ? "" : "s"}</h2>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-primary">{rows.length === 0 ? "nothing to fix" : "all resolved"}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
