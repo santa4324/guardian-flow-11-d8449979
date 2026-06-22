@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Database,
   Github,
   Cloud,
   CheckCircle2,
-  Circle,
   ShieldCheck,
   ShieldAlert,
   Zap,
@@ -20,115 +20,134 @@ import {
   ExternalLink,
   Sparkles,
   ChevronRight,
+  Loader2,
+  AlertTriangle,
+  XCircle,
 } from "lucide-react";
+import {
+  scanSupabase,
+  applySupabaseFix,
+  type SupabaseFinding,
+} from "@/lib/supabase-scan.functions";
+import { scanGithub, type GithubFinding } from "@/lib/github-scan.functions";
+import { scanVercel, type VercelFinding } from "@/lib/vercel-scan.functions";
 
 export const Route = createFileRoute("/scan")({
   head: () => ({
     meta: [
       { title: "Run a Scan — Sentinel" },
-      { name: "description", content: "Connect any combination of your stack — Supabase, GitHub, Vercel — and let the agent scan, patch, and verify." },
+      {
+        name: "description",
+        content:
+          "Connect Supabase, GitHub, or Vercel. Sentinel finds security issues, asks before fixing, and shows you what changed.",
+      },
     ],
   }),
   component: SentinelApp,
 });
 
-type Source = "supabase" | "github" | "vercel";
-type Step = "connect" | "scan" | "receipt" | "verify";
+/* ------------------------------------------------------------------ */
+/*  Types                                                              */
+/* ------------------------------------------------------------------ */
 
-type Connector = {
-  id: "supabase" | "github" | "vercel";
-  name: string;
-  subtitle: string;
-  icon: typeof Database;
-  fields: { label: string; placeholder: string; type?: string }[];
-  accent: string;
+type Source = "supabase" | "github" | "vercel";
+type Step = "connect" | "scan" | "confirm" | "apply" | "receipt" | "verify";
+
+type SupabaseCreds = { connectionString: string };
+type GithubCreds = { token: string; repo: string };
+type VercelCreds = { token: string; projectId: string; teamId: string };
+
+type Creds = {
+  supabase?: SupabaseCreds;
+  github?: GithubCreds;
+  vercel?: VercelCreds;
 };
 
-const CONNECTORS: Connector[] = [
-  {
-    id: "supabase",
-    name: "Supabase Database",
-    subtitle: "Read schema, audit RLS, patch policies",
-    icon: Database,
-    accent: "from-emerald-400/30 to-teal-400/10",
-    fields: [
-      { label: "Project URL", placeholder: "https://xyzcompany.supabase.co" },
-      { label: "Service Role Key", placeholder: "eyJhbGciOi...", type: "password" },
-    ],
-  },
-  {
-    id: "github",
-    name: "GitHub Repository",
-    subtitle: "Scan codebase for secrets & misconfigurations",
-    icon: Github,
-    accent: "from-violet-400/30 to-fuchsia-400/10",
-    fields: [
-      { label: "Repository", placeholder: "acme-inc/web-app" },
-      { label: "Personal Access Token", placeholder: "ghp_xxxxxxxxxxxx", type: "password" },
-    ],
-  },
-  {
-    id: "vercel",
-    name: "Vercel Deployment",
-    subtitle: "Rotate env vars, trigger secure rebuilds",
-    icon: Cloud,
-    accent: "from-sky-400/30 to-indigo-400/10",
-    fields: [
-      { label: "Team / Project Slug", placeholder: "acme/storefront" },
-      { label: "Vercel API Token", placeholder: "vrcl_xxxxxxxxxxxx", type: "password" },
-    ],
-  },
-];
+type ScanResult = {
+  supabase?: { findings: SupabaseFinding[]; scannedTables: number };
+  github?: { findings: GithubFinding[]; scannedFiles: number; repo: string };
+  vercel?: { findings: VercelFinding[]; scannedEnvs: number; projectId: string };
+  errors: Record<string, string>;
+};
+
+// Per-finding decisions
+type Decision =
+  | { kind: "skip" }
+  | { kind: "apply"; optionId: string }; // for supabase
+type Decisions = Record<string, Decision>;
 
 type LogEntry = {
   ts: string;
-  kind: "agent" | "alert" | "fix" | "info";
+  kind: "agent" | "alert" | "fix" | "info" | "error";
   source: Source | "system";
   text: string;
 };
 
-const SCAN_LOGS: Omit<LogEntry, "ts">[] = [
-  { source: "system",   kind: "info",  text: "Session bootstrapped • agent_id=stnl_a4f9 • region=iad1" },
-  { source: "supabase", kind: "agent", text: "Authenticating with Supabase service role…" },
-  { source: "supabase", kind: "agent", text: "Scanning public schema for table permissions…" },
-  { source: "supabase", kind: "alert", text: "Table 'profiles' has RLS disabled! Public write access exposed." },
-  { source: "supabase", kind: "agent", text: "Generating custom authenticated user ownership policy…" },
-  { source: "supabase", kind: "fix",   text: "Patched 'profiles' RLS inside atomic transaction." },
-  { source: "supabase", kind: "agent", text: "Auditing 'orders' and 'payments' for anon SELECT grants…" },
-  { source: "supabase", kind: "alert", text: "'orders' exposes anon SELECT on customer_email column." },
-  { source: "supabase", kind: "fix",   text: "Revoked anon SELECT, added has_role(auth.uid(),'admin') policy." },
-  { source: "github",   kind: "agent", text: "Cloning repo acme-inc/web-app @ main (sha 8f2a1c4)…" },
-  { source: "github",   kind: "agent", text: "Scanning frontend codebase for hardcoded string constants…" },
-  { source: "github",   kind: "alert", text: "Found active Stripe Secret Key exposed in /components/Checkout.tsx!" },
-  { source: "github",   kind: "fix",   text: "Opened PR #482: removed inline key from Checkout.tsx." },
-  { source: "vercel",   kind: "agent", text: "Moving key to secure Vercel Env Variables and triggering fresh production rebuild…" },
-  { source: "vercel",   kind: "fix",   text: "STRIPE_SECRET_KEY migrated • Vercel deployment dpl_92ba queued." },
-  { source: "vercel",   kind: "agent", text: "Rotating compromised credential via Stripe API…" },
-  { source: "vercel",   kind: "fix",   text: "Old Stripe key revoked. New key issued and synced to production." },
-  { source: "vercel",   kind: "agent", text: "Verifying CSP headers and CORS allowlist on vercel.json…" },
-  { source: "vercel",   kind: "fix",   text: "Tightened CORS — removed wildcard origin, added strict-origin-when-cross-origin." },
-  { source: "system",   kind: "info",  text: "All remediations committed atomically. Generating receipt…" },
+type ApplyResult = {
+  findingId: string;
+  source: Source;
+  target: string;
+  before: string;
+  after: string;
+  status: "applied" | "skipped" | "failed";
+  detail: string;
+};
+
+/* ------------------------------------------------------------------ */
+/*  Connector metadata                                                 */
+/* ------------------------------------------------------------------ */
+
+const CONNECTORS = [
+  {
+    id: "supabase" as const,
+    name: "Supabase Database",
+    subtitle: "Real RLS audit + auto-fix via Postgres",
+    icon: Database,
+    accent: "from-emerald-400/30 to-teal-400/10",
+  },
+  {
+    id: "github" as const,
+    name: "GitHub Repository",
+    subtitle: "Scan repo files for leaked secrets",
+    icon: Github,
+    accent: "from-violet-400/30 to-fuchsia-400/10",
+  },
+  {
+    id: "vercel" as const,
+    name: "Vercel Deployment",
+    subtitle: "Audit environment variables",
+    icon: Cloud,
+    accent: "from-sky-400/30 to-indigo-400/10",
+  },
 ];
 
-const RECEIPT_ROWS: { id: string; source: Source; area: string; target: string; before: string; after: string; fix: string }[] = [
-  { id: "RLS-001", source: "supabase", area: "Supabase", target: "public.profiles", before: "RLS Disabled", after: "RLS Enforced", fix: "Added owner-scope policy on auth.uid() = user_id" },
-  { id: "RLS-002", source: "supabase", area: "Supabase", target: "public.orders",   before: "Anon SELECT", after: "Admin Only",   fix: "Revoked anon, applied has_role(uid,'admin') policy" },
-  { id: "RLS-003", source: "supabase", area: "Supabase", target: "public.payments", before: "Public Read", after: "Owner Read",   fix: "Tightened SELECT to user_id = auth.uid()" },
-  { id: "SEC-014", source: "github",   area: "GitHub",   target: "Checkout.tsx",    before: "Key Exposed", after: "PR Opened",    fix: "PR #482 removes inline STRIPE_SECRET_KEY" },
-  { id: "SEC-015", source: "vercel",   area: "Vercel",   target: "STRIPE_SECRET_KEY", before: "Compromised", after: "Rotated",    fix: "Stored encrypted in Vercel env, old key revoked" },
-  { id: "DEP-022", source: "vercel",   area: "Vercel",   target: "vercel.json",     before: "CORS: *",     after: "Strict CORS",  fix: "Replaced wildcard with explicit origin allowlist" },
-];
+/* ------------------------------------------------------------------ */
+/*  Root                                                               */
+/* ------------------------------------------------------------------ */
 
 function SentinelApp() {
   const [step, setStep] = useState<Step>("connect");
-  const [connected, setConnected] = useState<Record<string, boolean>>({});
+  const [creds, setCreds] = useState<Creds>({});
+  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [decisions, setDecisions] = useState<Decisions>({});
+  const [applyResults, setApplyResults] = useState<ApplyResult[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
 
-  const connectedSources = useMemo(
-    () => CONNECTORS.map((c) => c.id).filter((id) => connected[id]) as Source[],
-    [connected],
+  const sources = useMemo(
+    () => (Object.keys(creds) as Source[]).filter((s) => !!creds[s]),
+    [creds],
   );
-  const anyConnected = connectedSources.length > 0;
-  const allConnected = connectedSources.length === CONNECTORS.length;
+
+  const pushLog = (l: Omit<LogEntry, "ts">) => {
+    const now = new Date();
+    const ts =
+      String(now.getHours()).padStart(2, "0") +
+      ":" +
+      String(now.getMinutes()).padStart(2, "0") +
+      ":" +
+      String(now.getSeconds()).padStart(2, "0");
+    setLogs((p) => [...p, { ...l, ts }]);
+  };
 
   return (
     <div className="min-h-screen text-foreground">
@@ -136,55 +155,81 @@ function SentinelApp() {
       <main className="mx-auto max-w-7xl px-6 pb-24 pt-10 sm:px-8">
         <AnimatePresence mode="wait">
           {step === "connect" && (
-            <motion.div
-              key="connect"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            >
+            <Motion key="connect">
               <ConnectView
-                connected={connected}
-                setConnected={setConnected}
-                anyConnected={anyConnected}
-                allConnected={allConnected}
-                connectedCount={connectedSources.length}
-                onContinue={() => setStep("scan")}
+                creds={creds}
+                setCreds={setCreds}
+                sources={sources}
+                onContinue={() => {
+                  setLogs([]);
+                  setScanResult(null);
+                  setDecisions({});
+                  setApplyResults([]);
+                  setStep("scan");
+                }}
               />
-            </motion.div>
+            </Motion>
           )}
           {step === "scan" && (
-            <motion.div
-              key="scan"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <ScanView sources={connectedSources} onComplete={() => setStep("receipt")} />
-            </motion.div>
+            <Motion key="scan">
+              <ScanView
+                creds={creds}
+                sources={sources}
+                logs={logs}
+                pushLog={pushLog}
+                onDone={(r) => {
+                  setScanResult(r);
+                  setStep("confirm");
+                }}
+              />
+            </Motion>
+          )}
+          {step === "confirm" && scanResult && (
+            <Motion key="confirm">
+              <ConfirmView
+                scanResult={scanResult}
+                decisions={decisions}
+                setDecisions={setDecisions}
+                onCancel={() => setStep("connect")}
+                onProceed={() => setStep("apply")}
+              />
+            </Motion>
+          )}
+          {step === "apply" && scanResult && (
+            <Motion key="apply">
+              <ApplyView
+                creds={creds}
+                scanResult={scanResult}
+                decisions={decisions}
+                logs={logs}
+                pushLog={pushLog}
+                onDone={(results) => {
+                  setApplyResults(results);
+                  setStep("receipt");
+                }}
+              />
+            </Motion>
           )}
           {step === "receipt" && (
-            <motion.div
-              key="receipt"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <ReceiptView sources={connectedSources} onVerify={() => setStep("verify")} />
-            </motion.div>
+            <Motion key="receipt">
+              <ReceiptView
+                results={applyResults}
+                sources={sources}
+                onVerify={() => setStep("verify")}
+              />
+            </Motion>
           )}
           {step === "verify" && (
-            <motion.div
-              key="verify"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <VerifyView sources={connectedSources} onRestart={() => { setStep("connect"); setConnected({}); }} />
-            </motion.div>
+            <Motion key="verify">
+              <VerifyView
+                sources={sources}
+                results={applyResults}
+                onRestart={() => {
+                  setStep("connect");
+                  setCreds({});
+                }}
+              />
+            </Motion>
           )}
         </AnimatePresence>
       </main>
@@ -192,13 +237,32 @@ function SentinelApp() {
   );
 }
 
-/* ---------------- Top Bar ---------------- */
+function Motion({ children, ...rest }: { children: React.ReactNode; key?: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -16 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      {...rest}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Top bar                                                            */
+/* ------------------------------------------------------------------ */
+
 function TopBar({ step }: { step: Step }) {
   const steps: { id: Step; label: string }[] = [
     { id: "connect", label: "Connect" },
-    { id: "scan",    label: "Scan & Fix" },
+    { id: "scan", label: "Scan" },
+    { id: "confirm", label: "Review" },
+    { id: "apply", label: "Apply" },
     { id: "receipt", label: "Receipt" },
-    { id: "verify",  label: "Verify" },
+    { id: "verify", label: "Verify" },
   ];
   const idx = steps.findIndex((s) => s.id === step);
 
@@ -208,11 +272,12 @@ function TopBar({ step }: { step: Step }) {
         <div className="flex items-center gap-2.5">
           <div className="relative grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <ShieldCheck className="h-4.5 w-4.5" strokeWidth={2.5} />
-            <span className="absolute inset-0 rounded-lg ring-1 ring-primary/40" />
           </div>
           <div className="leading-tight">
             <p className="text-sm font-semibold tracking-tight">Sentinel</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Autonomous Agent</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+              Autonomous Agent
+            </p>
           </div>
         </div>
 
@@ -223,15 +288,23 @@ function TopBar({ step }: { step: Step }) {
             return (
               <div
                 key={s.id}
-                className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all ${
                   active
-                    ? "bg-primary text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)]"
+                    ? "bg-primary text-primary-foreground"
                     : done
-                    ? "text-foreground/80"
-                    : "text-muted-foreground"
+                      ? "text-foreground/80"
+                      : "text-muted-foreground"
                 }`}
               >
-                <span className={`grid h-4 w-4 place-items-center rounded-full text-[10px] ${active ? "bg-primary-foreground/20" : done ? "bg-primary/20 text-primary" : "bg-muted"}`}>
+                <span
+                  className={`grid h-4 w-4 place-items-center rounded-full text-[10px] ${
+                    active
+                      ? "bg-primary-foreground/20"
+                      : done
+                        ? "bg-primary/20 text-primary"
+                        : "bg-muted"
+                  }`}
+                >
                   {done ? <CheckCircle2 className="h-3 w-3" /> : i + 1}
                 </span>
                 {s.label}
@@ -249,51 +322,55 @@ function TopBar({ step }: { step: Step }) {
   );
 }
 
-/* ---------------- 1. Connect ---------------- */
+/* ------------------------------------------------------------------ */
+/*  1. Connect                                                         */
+/* ------------------------------------------------------------------ */
+
 function ConnectView({
-  connected,
-  setConnected,
-  anyConnected,
-  allConnected,
-  connectedCount,
+  creds,
+  setCreds,
+  sources,
   onContinue,
 }: {
-  connected: Record<string, boolean>;
-  setConnected: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  anyConnected: boolean;
-  allConnected: boolean;
-  connectedCount: number;
+  creds: Creds;
+  setCreds: React.Dispatch<React.SetStateAction<Creds>>;
+  sources: Source[];
   onContinue: () => void;
 }) {
+  const count = sources.length;
   return (
     <section>
       <div className="mb-12 max-w-2xl">
         <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/60 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
           <Sparkles className="h-3 w-3 text-primary" />
-          Step 01 · Onboarding
+          Step 01 · Connect
         </div>
         <h1 className="text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
           Link your stack.<br />
-          <span className="text-gradient">Sentinel does the rest.</span>
+          <span className="text-gradient">Sentinel reads, you approve, we fix.</span>
         </h1>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-          Connect one, two, or all three surfaces — whichever you've shipped so far.
-          Sentinel will only scan what you authorize, operates with least privilege,
-          and remediates inside atomic transactions.
+          Credentials stay in this browser session — they are sent to our backend
+          only to run the scan and aren't stored. Refresh the page and they're gone.
         </p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        {CONNECTORS.map((c, i) => (
-          <ConnectorCard
-            key={c.id}
-            connector={c}
-            connected={!!connected[c.id]}
-            onConnect={() => setConnected((p) => ({ ...p, [c.id]: true }))}
-            onDisconnect={() => setConnected((p) => ({ ...p, [c.id]: false }))}
-            delay={i * 0.08}
-          />
-        ))}
+        <SupabaseCard
+          value={creds.supabase}
+          onSave={(v) => setCreds((c) => ({ ...c, supabase: v }))}
+          onClear={() => setCreds((c) => ({ ...c, supabase: undefined }))}
+        />
+        <GithubCard
+          value={creds.github}
+          onSave={(v) => setCreds((c) => ({ ...c, github: v }))}
+          onClear={() => setCreds((c) => ({ ...c, github: undefined }))}
+        />
+        <VercelCard
+          value={creds.vercel}
+          onSave={(v) => setCreds((c) => ({ ...c, vercel: v }))}
+          onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
+        />
       </div>
 
       <motion.div
@@ -303,34 +380,36 @@ function ConnectView({
         transition={{ delay: 0.4 }}
       >
         <div className="flex items-center gap-3">
-          <div className={`grid h-10 w-10 place-items-center rounded-xl ${anyConnected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-            {anyConnected ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+          <div
+            className={`grid h-10 w-10 place-items-center rounded-xl ${
+              count > 0
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {count > 0 ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
           </div>
           <div>
             <p className="text-sm font-medium">
-              {allConnected
-                ? "All three surfaces connected"
-                : anyConnected
-                ? `${connectedCount} of 3 connected — partial scan ready`
-                : "Connect at least one surface to begin"}
+              {count === 0
+                ? "Connect at least one surface to begin"
+                : `${count} of 3 connected — ${count === 3 ? "full" : "partial"} scan ready`}
             </p>
             <p className="text-xs text-muted-foreground">
-              {allConnected
-                ? "Sentinel will run a full surface scan."
-                : anyConnected
-                ? "You can scan now and add the others later."
-                : "Pick whichever surfaces are live — database only is fine."}
+              Sentinel only touches the surfaces you authorize.
             </p>
           </div>
         </div>
 
         <button
-          disabled={!anyConnected}
+          disabled={count === 0}
           onClick={onContinue}
-          className="group relative inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] hover:shadow-[0_12px_36px_-10px_oklch(0.85_0.18_165/0.7)] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+          className="group relative inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
         >
           <Zap className="h-4 w-4" />
-          {allConnected ? "Initialize Full Scan" : anyConnected ? `Scan ${connectedCount} surface${connectedCount > 1 ? "s" : ""}` : "Initialize Security Agent"}
+          {count === 0
+            ? "Awaiting credentials"
+            : `Scan ${count} surface${count > 1 ? "s" : ""}`}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </button>
       </motion.div>
@@ -338,39 +417,27 @@ function ConnectView({
   );
 }
 
-function ConnectorCard({
+function CardShell({
   connector,
   connected,
-  onConnect,
-  onDisconnect,
-  delay,
+  onClear,
+  children,
 }: {
-  connector: Connector;
+  connector: (typeof CONNECTORS)[number];
   connected: boolean;
-  onConnect: () => void;
-  onDisconnect: () => void;
-  delay: number;
+  onClear: () => void;
+  children: React.ReactNode;
 }) {
   const Icon = connector.icon;
-  const [busy, setBusy] = useState(false);
-
-  const handleConnect = (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setTimeout(() => {
-      setBusy(false);
-      onConnect();
-    }, 900);
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      className="group relative overflow-hidden rounded-2xl border border-border/60 bg-surface/60 p-6 backdrop-blur-xl transition-all hover:border-border"
+      className="group relative overflow-hidden rounded-2xl border border-border/60 bg-surface/60 p-6 backdrop-blur-xl"
     >
-      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60 ${connector.accent}`} />
+      <div
+        className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60 ${connector.accent}`}
+      />
       <div className="relative">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
@@ -385,75 +452,16 @@ function ConnectorCard({
           <StatusBadge connected={connected} />
         </div>
 
-        <AnimatePresence mode="wait">
-          {!connected ? (
-            <motion.form
-              key="form"
-              onSubmit={handleConnect}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="mt-6 space-y-3"
-            >
-              {connector.fields.map((f) => (
-                <div key={f.label}>
-                  <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    {f.label}
-                  </label>
-                  <input
-                    type={f.type ?? "text"}
-                    placeholder={f.placeholder}
-                    className="w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 font-mono text-[12.5px] placeholder:text-muted-foreground/60 focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    required
-                  />
-                </div>
-              ))}
-              <button
-                type="submit"
-                disabled={busy}
-                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground disabled:opacity-60"
-              >
-                {busy ? (
-                  <>
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    Authenticating…
-                  </>
-                ) : (
-                  <>Authorize {connector.name.split(" ")[0]}</>
-                )}
-              </button>
-            </motion.form>
-          ) : (
-            <motion.div
-              key="ok"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="mt-6 rounded-xl border border-primary/30 bg-primary/5 p-4"
-            >
-              <div className="flex items-center gap-2 text-xs font-medium text-primary">
-                <CheckCircle2 className="h-4 w-4" />
-                Authorized • token validated
-              </div>
-              <dl className="mt-3 grid grid-cols-2 gap-2 font-mono text-[11px]">
-                <div className="rounded-md bg-background/60 p-2">
-                  <dt className="text-muted-foreground">scope</dt>
-                  <dd>read · write</dd>
-                </div>
-                <div className="rounded-md bg-background/60 p-2">
-                  <dt className="text-muted-foreground">latency</dt>
-                  <dd>42ms</dd>
-                </div>
-              </dl>
-              <button
-                onClick={onDisconnect}
-                className="mt-3 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-              >
-                Disconnect
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="mt-6">{children}</div>
+
+        {connected && (
+          <button
+            onClick={onClear}
+            className="mt-3 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            Disconnect
+          </button>
+        )}
       </div>
     </motion.div>
   );
@@ -462,59 +470,334 @@ function ConnectorCard({
 function StatusBadge({ connected }: { connected: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider transition-all ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider ${
         connected
           ? "bg-primary/15 text-primary ring-1 ring-primary/30"
           : "bg-muted/60 text-muted-foreground ring-1 ring-border/60"
       }`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-primary animate-pulse-dot" : "bg-muted-foreground/60"}`} />
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-primary animate-pulse-dot" : "bg-muted-foreground/60"}`}
+      />
       {connected ? "Connected" : "Disconnected"}
     </span>
   );
 }
 
-/* ---------------- 2. Scan ---------------- */
-function ScanView({ sources, onComplete }: { sources: Source[]; onComplete: () => void }) {
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [done, setDone] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  const filteredLogs = useMemo(
-    () => SCAN_LOGS.filter((l) => l.source === "system" || sources.includes(l.source as Source)),
-    [sources],
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      {children}
+    </label>
   );
+}
+function FieldHint({ children }: { children: React.ReactNode }) {
+  return <p className="mt-1 text-[10.5px] text-muted-foreground/80">{children}</p>;
+}
+const inputClass =
+  "w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 font-mono text-[12.5px] placeholder:text-muted-foreground/60 focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20";
+
+function SupabaseCard({
+  value,
+  onSave,
+  onClear,
+}: {
+  value?: SupabaseCreds;
+  onSave: (v: SupabaseCreds) => void;
+  onClear: () => void;
+}) {
+  const [s, setS] = useState(value?.connectionString ?? "");
+  const c = CONNECTORS[0];
+  if (value) {
+    return (
+      <CardShell connector={c} connected onClear={onClear}>
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
+          <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Connection string saved in
+          session.
+        </div>
+      </CardShell>
+    );
+  }
+  return (
+    <CardShell connector={c} connected={false} onClear={onClear}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({ connectionString: s.trim() });
+        }}
+        className="space-y-3"
+      >
+        <div>
+          <FieldLabel>Postgres Connection String</FieldLabel>
+          <textarea
+            value={s}
+            onChange={(e) => setS(e.target.value)}
+            placeholder="postgresql://postgres.xxx:[YOUR-PASSWORD]@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
+            rows={3}
+            className={inputClass}
+            required
+          />
+          <FieldHint>
+            Supabase Dashboard → Project Settings → Database → Connection string (URI). Use
+            the <strong>direct connection</strong> string with your DB password.
+          </FieldHint>
+        </div>
+        <button
+          type="submit"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground"
+        >
+          Save credentials
+        </button>
+      </form>
+    </CardShell>
+  );
+}
+
+function GithubCard({
+  value,
+  onSave,
+  onClear,
+}: {
+  value?: GithubCreds;
+  onSave: (v: GithubCreds) => void;
+  onClear: () => void;
+}) {
+  const [repo, setRepo] = useState(value?.repo ?? "");
+  const [token, setToken] = useState(value?.token ?? "");
+  const c = CONNECTORS[1];
+  if (value) {
+    return (
+      <CardShell connector={c} connected onClear={onClear}>
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
+          <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Ready to scan{" "}
+          <span className="font-mono">{value.repo}</span>
+        </div>
+      </CardShell>
+    );
+  }
+  return (
+    <CardShell connector={c} connected={false} onClear={onClear}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({ repo: repo.trim(), token: token.trim() });
+        }}
+        className="space-y-3"
+      >
+        <div>
+          <FieldLabel>Repository</FieldLabel>
+          <input
+            value={repo}
+            onChange={(e) => setRepo(e.target.value)}
+            placeholder="owner/repo"
+            className={inputClass}
+            required
+            pattern="[\w.-]+/[\w.-]+"
+          />
+        </div>
+        <div>
+          <FieldLabel>Personal Access Token</FieldLabel>
+          <input
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            type="password"
+            placeholder="ghp_..."
+            className={inputClass}
+            required
+          />
+          <FieldHint>
+            Needs <strong>Contents: read</strong> scope (fine-grained) or{" "}
+            <strong>repo</strong> (classic).
+          </FieldHint>
+        </div>
+        <button
+          type="submit"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background hover:bg-foreground"
+        >
+          Save credentials
+        </button>
+      </form>
+    </CardShell>
+  );
+}
+
+function VercelCard({
+  value,
+  onSave,
+  onClear,
+}: {
+  value?: VercelCreds;
+  onSave: (v: VercelCreds) => void;
+  onClear: () => void;
+}) {
+  const [token, setToken] = useState(value?.token ?? "");
+  const [projectId, setProjectId] = useState(value?.projectId ?? "");
+  const [teamId, setTeamId] = useState(value?.teamId ?? "");
+  const c = CONNECTORS[2];
+  if (value) {
+    return (
+      <CardShell connector={c} connected onClear={onClear}>
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
+          <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Project{" "}
+          <span className="font-mono">{value.projectId}</span> queued
+        </div>
+      </CardShell>
+    );
+  }
+  return (
+    <CardShell connector={c} connected={false} onClear={onClear}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({
+            token: token.trim(),
+            projectId: projectId.trim(),
+            teamId: teamId.trim(),
+          });
+        }}
+        className="space-y-3"
+      >
+        <div>
+          <FieldLabel>Project ID or Name</FieldLabel>
+          <input
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+            placeholder="prj_xxx or my-project"
+            className={inputClass}
+            required
+          />
+        </div>
+        <div>
+          <FieldLabel>API Token</FieldLabel>
+          <input
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            type="password"
+            placeholder="vrcl_..."
+            className={inputClass}
+            required
+          />
+        </div>
+        <div>
+          <FieldLabel>Team ID (optional)</FieldLabel>
+          <input
+            value={teamId}
+            onChange={(e) => setTeamId(e.target.value)}
+            placeholder="team_xxx"
+            className={inputClass}
+          />
+        </div>
+        <button
+          type="submit"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background hover:bg-foreground"
+        >
+          Save credentials
+        </button>
+      </form>
+    </CardShell>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  2. Scan                                                            */
+/* ------------------------------------------------------------------ */
+
+function ScanView({
+  creds,
+  sources,
+  logs,
+  pushLog,
+  onDone,
+}: {
+  creds: Creds;
+  sources: Source[];
+  logs: LogEntry[];
+  pushLog: (l: Omit<LogEntry, "ts">) => void;
+  onDone: (r: ScanResult) => void;
+}) {
+  const scanSupabaseFn = useServerFn(scanSupabase);
+  const scanGithubFn = useServerFn(scanGithub);
+  const scanVercelFn = useServerFn(scanVercel);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const startedRef = useRef(false);
 
   useEffect(() => {
-    let cancelled = false;
-    let i = 0;
-    const push = () => {
-      if (cancelled) return;
-      if (i >= filteredLogs.length) {
-        setDone(true);
-        setTimeout(() => !cancelled && onComplete(), 1800);
-        return;
-      }
-      const now = new Date();
-      const ts = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0").slice(0, 2)}`;
-      setLogs((prev) => [...prev, { ...filteredLogs[i], ts }]);
-      i++;
-      const delay = 480 + Math.random() * 520;
-      setTimeout(push, delay);
-    };
-    const t = setTimeout(push, 400);
-    return () => { cancelled = true; clearTimeout(t); };
-  }, [onComplete, filteredLogs]);
+    if (startedRef.current) return;
+    startedRef.current = true;
+
+    const result: ScanResult = { errors: {} };
+    pushLog({ kind: "info", source: "system", text: `Agent online · scanning ${sources.length} surface(s)…` });
+
+    Promise.allSettled([
+      creds.supabase
+        ? (async () => {
+            pushLog({ kind: "agent", source: "supabase", text: "Connecting to Postgres over TLS…" });
+            const r = await scanSupabaseFn({ data: creds.supabase! });
+            pushLog({ kind: "agent", source: "supabase", text: `Inspected ${r.scannedTables} table(s) in public schema.` });
+            if (r.findings.length === 0) {
+              pushLog({ kind: "fix", source: "supabase", text: "No RLS issues found. Nice." });
+            } else {
+              for (const f of r.findings) {
+                pushLog({ kind: "alert", source: "supabase", text: `${f.id} ${f.message}` });
+              }
+            }
+            result.supabase = r;
+          })()
+        : Promise.resolve(),
+      creds.github
+        ? (async () => {
+            pushLog({ kind: "agent", source: "github", text: `Cloning tree of ${creds.github!.repo}…` });
+            const r = await scanGithubFn({ data: creds.github! });
+            pushLog({ kind: "agent", source: "github", text: `Scanned ${r.scannedFiles} text file(s) on ${r.defaultBranch}.` });
+            if (r.findings.length === 0) {
+              pushLog({ kind: "fix", source: "github", text: "No leaked credentials detected." });
+            } else {
+              for (const f of r.findings) {
+                pushLog({ kind: "alert", source: "github", text: `${f.id} ${f.pattern} in ${f.path}:${f.line} (${f.match})` });
+              }
+            }
+            result.github = r;
+          })()
+        : Promise.resolve(),
+      creds.vercel
+        ? (async () => {
+            pushLog({ kind: "agent", source: "vercel", text: `Listing env vars for ${creds.vercel!.projectId}…` });
+            const r = await scanVercelFn({ data: creds.vercel! });
+            pushLog({ kind: "agent", source: "vercel", text: `Inspected ${r.scannedEnvs} env var(s).` });
+            if (r.findings.length === 0) {
+              pushLog({ kind: "fix", source: "vercel", text: "No risky env vars found." });
+            } else {
+              for (const f of r.findings) {
+                pushLog({ kind: "alert", source: "vercel", text: `${f.id} ${f.message}` });
+              }
+            }
+            result.vercel = r;
+          })()
+        : Promise.resolve(),
+    ]).then((settled) => {
+      const surfaces: Source[] = ["supabase", "github", "vercel"];
+      settled.forEach((s, i) => {
+        if (s.status === "rejected") {
+          const src = surfaces[i];
+          const msg = String(s.reason?.message ?? s.reason ?? "Unknown error");
+          result.errors[src] = msg;
+          pushLog({ kind: "error", source: src, text: msg });
+        }
+      });
+      pushLog({ kind: "info", source: "system", text: "Scan complete — awaiting your approval to apply fixes." });
+      setTimeout(() => onDone(result), 900);
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [logs]);
 
-  const stats = useMemo(() => {
-    const alerts = logs.filter((l) => l.kind === "alert").length;
-    const fixes = logs.filter((l) => l.kind === "fix").length;
-    return { alerts, fixes, total: logs.length };
-  }, [logs]);
+  const stats = {
+    total: logs.length,
+    alerts: logs.filter((l) => l.kind === "alert").length,
+    errors: logs.filter((l) => l.kind === "error").length,
+  };
 
   return (
     <section>
@@ -522,142 +805,103 @@ function ScanView({ sources, onComplete }: { sources: Source[]; onComplete: () =
         <div>
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-primary">
             <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
-            Step 02 · Agent Active
+            Step 02 · Read-Only Scan
           </div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Live scan in progress<span className="animate-caret text-primary">_</span>
+            Reading your stack<span className="animate-caret text-primary">_</span>
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Sentinel is enumerating your stack, identifying exposures, and patching atomically.
+            Nothing is being modified — we're inspecting tables, files, and env vars.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <StatPill icon={Activity} label="Events" value={stats.total} />
           <StatPill icon={ShieldAlert} label="Findings" value={stats.alerts} tone="danger" />
-          <StatPill icon={ShieldCheck} label="Patched" value={stats.fixes} tone="success" />
+          {stats.errors > 0 && (
+            <StatPill icon={XCircle} label="Errors" value={stats.errors} tone="danger" />
+          )}
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-        {/* Terminal */}
-        <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-[oklch(0.13_0.02_260)] shadow-2xl">
-          <div className="flex items-center justify-between border-b border-border/40 bg-background/40 px-4 py-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.68_0.25_18)]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.82_0.17_75)]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.78_0.18_155)]" />
-              <span className="ml-3 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-                <Terminal className="h-3 w-3" />
-                sentinel-agent — ssh stnl_a4f9@iad1
-              </span>
-            </div>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-              {done ? "complete" : "streaming"}
-            </span>
-          </div>
-
-          <div ref={scrollRef} className="relative max-h-[520px] min-h-[520px] overflow-y-auto p-4 font-mono text-[12.5px] leading-[1.7]">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" style={{ animation: "scan-line 6s linear infinite", position: "absolute" }} />
-            {logs.length === 0 && (
-              <div className="text-muted-foreground/60">$ initializing agent runtime…</div>
-            )}
-            {logs.map((l, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, x: -6 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.25 }}
-                className="flex gap-3"
-              >
-                <span className="shrink-0 text-muted-foreground/50">{l.ts}</span>
-                <LogLine entry={l} />
-              </motion.div>
-            ))}
-            {!done && (
-              <div className="mt-1 flex items-center gap-2 text-muted-foreground/70">
-                <span className="inline-block h-3 w-2 animate-caret bg-primary" />
-              </div>
-            )}
-            {done && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="mt-4 rounded-lg border border-primary/40 bg-primary/10 p-3 text-primary"
-              >
-                ✓ Scan complete — generating remediation receipt…
-              </motion.div>
-            )}
-          </div>
-        </div>
-
-        {/* Side panel */}
-        <aside className="space-y-4">
-          <div className="rounded-2xl border border-border/60 bg-surface/60 p-5 backdrop-blur-xl">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Agent Plan</p>
-            <ul className="mt-3 space-y-2.5 text-sm">
-              {[
-                { label: "Enumerate Supabase schema", on: stats.total > 1 },
-                { label: "Audit RLS policies", on: stats.total > 4 },
-                { label: "Scan repo for secrets", on: stats.total > 9 },
-                { label: "Rotate exposed credentials", on: stats.total > 13 },
-                { label: "Harden CORS / CSP", on: stats.total > 16 },
-              ].map((s) => (
-                <li key={s.label} className="flex items-center gap-2.5">
-                  {s.on ? (
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                  ) : (
-                    <Circle className="h-4 w-4 text-muted-foreground/50" />
-                  )}
-                  <span className={s.on ? "text-foreground" : "text-muted-foreground"}>{s.label}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="rounded-2xl border border-border/60 bg-surface/60 p-5 backdrop-blur-xl">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Live Surface</p>
-            <div className="mt-3 space-y-2.5">
-              {CONNECTORS.map((c) => {
-                const Icon = c.icon;
-                const active = sources.includes(c.id);
-                return (
-                  <div key={c.id} className={`flex items-center justify-between rounded-lg p-2.5 ${active ? "bg-background/40" : "bg-background/20 opacity-50"}`}>
-                    <div className="flex items-center gap-2.5">
-                      <Icon className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-xs font-medium">{c.name}</span>
-                    </div>
-                    <span className={`font-mono text-[10px] ${active ? "text-primary" : "text-muted-foreground"}`}>
-                      {active ? (done ? "secured" : "scanning…") : "skipped"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </aside>
-      </div>
+      <Terminal_ scrollRef={scrollRef} logs={logs} />
     </section>
   );
 }
 
+function Terminal_({
+  scrollRef,
+  logs,
+  done,
+}: {
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  logs: LogEntry[];
+  done?: boolean;
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-[oklch(0.13_0.02_260)] shadow-2xl">
+      <div className="flex items-center justify-between border-b border-border/40 bg-background/40 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.68_0.25_18)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.82_0.17_75)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.78_0.18_155)]" />
+          <span className="ml-3 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <Terminal className="h-3 w-3" />
+            sentinel-agent — live
+          </span>
+        </div>
+        <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          {done ? "complete" : "streaming"}
+        </span>
+      </div>
+      <div
+        ref={scrollRef}
+        className="relative max-h-[520px] min-h-[420px] overflow-y-auto p-4 font-mono text-[12.5px] leading-[1.7]"
+      >
+        {logs.length === 0 && (
+          <div className="text-muted-foreground/60">$ initializing agent runtime…</div>
+        )}
+        {logs.map((l, i) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex gap-3"
+          >
+            <span className="shrink-0 text-muted-foreground/50">{l.ts}</span>
+            <LogLine entry={l} />
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function LogLine({ entry }: { entry: LogEntry }) {
-  if (entry.kind === "alert") {
+  if (entry.kind === "alert")
     return (
       <span className="text-[oklch(0.78_0.22_22)]">
-        🚨 <span className="font-semibold">[Alert]</span> {entry.text}
+        🚨 <span className="font-semibold">[Finding]</span> {entry.text}
       </span>
     );
-  }
-  if (entry.kind === "fix") {
+  if (entry.kind === "fix")
     return (
       <span className="text-primary">
-        🛡️ <span className="font-semibold">[Fixed]</span> {entry.text}
+        🛡️ <span className="font-semibold">[OK]</span> {entry.text}
       </span>
     );
-  }
-  if (entry.kind === "info") {
-    return <span className="text-muted-foreground">ℹ <span className="font-semibold">[Info]</span> {entry.text}</span>;
-  }
+  if (entry.kind === "error")
+    return (
+      <span className="text-[oklch(0.78_0.22_22)]">
+        ✖ <span className="font-semibold">[Error]</span> {entry.text}
+      </span>
+    );
+  if (entry.kind === "info")
+    return (
+      <span className="text-muted-foreground">
+        ℹ <span className="font-semibold">[Info]</span> {entry.text}
+      </span>
+    );
   return (
     <span className="text-foreground/85">
       ⚡ <span className="font-semibold text-accent">[Agent]</span> {entry.text}
@@ -666,59 +910,465 @@ function LogLine({ entry }: { entry: LogEntry }) {
 }
 
 function StatPill({
-  icon: Icon, label, value, tone = "default",
+  icon: Icon,
+  label,
+  value,
+  tone = "default",
 }: {
-  icon: typeof Activity; label: string; value: number; tone?: "default" | "success" | "danger";
+  icon: typeof Activity;
+  label: string;
+  value: number;
+  tone?: "default" | "success" | "danger";
 }) {
   const colors =
-    tone === "success" ? "text-primary border-primary/30 bg-primary/10"
-    : tone === "danger" ? "text-[oklch(0.78_0.22_22)] border-[oklch(0.68_0.25_18/0.3)] bg-[oklch(0.68_0.25_18/0.08)]"
-    : "text-foreground border-border/60 bg-surface/60";
+    tone === "success"
+      ? "text-primary border-primary/30 bg-primary/10"
+      : tone === "danger"
+        ? "text-[oklch(0.78_0.22_22)] border-[oklch(0.68_0.25_18/0.3)] bg-[oklch(0.68_0.25_18/0.08)]"
+        : "text-foreground border-border/60 bg-surface/60";
   return (
     <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${colors}`}>
       <Icon className="h-3.5 w-3.5" />
-      <span className="text-[10px] font-medium uppercase tracking-wider opacity-80">{label}</span>
+      <span className="text-[10px] font-medium uppercase tracking-wider opacity-80">
+        {label}
+      </span>
       <span className="font-mono text-sm font-semibold tabular-nums">{value}</span>
     </div>
   );
 }
 
-/* ---------------- 3. Receipt ---------------- */
-function ReceiptView({ sources, onVerify }: { sources: Source[]; onVerify: () => void }) {
-  const rows = RECEIPT_ROWS.filter((r) => sources.includes(r.source));
-  const rlsCount = rows.filter((r) => r.source === "supabase").length;
-  const keyRotated = rows.filter((r) => /key|secret|stripe/i.test(r.target)).length;
+/* ------------------------------------------------------------------ */
+/*  3. Confirm — pick fixes                                            */
+/* ------------------------------------------------------------------ */
+
+function ConfirmView({
+  scanResult,
+  decisions,
+  setDecisions,
+  onCancel,
+  onProceed,
+}: {
+  scanResult: ScanResult;
+  decisions: Decisions;
+  setDecisions: React.Dispatch<React.SetStateAction<Decisions>>;
+  onCancel: () => void;
+  onProceed: () => void;
+}) {
+  const sb = scanResult.supabase?.findings ?? [];
+  const gh = scanResult.github?.findings ?? [];
+  const vc = scanResult.vercel?.findings ?? [];
+  const totalFindings = sb.length + gh.length + vc.length;
+  const errorEntries = Object.entries(scanResult.errors);
+
+  const approvedCount = Object.values(decisions).filter((d) => d.kind === "apply").length;
+
+  const setSupabaseDecision = (id: string, optionId: string | "skip") => {
+    setDecisions((p) => ({
+      ...p,
+      [id]: optionId === "skip" ? { kind: "skip" } : { kind: "apply", optionId },
+    }));
+  };
+
+  return (
+    <section>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/60 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+            <AlertTriangle className="h-3 w-3 text-[oklch(0.86_0.17_82)]" />
+            Step 03 · Review & Approve
+          </div>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {totalFindings === 0
+              ? "No findings — you're clean."
+              : `${totalFindings} finding${totalFindings === 1 ? "" : "s"}. Approve what to fix.`}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Nothing is changed until you click <strong>Apply approved fixes</strong>. For
+            Supabase, pick the policy strategy per table. GitHub and Vercel issues are
+            reported only (no auto-fix yet).
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onCancel}
+            className="rounded-xl border border-border/60 bg-surface/60 px-4 py-2.5 text-xs font-semibold hover:bg-background"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onProceed}
+            disabled={approvedCount === 0}
+            className="group inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] hover:translate-y-[-1px] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            {approvedCount === 0
+              ? "Approve fixes to continue"
+              : `Apply ${approvedCount} approved fix${approvedCount > 1 ? "es" : ""}`}
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </div>
+      </div>
+
+      {errorEntries.length > 0 && (
+        <div className="mb-6 space-y-2">
+          {errorEntries.map(([k, v]) => (
+            <div
+              key={k}
+              className="rounded-xl border border-[oklch(0.68_0.25_18/0.35)] bg-[oklch(0.68_0.25_18/0.08)] p-4 text-xs text-[oklch(0.86_0.18_22)]"
+            >
+              <strong className="font-semibold uppercase tracking-wider">{k} error: </strong>
+              <span className="font-mono">{v}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {sb.length > 0 && (
+        <SectionCard
+          icon={Database}
+          title={`Supabase · ${sb.length} table${sb.length > 1 ? "s" : ""} need attention`}
+        >
+          <div className="divide-y divide-border/40">
+            {sb.map((f) => {
+              const choice =
+                decisions[f.id]?.kind === "apply"
+                  ? (decisions[f.id] as any).optionId
+                  : decisions[f.id]?.kind === "skip"
+                    ? "skip"
+                    : "";
+              return (
+                <div key={f.id} className="grid gap-4 p-5 lg:grid-cols-[1fr_320px]">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <SeverityBadge sev={f.severity} />
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {f.id}
+                      </span>
+                      <span className="font-mono text-xs font-semibold">
+                        {f.schema}.{f.table}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
+                    {choice && choice !== "skip" && (
+                      <pre className="mt-3 max-h-48 overflow-auto rounded-lg border border-border/60 bg-background/60 p-3 font-mono text-[11px] leading-[1.6] text-foreground/80">
+                        {f.fixOptions.find((o) => o.id === choice)?.sql}
+                      </pre>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <FieldLabel>Fix strategy</FieldLabel>
+                    <select
+                      value={choice}
+                      onChange={(e) => setSupabaseDecision(f.id, e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="">— choose —</option>
+                      {f.fixOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                      <option value="skip">Skip this finding</option>
+                    </select>
+                    {choice && choice !== "skip" && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {f.fixOptions.find((o) => o.id === choice)?.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </SectionCard>
+      )}
+
+      {gh.length > 0 && (
+        <SectionCard
+          icon={Github}
+          title={`GitHub · ${gh.length} potential secret${gh.length > 1 ? "s" : ""} found`}
+        >
+          <div className="divide-y divide-border/40">
+            {gh.map((f) => (
+              <div key={f.id} className="p-5">
+                <div className="flex items-center gap-2">
+                  <SeverityBadge sev={f.severity} />
+                  <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
+                  <span className="font-mono text-xs font-semibold">
+                    {f.path}:{f.line}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
+                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                  Pattern: {f.pattern} · Match (redacted): {f.match}
+                </p>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Reported only — rotate the credential at the provider and purge from git
+                  history (e.g. <span className="font-mono">git filter-repo</span>).
+                </p>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {vc.length > 0 && (
+        <SectionCard
+          icon={Cloud}
+          title={`Vercel · ${vc.length} risky env var${vc.length > 1 ? "s" : ""}`}
+        >
+          <div className="divide-y divide-border/40">
+            {vc.map((f) => (
+              <div key={f.id} className="p-5">
+                <div className="flex items-center gap-2">
+                  <SeverityBadge sev={f.severity} />
+                  <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
+                  <span className="font-mono text-xs font-semibold">{f.envKey}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    [{f.targets.join(", ")}]
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">{f.recommendation}</p>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {totalFindings === 0 && errorEntries.length === 0 && (
+        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-8 text-center">
+          <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
+          <p className="mt-3 text-sm font-semibold">No issues detected on the surfaces you scanned.</p>
+          <button
+            onClick={onCancel}
+            className="mt-4 rounded-lg border border-border/60 bg-background/60 px-4 py-2 text-xs font-semibold"
+          >
+            Run another scan
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SectionCard({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: typeof Database;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mb-6 overflow-hidden rounded-2xl border border-border/60 bg-surface/40 backdrop-blur-xl">
+      <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3.5">
+        <Icon className="h-4 w-4 text-muted-foreground" />
+        <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SeverityBadge({ sev }: { sev: "critical" | "high" | "medium" | "low" }) {
+  const styles: Record<string, string> = {
+    critical:
+      "bg-[oklch(0.68_0.25_18/0.12)] text-[oklch(0.78_0.22_22)] ring-[oklch(0.68_0.25_18/0.35)]",
+    high: "bg-[oklch(0.82_0.17_75/0.15)] text-[oklch(0.86_0.17_82)] ring-[oklch(0.82_0.17_75/0.35)]",
+    medium: "bg-accent/15 text-accent ring-accent/30",
+    low: "bg-muted/60 text-muted-foreground ring-border/60",
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${styles[sev]}`}
+    >
+      {sev}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  4. Apply                                                           */
+/* ------------------------------------------------------------------ */
+
+function ApplyView({
+  creds,
+  scanResult,
+  decisions,
+  logs,
+  pushLog,
+  onDone,
+}: {
+  creds: Creds;
+  scanResult: ScanResult;
+  decisions: Decisions;
+  logs: LogEntry[];
+  pushLog: (l: Omit<LogEntry, "ts">) => void;
+  onDone: (results: ApplyResult[]) => void;
+}) {
+  const applyFix = useServerFn(applySupabaseFix);
+  const startedRef = useRef(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+
+    (async () => {
+      const out: ApplyResult[] = [];
+      pushLog({ kind: "info", source: "system", text: "Applying approved fixes…" });
+
+      // Supabase fixes
+      for (const f of scanResult.supabase?.findings ?? []) {
+        const d = decisions[f.id];
+        if (!d || d.kind === "skip") {
+          out.push({
+            findingId: f.id,
+            source: "supabase",
+            target: `${f.schema}.${f.table}`,
+            before: f.kind === "rls_disabled" ? "RLS off" : "no policies",
+            after: "skipped",
+            status: "skipped",
+            detail: "User skipped this finding.",
+          });
+          continue;
+        }
+        const opt = f.fixOptions.find((o) => o.id === d.optionId);
+        if (!opt || !creds.supabase) continue;
+        pushLog({
+          kind: "agent",
+          source: "supabase",
+          text: `Applying ${opt.label} to ${f.schema}.${f.table}…`,
+        });
+        const res = await applyFix({
+          data: { connectionString: creds.supabase.connectionString, sql: opt.sql },
+        });
+        if (res.ok) {
+          pushLog({ kind: "fix", source: "supabase", text: `${f.id} ${f.schema}.${f.table} → ${opt.label}` });
+          out.push({
+            findingId: f.id,
+            source: "supabase",
+            target: `${f.schema}.${f.table}`,
+            before: f.kind === "rls_disabled" ? "RLS Disabled" : "RLS Enabled, 0 policies",
+            after: opt.label,
+            status: "applied",
+            detail: opt.description,
+          });
+        } else {
+          pushLog({ kind: "error", source: "supabase", text: `${f.id} failed: ${res.error}` });
+          out.push({
+            findingId: f.id,
+            source: "supabase",
+            target: `${f.schema}.${f.table}`,
+            before: f.kind === "rls_disabled" ? "RLS Disabled" : "RLS Enabled, 0 policies",
+            after: "failed",
+            status: "failed",
+            detail: res.error,
+          });
+        }
+      }
+
+      // GitHub & Vercel — recorded as "report only"
+      for (const f of scanResult.github?.findings ?? []) {
+        out.push({
+          findingId: f.id,
+          source: "github",
+          target: `${f.path}:${f.line}`,
+          before: `${f.pattern} (${f.match})`,
+          after: "manual rotation required",
+          status: "skipped",
+          detail: "Sentinel does not auto-rotate provider secrets in v1.",
+        });
+      }
+      for (const f of scanResult.vercel?.findings ?? []) {
+        out.push({
+          findingId: f.id,
+          source: "vercel",
+          target: f.envKey,
+          before: f.message,
+          after: "manual remediation required",
+          status: "skipped",
+          detail: f.recommendation,
+        });
+      }
+
+      pushLog({ kind: "info", source: "system", text: "All actions complete. Generating receipt…" });
+      setTimeout(() => onDone(out), 800);
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [logs]);
+
+  return (
+    <section>
+      <div className="mb-8">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-primary">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          Step 04 · Applying
+        </div>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Executing transactions</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Each Supabase fix runs inside a Postgres transaction — all or nothing per
+          finding.
+        </p>
+      </div>
+      <Terminal_ scrollRef={scrollRef} logs={logs} />
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  5. Receipt                                                         */
+/* ------------------------------------------------------------------ */
+
+function ReceiptView({
+  results,
+  sources,
+  onVerify,
+}: {
+  results: ApplyResult[];
+  sources: Source[];
+  onVerify: () => void;
+}) {
+  const applied = results.filter((r) => r.status === "applied");
+  const failed = results.filter((r) => r.status === "failed");
+  const skipped = results.filter((r) => r.status === "skipped");
+
   return (
     <section>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/60 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
             <ShieldCheck className="h-3 w-3 text-primary" />
-            Step 03 · Receipt
+            Step 05 · Receipt
           </div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Remediation Receipt</h1>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            A signed, atomic record of every change Sentinel made across the {sources.length} surface{sources.length > 1 ? "s" : ""} you connected. Reproducible, reversible, auditable.
+            A full record of what changed across the {sources.length} surface
+            {sources.length > 1 ? "s" : ""} you connected.
           </p>
         </div>
-        <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
-          <span>receipt_id: rcpt_8f2a1c4</span>
-          <span className="hidden h-3 w-px bg-border sm:block" />
-          <span>{new Date().toLocaleString()}</span>
+        <div className="font-mono text-[11px] text-muted-foreground">
+          {new Date().toLocaleString()}
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard icon={Database} value={String(rlsCount)} label="RLS Tables Secured" tone="primary" />
-        <SummaryCard icon={KeyRound} value={String(keyRotated)} label="Leaked Keys Rotated" tone="warning" />
-        <SummaryCard icon={ShieldCheck} value={String(rows.length)} label="Total Patches Applied" tone="accent" />
-        <SummaryCard icon={FileCode} value="0" label="Codebases Broken" tone="primary" />
+        <SummaryCard icon={ShieldCheck} value={String(applied.length)} label="Fixes Applied" tone="primary" />
+        <SummaryCard icon={XCircle} value={String(failed.length)} label="Failed" tone="warning" />
+        <SummaryCard icon={KeyRound} value={String(skipped.length)} label="Skipped / Manual" tone="accent" />
+        <SummaryCard icon={FileCode} value={String(results.length)} label="Total Findings" tone="primary" />
       </div>
 
       <div className="mt-8 overflow-hidden rounded-2xl border border-border/60 bg-surface/40 backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
-          <h2 className="text-sm font-semibold tracking-tight">Targeted Issues · {rows.length} record{rows.length === 1 ? "" : "s"}</h2>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-primary">{rows.length === 0 ? "nothing to fix" : "all resolved"}</span>
+          <h2 className="text-sm font-semibold tracking-tight">
+            Actions · {results.length} record{results.length === 1 ? "" : "s"}
+          </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -729,32 +1379,41 @@ function ReceiptView({ sources, onVerify }: { sources: Source[]; onVerify: () =>
                 <th className="px-5 py-3">Target</th>
                 <th className="px-5 py-3">Before</th>
                 <th className="px-5 py-3">After</th>
-                <th className="px-5 py-3">Fix Applied</th>
+                <th className="px-5 py-3">Detail</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {results.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-muted-foreground">
+                    No actions taken.
+                  </td>
+                </tr>
+              )}
+              {results.map((r, i) => (
                 <motion.tr
-                  key={r.id}
+                  key={r.findingId + i}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05 }}
+                  transition={{ delay: i * 0.04 }}
                   className="border-b border-border/40 last:border-0 hover:bg-background/30"
                 >
-                  <td className="px-5 py-4 font-mono text-[11.5px] text-muted-foreground">{r.id}</td>
-                  <td className="px-5 py-4 text-[12.5px] font-medium">{r.area}</td>
-                  <td className="px-5 py-4 font-mono text-[12px] text-foreground/90">{r.target}</td>
+                  <td className="px-5 py-4 font-mono text-[11.5px] text-muted-foreground">
+                    {r.findingId}
+                  </td>
+                  <td className="px-5 py-4 text-[12.5px] font-medium capitalize">{r.source}</td>
+                  <td className="px-5 py-4 font-mono text-[12px] text-foreground/90">
+                    {r.target}
+                  </td>
                   <td className="px-5 py-4">
                     <span className="inline-flex items-center gap-1 rounded-md bg-[oklch(0.68_0.25_18/0.12)] px-2 py-0.5 text-[10.5px] font-semibold text-[oklch(0.78_0.22_22)] ring-1 ring-[oklch(0.68_0.25_18/0.35)]">
-                      <ShieldAlert className="h-3 w-3" /> {r.before}
+                      {r.before}
                     </span>
                   </td>
                   <td className="px-5 py-4">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-0.5 text-[10.5px] font-semibold text-primary ring-1 ring-primary/35">
-                      <ShieldCheck className="h-3 w-3" /> {r.after}
-                    </span>
+                    <StatusPill status={r.status} label={r.after} />
                   </td>
-                  <td className="px-5 py-4 text-[12.5px] text-muted-foreground">{r.fix}</td>
+                  <td className="px-5 py-4 text-[12.5px] text-muted-foreground">{r.detail}</td>
                 </motion.tr>
               ))}
             </tbody>
@@ -765,7 +1424,7 @@ function ReceiptView({ sources, onVerify }: { sources: Source[]; onVerify: () =>
       <div className="mt-8 flex justify-end">
         <button
           onClick={onVerify}
-          className="group inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
+          className="group inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] hover:translate-y-[-1px]"
         >
           Verify your fixes
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -775,72 +1434,164 @@ function ReceiptView({ sources, onVerify }: { sources: Source[]; onVerify: () =>
   );
 }
 
+function StatusPill({ status, label }: { status: ApplyResult["status"]; label: string }) {
+  if (status === "applied")
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-0.5 text-[10.5px] font-semibold text-primary ring-1 ring-primary/35">
+        <ShieldCheck className="h-3 w-3" /> {label}
+      </span>
+    );
+  if (status === "failed")
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-[oklch(0.68_0.25_18/0.12)] px-2 py-0.5 text-[10.5px] font-semibold text-[oklch(0.78_0.22_22)] ring-1 ring-[oklch(0.68_0.25_18/0.35)]">
+        <XCircle className="h-3 w-3" /> {label}
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[10.5px] font-semibold text-muted-foreground ring-1 ring-border/60">
+      {label}
+    </span>
+  );
+}
+
 function SummaryCard({
-  icon: Icon, value, label, tone,
-}: { icon: typeof Database; value: string; label: string; tone: "primary" | "warning" | "accent" }) {
+  icon: Icon,
+  value,
+  label,
+  tone,
+}: {
+  icon: typeof Database;
+  value: string;
+  label: string;
+  tone: "primary" | "warning" | "accent";
+}) {
   const toneClass =
-    tone === "primary" ? "from-primary/25 to-primary/0 text-primary"
-    : tone === "warning" ? "from-[oklch(0.82_0.17_75/0.25)] to-transparent text-[oklch(0.86_0.17_82)]"
-    : "from-accent/25 to-transparent text-accent";
+    tone === "primary"
+      ? "from-primary/25 to-primary/0 text-primary"
+      : tone === "warning"
+        ? "from-[oklch(0.82_0.17_75/0.25)] to-transparent text-[oklch(0.86_0.17_82)]"
+        : "from-accent/25 to-transparent text-accent";
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       className="relative overflow-hidden rounded-2xl border border-border/60 bg-surface/60 p-5 backdrop-blur-xl"
     >
-      <div className={`pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-gradient-radial bg-gradient-to-br opacity-70 blur-2xl ${toneClass}`} />
+      <div
+        className={`pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-gradient-to-br opacity-70 blur-2xl ${toneClass}`}
+      />
       <div className="relative">
-        <div className={`mb-3 inline-grid h-9 w-9 place-items-center rounded-lg bg-background/50 ring-1 ring-border/60 ${toneClass.split(" ").pop()}`}>
+        <div
+          className={`mb-3 inline-grid h-9 w-9 place-items-center rounded-lg bg-background/50 ring-1 ring-border/60 ${toneClass.split(" ").pop()}`}
+        >
           <Icon className="h-4.5 w-4.5" />
         </div>
-        <p className="font-mono text-3xl font-semibold tabular-nums tracking-tight text-foreground">{value}</p>
+        <p className="font-mono text-3xl font-semibold tabular-nums tracking-tight text-foreground">
+          {value}
+        </p>
         <p className="mt-1 text-[12.5px] text-muted-foreground">{label}</p>
       </div>
     </motion.div>
   );
 }
 
-/* ---------------- 4. Verify ---------------- */
-const VERIFY_TABS: Record<Source, { label: string; icon: typeof Database; title: string; link: { label: string; href: string }; steps: { title: string; body: string }[] }> = {
+/* ------------------------------------------------------------------ */
+/*  6. Verify                                                          */
+/* ------------------------------------------------------------------ */
+
+const VERIFY_TABS: Record<
+  Source,
+  {
+    label: string;
+    icon: typeof Database;
+    title: string;
+    link: { label: string; href: string };
+    steps: { title: string; body: string }[];
+  }
+> = {
   supabase: {
     label: "Supabase",
     icon: Database,
-    title: "Supabase — Confirm active policies",
-    link: { label: "Open Supabase Auth Settings", href: "https://app.supabase.com" },
+    title: "Supabase — Confirm RLS is live",
+    link: { label: "Open Supabase Dashboard", href: "https://app.supabase.com" },
     steps: [
-      { title: "Open your project dashboard", body: "Go to app.supabase.com and select your project." },
-      { title: "Navigate to Authentication → Policies", body: "Find the 'profiles' table in the policy list." },
-      { title: "Confirm rls_fixer_select is active", body: "You should see a green 'Enabled' badge next to the policy. The rule reads: auth.uid() = user_id." },
-      { title: "Spot check other tables", body: "Repeat for 'orders' and 'payments' — each should show admin-only or owner-only policies." },
+      {
+        title: "Open your project dashboard",
+        body: "Go to app.supabase.com and select the project.",
+      },
+      {
+        title: "Navigate to Authentication → Policies",
+        body: "You should see the tables Sentinel patched listed with their new policies (owner_select_*, owner_insert_*, etc.).",
+      },
+      {
+        title: "Run a probe query",
+        body: "From the SQL editor as anon: `select * from <table> limit 1;` — should return zero rows if RLS is doing its job.",
+      },
+      {
+        title: "Test as an authenticated user",
+        body: "Sign in to your app and confirm the user can still see their own rows. If not, switch the table to a different fix strategy and re-run.",
+      },
     ],
   },
   github: {
     label: "GitHub",
     icon: Github,
-    title: "GitHub — Review the remediation PR",
-    link: { label: "Open Pull Request #482", href: "https://github.com" },
+    title: "GitHub — Rotate and purge",
+    link: { label: "Open repository", href: "https://github.com" },
     steps: [
-      { title: "Open the repository on github.com", body: "Navigate to the repo Sentinel scanned." },
-      { title: "Go to Pull Requests", body: "Find PR #482 opened by sentinel-bot." },
-      { title: "Review the diff in Checkout.tsx", body: "The inline STRIPE_SECRET_KEY is removed and replaced with process.env.STRIPE_SECRET_KEY." },
-      { title: "Merge to lock it in", body: "Once you've reviewed, merge the PR — Sentinel won't merge without your approval." },
+      {
+        title: "Rotate the credential at the provider",
+        body: "Stripe, AWS, OpenAI etc. — invalidate the leaked key first. Sentinel will not do this for you in v1.",
+      },
+      {
+        title: "Remove from current code",
+        body: "Replace the inline value with an environment variable read.",
+      },
+      {
+        title: "Purge git history",
+        body: "Use `git filter-repo --invert-paths --path <file>` or BFG Repo-Cleaner, then force-push and notify collaborators to re-clone.",
+      },
+      {
+        title: "Re-run the scan",
+        body: "Come back here and run the GitHub scan again to confirm no matches remain.",
+      },
     ],
   },
   vercel: {
     label: "Vercel",
     icon: Cloud,
-    title: "Vercel — Confirm secured environment",
+    title: "Vercel — Lock down env vars",
     link: { label: "Open Vercel Project Settings", href: "https://vercel.com" },
     steps: [
-      { title: "Open your project on vercel.com", body: "Select the project Sentinel connected." },
-      { title: "Go to Settings → Environment Variables", body: "You should see STRIPE_SECRET_KEY listed for Production with the value masked." },
-      { title: "Check the latest deployment", body: "Under Deployments, verify dpl_92ba is marked 'Ready' — this is the rebuild triggered after secret rotation." },
-      { title: "Inspect vercel.json", body: "CORS allowlist is now explicit — no more wildcard origins." },
+      {
+        title: "Open Settings → Environment Variables",
+        body: "Locate the keys Sentinel flagged.",
+      },
+      {
+        title: "Rename any public-prefixed secret",
+        body: "If a key starts with NEXT_PUBLIC_ / VITE_ but is actually secret, rename it — the prefix means the value is bundled into the browser.",
+      },
+      {
+        title: "Separate preview from production",
+        body: "Issue a lower-privilege credential for the preview target so a leaked preview key can't touch production data.",
+      },
+      {
+        title: "Redeploy",
+        body: "Trigger a fresh production build so the new env vars take effect.",
+      },
     ],
   },
 };
 
-function VerifyView({ sources, onRestart }: { sources: Source[]; onRestart: () => void }) {
+function VerifyView({
+  sources,
+  results,
+  onRestart,
+}: {
+  sources: Source[];
+  results: ApplyResult[];
+  onRestart: () => void;
+}) {
   const available = sources.length > 0 ? sources : (Object.keys(VERIFY_TABS) as Source[]);
   const [tab, setTab] = useState<Source>(available[0]);
 
@@ -849,12 +1600,12 @@ function VerifyView({ sources, onRestart }: { sources: Source[]; onRestart: () =
       <div className="mb-8 max-w-2xl">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/60 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
           <CheckCircle2 className="h-3 w-3 text-primary" />
-          Step 04 · Verification
+          Step 06 · Verify
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Verify Your Fixes</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Verify the changes</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Don't take our word for it. Spend two minutes confirming each remediation
-          inside your own dashboards — peace of mind, by sight.
+          Don't take Sentinel's word for it. Two minutes of double-checking inside your own
+          dashboards.
         </p>
       </div>
 
@@ -878,7 +1629,9 @@ function VerifyView({ sources, onRestart }: { sources: Source[]; onRestart: () =
                   <Icon className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
                   <span className="font-medium">{t.label}</span>
                 </span>
-                <ChevronRight className={`h-4 w-4 transition-transform ${active ? "translate-x-0.5 text-primary" : ""}`} />
+                <ChevronRight
+                  className={`h-4 w-4 transition-transform ${active ? "translate-x-0.5 text-primary" : ""}`}
+                />
               </button>
             );
           })}
@@ -892,7 +1645,12 @@ function VerifyView({ sources, onRestart }: { sources: Source[]; onRestart: () =
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
             >
-              <VerifySection title={VERIFY_TABS[tab].title} link={VERIFY_TABS[tab].link} steps={VERIFY_TABS[tab].steps} />
+              <VerifySection
+                title={VERIFY_TABS[tab].title}
+                link={VERIFY_TABS[tab].link}
+                steps={VERIFY_TABS[tab].steps}
+                appliedHere={results.filter((r) => r.source === tab && r.status === "applied")}
+              />
             </motion.div>
           </AnimatePresence>
         </div>
@@ -904,13 +1662,15 @@ function VerifyView({ sources, onRestart }: { sources: Source[]; onRestart: () =
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-semibold">You're secured.</p>
-            <p className="text-xs text-muted-foreground">Sentinel will continue watching in the background. We'll alert you the moment anything new appears.</p>
+            <p className="text-sm font-semibold">Done. Credentials cleared from session.</p>
+            <p className="text-xs text-muted-foreground">
+              Re-run any time — Sentinel doesn't keep your tokens.
+            </p>
           </div>
         </div>
         <button
           onClick={onRestart}
-          className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-4 py-2.5 text-xs font-semibold transition-all hover:bg-background"
+          className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-4 py-2.5 text-xs font-semibold hover:bg-background"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Run another scan
@@ -921,20 +1681,46 @@ function VerifyView({ sources, onRestart }: { sources: Source[]; onRestart: () =
 }
 
 function VerifySection({
-  title, steps, link,
-}: { title: string; steps: { title: string; body: string }[]; link: { label: string; href: string } }) {
+  title,
+  steps,
+  link,
+  appliedHere,
+}: {
+  title: string;
+  steps: { title: string; body: string }[];
+  link: { label: string; href: string };
+  appliedHere: ApplyResult[];
+}) {
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
         <a
           href={link.href}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-background/60 px-3 py-1.5 text-xs font-medium transition-all hover:bg-background"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-background/60 px-3 py-1.5 text-xs font-medium hover:bg-background"
         >
           {link.label}
           <ExternalLink className="h-3 w-3" />
         </a>
       </div>
+
+      {appliedHere.length > 0 && (
+        <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 p-4">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-primary">
+            Sentinel applied here
+          </p>
+          <ul className="space-y-1 font-mono text-[12px]">
+            {appliedHere.map((r) => (
+              <li key={r.findingId} className="text-foreground/85">
+                {r.target} → <span className="text-primary">{r.after}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <ol className="space-y-3">
         {steps.map((s, i) => (
           <motion.li
