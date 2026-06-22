@@ -1,0 +1,122 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+export type GithubFinding = {
+  id: string;
+  severity: "critical" | "high" | "medium";
+  path: string;
+  line: number;
+  pattern: string;
+  match: string; // redacted
+  message: string;
+};
+
+const Input = z.object({
+  token: z.string().min(10),
+  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, "Expected owner/repo"),
+});
+
+const SECRET_PATTERNS: { name: string; severity: GithubFinding["severity"]; re: RegExp }[] = [
+  { name: "AWS Access Key", severity: "critical", re: /AKIA[0-9A-Z]{16}/ },
+  { name: "Stripe Secret Key", severity: "critical", re: /sk_live_[0-9a-zA-Z]{24,}/ },
+  { name: "Stripe Restricted Key", severity: "critical", re: /rk_live_[0-9a-zA-Z]{24,}/ },
+  { name: "OpenAI API Key", severity: "high", re: /sk-[A-Za-z0-9_\-]{20,}/ },
+  { name: "Supabase Service Role", severity: "critical", re: /eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}/ },
+  { name: "GitHub PAT", severity: "critical", re: /gh[pousr]_[A-Za-z0-9]{36,}/ },
+  { name: "Google API Key", severity: "high", re: /AIza[0-9A-Za-z_\-]{35}/ },
+  { name: "Private Key Block", severity: "critical", re: /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },
+  { name: "Slack Token", severity: "high", re: /xox[abprs]-[A-Za-z0-9-]{10,}/ },
+];
+
+const TEXT_EXT = /\.(t|j)sx?$|\.json$|\.ya?ml$|\.env(\..+)?$|\.md$|\.toml$|\.html?$|\.css$|\.sh$|\.py$|\.rb$|\.go$|\.rs$|\.java$|\.kt$|\.swift$|\.php$/i;
+const SKIP_DIR = /(^|\/)(node_modules|dist|build|\.next|\.git|coverage|vendor)\//;
+const MAX_FILES = 400;
+const MAX_BYTES = 200_000;
+
+async function gh(path: string, token: string) {
+  const r = await fetch(`https://api.github.com${path}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "sentinel-scanner",
+    },
+  });
+  if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`);
+  return r.json() as any;
+}
+
+function redact(s: string) {
+  if (s.length <= 8) return "•".repeat(s.length);
+  return s.slice(0, 4) + "•".repeat(Math.min(s.length - 8, 12)) + s.slice(-4);
+}
+
+export const scanGithub = createServerFn({ method: "POST" })
+  .inputValidator((input) => Input.parse(input))
+  .handler(async ({ data }) => {
+    const [owner, repo] = data.repo.split("/");
+    const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
+    const branch = repoInfo.default_branch ?? "main";
+    const tree: any = await gh(
+      `/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`,
+      data.token,
+    );
+
+    const candidates = (tree.tree as any[])
+      .filter(
+        (n) =>
+          n.type === "blob" &&
+          n.size != null &&
+          n.size <= MAX_BYTES &&
+          TEXT_EXT.test(n.path) &&
+          !SKIP_DIR.test("/" + n.path),
+      )
+      .slice(0, MAX_FILES);
+
+    const findings: GithubFinding[] = [];
+    let idx = 0;
+
+    // Limit concurrency
+    const batch = 8;
+    for (let i = 0; i < candidates.length; i += batch) {
+      const slice = candidates.slice(i, i + batch);
+      await Promise.all(
+        slice.map(async (node) => {
+          try {
+            const blob: any = await gh(
+              `/repos/${owner}/${repo}/git/blobs/${node.sha}`,
+              data.token,
+            );
+            if (blob.encoding !== "base64") return;
+            const text = atob(blob.content.replace(/\n/g, ""));
+            const lines = text.split("\n");
+            for (let li = 0; li < lines.length; li++) {
+              for (const p of SECRET_PATTERNS) {
+                const m = lines[li].match(p.re);
+                if (m) {
+                  idx++;
+                  findings.push({
+                    id: `SEC-${String(idx).padStart(3, "0")}`,
+                    severity: p.severity,
+                    path: node.path,
+                    line: li + 1,
+                    pattern: p.name,
+                    match: redact(m[0]),
+                    message: `${p.name} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
+                  });
+                }
+              }
+            }
+          } catch {
+            // ignore file errors
+          }
+        }),
+      );
+    }
+
+    return {
+      findings,
+      scannedFiles: candidates.length,
+      defaultBranch: branch,
+      repo: data.repo,
+    };
+  });
