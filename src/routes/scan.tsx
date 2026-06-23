@@ -1264,7 +1264,7 @@ function ApplyView({
           text: `Applying ${opt.label} to ${f.schema}.${f.table}…`,
         });
         const res = await applyFix({
-          data: { connectionString: creds.supabase.connectionString, sql: opt.sql },
+          data: { accessToken: creds.supabase.accessToken, projectRef: creds.supabase.projectRef, sql: opt.sql },
         });
         if (res.ok) {
           pushLog({ kind: "fix", source: "supabase", text: `${f.id} ${f.schema}.${f.table} → ${opt.label}` });
