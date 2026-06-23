@@ -1080,7 +1080,7 @@ function ConfirmView({
                     <FieldLabel>Fix strategy</FieldLabel>
                     <select
                       value={choice}
-                      onChange={(e) => setSupabaseDecision(f.id, e.target.value)}
+                      onChange={(e) => setDecision(f.id, e.target.value)}
                       className={inputClass}
                     >
                       <option value="">— choose —</option>
