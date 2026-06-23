@@ -109,6 +109,18 @@ export const scanGithub = createServerFn({ method: "POST" })
                     pattern: p.name,
                     match: redact(m[0]),
                     message: `${p.name} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
+                    fixOptions: [
+                      {
+                        id: "redact_line",
+                        label: "Redact line & commit",
+                        description: `Replace the secret on line ${li + 1} of ${node.path} with a REDACTED_BY_SENTINEL placeholder and commit to the default branch. You must still rotate the credential at the provider.`,
+                      },
+                      {
+                        id: "delete_file",
+                        label: "Delete file & commit",
+                        description: `Delete ${node.path} from the default branch entirely. Only safe if the file is not required by the build.`,
+                      },
+                    ],
                   });
                 }
               }
