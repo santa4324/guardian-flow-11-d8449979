@@ -53,7 +53,7 @@ export const Route = createFileRoute("/scan")({
 type Source = "supabase" | "github" | "vercel";
 type Step = "connect" | "scan" | "confirm" | "apply" | "receipt" | "verify";
 
-type SupabaseCreds = { connectionString: string };
+type SupabaseCreds = { accessToken: string; projectRef: string };
 type GithubCreds = { token: string; repo: string };
 type VercelCreds = { token: string; projectId: string; teamId: string };
 
