@@ -22,6 +22,23 @@ const ConnInput = z.object({
     }),
 });
 
+function friendlyPgError(e: any): Error {
+  const code = e?.code;
+  const msg = String(e?.message ?? e ?? "");
+  if (code === "28P01" || /password authentication failed/i.test(msg)) {
+    return new Error(
+      "Postgres rejected the password. Copy a fresh connection string from Supabase → Project Settings → Database → Connection string (URI), and replace [YOUR-PASSWORD] with your actual database password.",
+    );
+  }
+  if (code === "ENOTFOUND" || /getaddrinfo|ENOTFOUND/i.test(msg)) {
+    return new Error("Could not resolve the database host. Double-check the connection string copied from Supabase.");
+  }
+  if (code === "ETIMEDOUT" || /timeout/i.test(msg)) {
+    return new Error("Timed out reaching the database. Use the pooled connection string (port 6543) from Supabase if direct 5432 is blocked.");
+  }
+  return new Error(msg || "Database connection failed.");
+}
+
 async function withClient<T>(connectionString: string, fn: (sql: any) => Promise<T>): Promise<T> {
   const postgres = (await import("postgres")).default;
   const sql = postgres(connectionString, {
@@ -30,11 +47,14 @@ async function withClient<T>(connectionString: string, fn: (sql: any) => Promise
     idle_timeout: 5,
     connect_timeout: 10,
     prepare: false,
+    onnotice: () => {},
   });
   try {
     return await fn(sql);
+  } catch (e) {
+    throw friendlyPgError(e);
   } finally {
-    await sql.end({ timeout: 2 });
+    try { await sql.end({ timeout: 2 }); } catch { /* ignore */ }
   }
 }
 
