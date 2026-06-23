@@ -1290,6 +1290,8 @@ function ApplyView({
   onDone: (results: ApplyResult[]) => void;
 }) {
   const applyFix = useServerFn(applySupabaseFix);
+  const applyGh = useServerFn(applyGithubFix);
+  const applyVc = useServerFn(applyVercelFix);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
