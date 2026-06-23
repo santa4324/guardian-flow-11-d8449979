@@ -29,8 +29,8 @@ import {
   applySupabaseFix,
   type SupabaseFinding,
 } from "@/lib/supabase-scan.functions";
-import { scanGithub, type GithubFinding } from "@/lib/github-scan.functions";
-import { scanVercel, type VercelFinding } from "@/lib/vercel-scan.functions";
+import { scanGithub, applyGithubFix, type GithubFinding } from "@/lib/github-scan.functions";
+import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 
 export const Route = createFileRoute("/scan")({
   head: () => ({
