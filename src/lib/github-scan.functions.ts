@@ -139,3 +139,97 @@ export const scanGithub = createServerFn({ method: "POST" })
       repo: data.repo,
     };
   });
+
+/* ------------------------------------------------------------------ */
+/*  Auto-fix                                                           */
+/* ------------------------------------------------------------------ */
+
+const ApplyInput = z.object({
+  token: z.string().min(10),
+  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  path: z.string().min(1),
+  line: z.number().int().positive(),
+  action: z.enum(["redact_line", "delete_file"]),
+});
+
+export const applyGithubFix = createServerFn({ method: "POST" })
+  .inputValidator((input) => ApplyInput.parse(input))
+  .handler(async ({ data }) => {
+    const [owner, repo] = data.repo.split("/");
+    try {
+      // Look up file SHA + branch
+      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
+      const branch = repoInfo.default_branch ?? "main";
+      const fileRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}?ref=${encodeURIComponent(branch)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+            Accept: "application/vnd.github+json",
+            "User-Agent": "sentinel-scanner",
+          },
+        },
+      );
+      if (!fileRes.ok) {
+        return { ok: false as const, error: `GitHub ${fileRes.status}: ${await fileRes.text()}` };
+      }
+      const file: any = await fileRes.json();
+      const sha: string = file.sha;
+
+      if (data.action === "delete_file") {
+        const del = await fetch(
+          `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${data.token}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "sentinel-scanner",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              message: `chore(security): remove ${data.path} via Sentinel`,
+              sha,
+              branch,
+            }),
+          },
+        );
+        if (!del.ok) return { ok: false as const, error: `GitHub ${del.status}: ${await del.text()}` };
+        return { ok: true as const, branch, sha, commit: (await del.json()).commit?.sha ?? null };
+      }
+
+      // redact_line
+      const original = atob(String(file.content ?? "").replace(/\n/g, ""));
+      const lines = original.split("\n");
+      const idx = data.line - 1;
+      if (idx < 0 || idx >= lines.length) {
+        return { ok: false as const, error: "Line out of range — file changed since scan." };
+      }
+      lines[idx] = "// REDACTED_BY_SENTINEL — secret removed; rotate at provider";
+      const newContent = lines.join("\n");
+      const put = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+            Accept: "application/vnd.github+json",
+            "User-Agent": "sentinel-scanner",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: `chore(security): redact leaked secret in ${data.path} via Sentinel`,
+            content: btoa(unescape(encodeURIComponent(newContent))),
+            sha,
+            branch,
+          }),
+        },
+      );
+      if (!put.ok) return { ok: false as const, error: `GitHub ${put.status}: ${await put.text()}` };
+      const body: any = await put.json();
+      return { ok: true as const, branch, sha, commit: body.commit?.sha ?? null };
+    } catch (e: any) {
+      return { ok: false as const, error: String(e?.message ?? e) };
+    }
+  });
+
