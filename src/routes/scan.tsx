@@ -1004,9 +1004,9 @@ function ConfirmView({
               : `${totalFindings} finding${totalFindings === 1 ? "" : "s"}. Approve what to fix.`}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Nothing is changed until you click <strong>Apply approved fixes</strong>. For
-            Supabase, pick the policy strategy per table. GitHub and Vercel issues are
-            reported only (no auto-fix yet).
+            Nothing is changed until you click <strong>Apply approved fixes</strong>. Pick a
+            strategy per finding — Sentinel will run the corresponding action against
+            Supabase, GitHub, or Vercel. You can also choose to skip any row.
           </p>
         </div>
         <div className="flex items-center gap-3">
