@@ -1110,25 +1110,55 @@ function ConfirmView({
           title={`GitHub · ${gh.length} potential secret${gh.length > 1 ? "s" : ""} found`}
         >
           <div className="divide-y divide-border/40">
-            {gh.map((f) => (
-              <div key={f.id} className="p-5">
-                <div className="flex items-center gap-2">
-                  <SeverityBadge sev={f.severity} />
-                  <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
-                  <span className="font-mono text-xs font-semibold">
-                    {f.path}:{f.line}
-                  </span>
+            {gh.map((f) => {
+              const choice =
+                decisions[f.id]?.kind === "apply"
+                  ? (decisions[f.id] as any).optionId
+                  : decisions[f.id]?.kind === "skip"
+                    ? "skip"
+                    : "";
+              const selected = f.fixOptions.find((o) => o.id === choice);
+              return (
+                <div key={f.id} className="grid gap-4 p-5 lg:grid-cols-[1fr_320px]">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <SeverityBadge sev={f.severity} />
+                      <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
+                      <span className="font-mono text-xs font-semibold">
+                        {f.path}:{f.line}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      Pattern: {f.pattern} · Match (redacted): {f.match}
+                    </p>
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      Auto-fix commits to the default branch on your behalf. You must still
+                      rotate the credential at the provider — Sentinel cannot do that for you.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <FieldLabel>Fix strategy</FieldLabel>
+                    <select
+                      value={choice}
+                      onChange={(e) => setDecision(f.id, e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="">— choose —</option>
+                      {f.fixOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                      <option value="skip">Skip this finding</option>
+                    </select>
+                    {selected && (
+                      <p className="text-[11px] text-muted-foreground">{selected.description}</p>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
-                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  Pattern: {f.pattern} · Match (redacted): {f.match}
-                </p>
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  Reported only — rotate the credential at the provider and purge from git
-                  history (e.g. <span className="font-mono">git filter-repo</span>).
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SectionCard>
       )}
@@ -1139,20 +1169,50 @@ function ConfirmView({
           title={`Vercel · ${vc.length} risky env var${vc.length > 1 ? "s" : ""}`}
         >
           <div className="divide-y divide-border/40">
-            {vc.map((f) => (
-              <div key={f.id} className="p-5">
-                <div className="flex items-center gap-2">
-                  <SeverityBadge sev={f.severity} />
-                  <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
-                  <span className="font-mono text-xs font-semibold">{f.envKey}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    [{f.targets.join(", ")}]
-                  </span>
+            {vc.map((f) => {
+              const choice =
+                decisions[f.id]?.kind === "apply"
+                  ? (decisions[f.id] as any).optionId
+                  : decisions[f.id]?.kind === "skip"
+                    ? "skip"
+                    : "";
+              const selected = f.fixOptions.find((o) => o.id === choice);
+              return (
+                <div key={f.id} className="grid gap-4 p-5 lg:grid-cols-[1fr_320px]">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <SeverityBadge sev={f.severity} />
+                      <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
+                      <span className="font-mono text-xs font-semibold">{f.envKey}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        [{f.targets.join(", ")}]
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{f.recommendation}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <FieldLabel>Fix strategy</FieldLabel>
+                    <select
+                      value={choice}
+                      onChange={(e) => setDecision(f.id, e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="">— choose —</option>
+                      {f.fixOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                      <option value="skip">Skip this finding</option>
+                    </select>
+                    {selected && (
+                      <p className="text-[11px] text-muted-foreground">{selected.description}</p>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">{f.recommendation}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SectionCard>
       )}
