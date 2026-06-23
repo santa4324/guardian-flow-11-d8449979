@@ -983,7 +983,7 @@ function ConfirmView({
 
   const approvedCount = Object.values(decisions).filter((d) => d.kind === "apply").length;
 
-  const setSupabaseDecision = (id: string, optionId: string | "skip") => {
+  const setDecision = (id: string, optionId: string | "skip") => {
     setDecisions((p) => ({
       ...p,
       [id]: optionId === "skip" ? { kind: "skip" } : { kind: "apply", optionId },
