@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+export type GithubFixOption = {
+  id: "redact_line" | "delete_file";
+  label: string;
+  description: string;
+};
+
 export type GithubFinding = {
   id: string;
   severity: "critical" | "high" | "medium";
@@ -9,6 +15,7 @@ export type GithubFinding = {
   pattern: string;
   match: string; // redacted
   message: string;
+  fixOptions: GithubFixOption[];
 };
 
 const Input = z.object({
