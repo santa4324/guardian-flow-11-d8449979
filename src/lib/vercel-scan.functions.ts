@@ -1,13 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+export type VercelFixOption = {
+  id: "delete_env" | "remove_preview_target";
+  label: string;
+  description: string;
+};
+
 export type VercelFinding = {
   id: string;
   severity: "critical" | "high" | "medium" | "low";
   envKey: string;
+  envId: string;
   targets: string[];
   message: string;
   recommendation: string;
+  fixOptions: VercelFixOption[];
 };
 
 const Input = z.object({
@@ -20,11 +28,14 @@ const Input = z.object({
 const SECRET_NAME = /(SECRET|TOKEN|PASSWORD|PRIVATE|API_KEY|SERVICE_ROLE)/i;
 const PUBLIC_PREFIX = /^(NEXT_PUBLIC_|VITE_|PUBLIC_|REACT_APP_)/;
 
+function teamQs(teamId?: string) {
+  return teamId ? `?teamId=${encodeURIComponent(teamId)}` : "";
+}
+
 export const scanVercel = createServerFn({ method: "POST" })
   .inputValidator((input) => Input.parse(input))
   .handler(async ({ data }) => {
-    const qs = data.teamId ? `?teamId=${encodeURIComponent(data.teamId)}` : "";
-    const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${qs}`;
+    const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${teamQs(data.teamId)}`;
     const r = await fetch(url, {
       headers: { Authorization: `Bearer ${data.token}` },
     });
@@ -38,6 +49,7 @@ export const scanVercel = createServerFn({ method: "POST" })
     let idx = 0;
     for (const e of envs) {
       const key: string = e.key ?? "";
+      const envId: string = e.id ?? "";
       const targets: string[] = e.target ?? [];
       if (PUBLIC_PREFIX.test(key) && SECRET_NAME.test(key)) {
         idx++;
@@ -45,9 +57,17 @@ export const scanVercel = createServerFn({ method: "POST" })
           id: `VRC-${String(idx).padStart(3, "0")}`,
           severity: "critical",
           envKey: key,
+          envId,
           targets,
           message: `${key} is exposed to the browser bundle (public prefix) AND looks like a secret.`,
-          recommendation: `Rename without the public prefix and move to a server-side function. Then rotate the original credential.`,
+          recommendation: `Delete the variable and create a non-public one in a server-side context. Rotate the credential after.`,
+          fixOptions: [
+            {
+              id: "delete_env",
+              label: "Delete env var",
+              description: `Remove ${key} from all targets. After this, rotate the credential at the provider and add a new server-only variable without the public prefix.`,
+            },
+          ],
         });
       } else if (
         SECRET_NAME.test(key) &&
@@ -59,12 +79,79 @@ export const scanVercel = createServerFn({ method: "POST" })
           id: `VRC-${String(idx).padStart(3, "0")}`,
           severity: "medium",
           envKey: key,
+          envId,
           targets,
           message: `${key} shares the same value across preview and production environments.`,
-          recommendation: `Use a separate, lower-privilege credential for preview deployments.`,
+          recommendation: `Remove the preview target so previews don't reuse production credentials, then set a separate lower-privilege value for preview.`,
+          fixOptions: [
+            {
+              id: "remove_preview_target",
+              label: "Remove preview target",
+              description: `Keep production/development values intact but stop sharing this credential with preview deployments. Add a separate preview value afterwards.`,
+            },
+            {
+              id: "delete_env",
+              label: "Delete env var entirely",
+              description: `Remove ${key} from all targets.`,
+            },
+          ],
         });
       }
     }
 
     return { findings, scannedEnvs: envs.length, projectId: data.projectId };
+  });
+
+/* ------------------------------------------------------------------ */
+/*  Auto-fix                                                           */
+/* ------------------------------------------------------------------ */
+
+const ApplyInput = z.object({
+  token: z.string().min(10),
+  projectId: z.string().min(1),
+  teamId: z.string().optional(),
+  envId: z.string().min(1),
+  currentTargets: z.array(z.string()),
+  action: z.enum(["delete_env", "remove_preview_target"]),
+});
+
+export const applyVercelFix = createServerFn({ method: "POST" })
+  .inputValidator((input) => ApplyInput.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const base = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
+
+      if (data.action === "delete_env") {
+        const r = await fetch(base, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
+        if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
+        return { ok: true as const };
+      }
+
+      // remove_preview_target — PATCH with reduced target list
+      const newTargets = data.currentTargets.filter((t) => t !== "preview");
+      if (newTargets.length === 0) {
+        // Vercel won't allow zero targets — fall back to delete
+        const r = await fetch(base, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
+        if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
+        return { ok: true as const };
+      }
+      const r = await fetch(base, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${data.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ target: newTargets }),
+      });
+      if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
+      return { ok: true as const };
+    } catch (e: any) {
+      return { ok: false as const, error: String(e?.message ?? e) };
+    }
   });

@@ -29,8 +29,8 @@ import {
   applySupabaseFix,
   type SupabaseFinding,
 } from "@/lib/supabase-scan.functions";
-import { scanGithub, type GithubFinding } from "@/lib/github-scan.functions";
-import { scanVercel, type VercelFinding } from "@/lib/vercel-scan.functions";
+import { scanGithub, applyGithubFix, type GithubFinding } from "@/lib/github-scan.functions";
+import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 
 export const Route = createFileRoute("/scan")({
   head: () => ({
@@ -983,7 +983,7 @@ function ConfirmView({
 
   const approvedCount = Object.values(decisions).filter((d) => d.kind === "apply").length;
 
-  const setSupabaseDecision = (id: string, optionId: string | "skip") => {
+  const setDecision = (id: string, optionId: string | "skip") => {
     setDecisions((p) => ({
       ...p,
       [id]: optionId === "skip" ? { kind: "skip" } : { kind: "apply", optionId },
@@ -1004,9 +1004,9 @@ function ConfirmView({
               : `${totalFindings} finding${totalFindings === 1 ? "" : "s"}. Approve what to fix.`}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Nothing is changed until you click <strong>Apply approved fixes</strong>. For
-            Supabase, pick the policy strategy per table. GitHub and Vercel issues are
-            reported only (no auto-fix yet).
+            Nothing is changed until you click <strong>Apply approved fixes</strong>. Pick a
+            strategy per finding — Sentinel will run the corresponding action against
+            Supabase, GitHub, or Vercel. You can also choose to skip any row.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -1080,7 +1080,7 @@ function ConfirmView({
                     <FieldLabel>Fix strategy</FieldLabel>
                     <select
                       value={choice}
-                      onChange={(e) => setSupabaseDecision(f.id, e.target.value)}
+                      onChange={(e) => setDecision(f.id, e.target.value)}
                       className={inputClass}
                     >
                       <option value="">— choose —</option>
@@ -1110,25 +1110,55 @@ function ConfirmView({
           title={`GitHub · ${gh.length} potential secret${gh.length > 1 ? "s" : ""} found`}
         >
           <div className="divide-y divide-border/40">
-            {gh.map((f) => (
-              <div key={f.id} className="p-5">
-                <div className="flex items-center gap-2">
-                  <SeverityBadge sev={f.severity} />
-                  <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
-                  <span className="font-mono text-xs font-semibold">
-                    {f.path}:{f.line}
-                  </span>
+            {gh.map((f) => {
+              const choice =
+                decisions[f.id]?.kind === "apply"
+                  ? (decisions[f.id] as any).optionId
+                  : decisions[f.id]?.kind === "skip"
+                    ? "skip"
+                    : "";
+              const selected = f.fixOptions.find((o) => o.id === choice);
+              return (
+                <div key={f.id} className="grid gap-4 p-5 lg:grid-cols-[1fr_320px]">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <SeverityBadge sev={f.severity} />
+                      <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
+                      <span className="font-mono text-xs font-semibold">
+                        {f.path}:{f.line}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      Pattern: {f.pattern} · Match (redacted): {f.match}
+                    </p>
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      Auto-fix commits to the default branch on your behalf. You must still
+                      rotate the credential at the provider — Sentinel cannot do that for you.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <FieldLabel>Fix strategy</FieldLabel>
+                    <select
+                      value={choice}
+                      onChange={(e) => setDecision(f.id, e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="">— choose —</option>
+                      {f.fixOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                      <option value="skip">Skip this finding</option>
+                    </select>
+                    {selected && (
+                      <p className="text-[11px] text-muted-foreground">{selected.description}</p>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
-                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  Pattern: {f.pattern} · Match (redacted): {f.match}
-                </p>
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  Reported only — rotate the credential at the provider and purge from git
-                  history (e.g. <span className="font-mono">git filter-repo</span>).
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SectionCard>
       )}
@@ -1139,20 +1169,50 @@ function ConfirmView({
           title={`Vercel · ${vc.length} risky env var${vc.length > 1 ? "s" : ""}`}
         >
           <div className="divide-y divide-border/40">
-            {vc.map((f) => (
-              <div key={f.id} className="p-5">
-                <div className="flex items-center gap-2">
-                  <SeverityBadge sev={f.severity} />
-                  <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
-                  <span className="font-mono text-xs font-semibold">{f.envKey}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    [{f.targets.join(", ")}]
-                  </span>
+            {vc.map((f) => {
+              const choice =
+                decisions[f.id]?.kind === "apply"
+                  ? (decisions[f.id] as any).optionId
+                  : decisions[f.id]?.kind === "skip"
+                    ? "skip"
+                    : "";
+              const selected = f.fixOptions.find((o) => o.id === choice);
+              return (
+                <div key={f.id} className="grid gap-4 p-5 lg:grid-cols-[1fr_320px]">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <SeverityBadge sev={f.severity} />
+                      <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
+                      <span className="font-mono text-xs font-semibold">{f.envKey}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        [{f.targets.join(", ")}]
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{f.recommendation}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <FieldLabel>Fix strategy</FieldLabel>
+                    <select
+                      value={choice}
+                      onChange={(e) => setDecision(f.id, e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="">— choose —</option>
+                      {f.fixOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                      <option value="skip">Skip this finding</option>
+                    </select>
+                    {selected && (
+                      <p className="text-[11px] text-muted-foreground">{selected.description}</p>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-2 text-sm text-foreground/90">{f.message}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">{f.recommendation}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SectionCard>
       )}
@@ -1230,6 +1290,8 @@ function ApplyView({
   onDone: (results: ApplyResult[]) => void;
 }) {
   const applyFix = useServerFn(applySupabaseFix);
+  const applyGh = useServerFn(applyGithubFix);
+  const applyVc = useServerFn(applyVercelFix);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -1291,28 +1353,117 @@ function ApplyView({
         }
       }
 
-      // GitHub & Vercel — recorded as "report only"
+      // GitHub fixes
       for (const f of scanResult.github?.findings ?? []) {
-        out.push({
-          findingId: f.id,
+        const d = decisions[f.id];
+        if (!d || d.kind === "skip" || !creds.github) {
+          out.push({
+            findingId: f.id,
+            source: "github",
+            target: `${f.path}:${f.line}`,
+            before: `${f.pattern} (${f.match})`,
+            after: "skipped",
+            status: "skipped",
+            detail: d?.kind === "skip" ? "User skipped this finding." : "Not approved.",
+          });
+          continue;
+        }
+        pushLog({
+          kind: "agent",
           source: "github",
-          target: `${f.path}:${f.line}`,
-          before: `${f.pattern} (${f.match})`,
-          after: "manual rotation required",
-          status: "skipped",
-          detail: "Sentinel does not auto-rotate provider secrets in v1.",
+          text: `Committing ${d.optionId} for ${f.path}:${f.line}…`,
         });
+        const res = await applyGh({
+          data: {
+            token: creds.github.token,
+            repo: creds.github.repo,
+            path: f.path,
+            line: f.line,
+            action: d.optionId as "redact_line" | "delete_file",
+          },
+        });
+        if (res.ok) {
+          const after =
+            d.optionId === "delete_file" ? "file deleted" : "line redacted & committed";
+          pushLog({ kind: "fix", source: "github", text: `${f.id} ${f.path} → ${after}` });
+          out.push({
+            findingId: f.id,
+            source: "github",
+            target: `${f.path}:${f.line}`,
+            before: `${f.pattern} (${f.match})`,
+            after,
+            status: "applied",
+            detail: `Commit on ${res.branch}${res.commit ? ` · ${String(res.commit).slice(0, 7)}` : ""}. Rotate the credential at the provider now.`,
+          });
+        } else {
+          pushLog({ kind: "error", source: "github", text: `${f.id} failed: ${res.error}` });
+          out.push({
+            findingId: f.id,
+            source: "github",
+            target: `${f.path}:${f.line}`,
+            before: `${f.pattern} (${f.match})`,
+            after: "failed",
+            status: "failed",
+            detail: res.error,
+          });
+        }
       }
+
+      // Vercel fixes
       for (const f of scanResult.vercel?.findings ?? []) {
-        out.push({
-          findingId: f.id,
+        const d = decisions[f.id];
+        if (!d || d.kind === "skip" || !creds.vercel) {
+          out.push({
+            findingId: f.id,
+            source: "vercel",
+            target: f.envKey,
+            before: f.message,
+            after: "skipped",
+            status: "skipped",
+            detail: d?.kind === "skip" ? "User skipped this finding." : "Not approved.",
+          });
+          continue;
+        }
+        pushLog({
+          kind: "agent",
           source: "vercel",
-          target: f.envKey,
-          before: f.message,
-          after: "manual remediation required",
-          status: "skipped",
-          detail: f.recommendation,
+          text: `Applying ${d.optionId} to ${f.envKey}…`,
         });
+        const res = await applyVc({
+          data: {
+            token: creds.vercel.token,
+            projectId: creds.vercel.projectId,
+            teamId: creds.vercel.teamId || undefined,
+            envId: f.envId,
+            currentTargets: f.targets,
+            action: d.optionId as "delete_env" | "remove_preview_target",
+          },
+        });
+        if (res.ok) {
+          const after =
+            d.optionId === "delete_env" ? "env var deleted" : "preview target removed";
+          pushLog({ kind: "fix", source: "vercel", text: `${f.id} ${f.envKey} → ${after}` });
+          out.push({
+            findingId: f.id,
+            source: "vercel",
+            target: f.envKey,
+            before: f.targets.join(", "),
+            after,
+            status: "applied",
+            detail: f.recommendation,
+          });
+        } else {
+          pushLog({ kind: "error", source: "vercel", text: `${f.id} failed: ${res.error}` });
+          out.push({
+            findingId: f.id,
+            source: "vercel",
+            target: f.envKey,
+            before: f.targets.join(", "),
+            after: "failed",
+            status: "failed",
+            detail: res.error,
+          });
+        }
       }
 
       pushLog({ kind: "info", source: "system", text: "All actions complete. Generating receipt…" });
