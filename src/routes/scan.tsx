@@ -53,7 +53,7 @@ export const Route = createFileRoute("/scan")({
 type Source = "supabase" | "github" | "vercel";
 type Step = "connect" | "scan" | "confirm" | "apply" | "receipt" | "verify";
 
-type SupabaseCreds = { connectionString: string };
+type SupabaseCreds = { accessToken: string; projectRef: string };
 type GithubCreds = { token: string; repo: string };
 type VercelCreds = { token: string; projectId: string; teamId: string };
 
@@ -506,14 +506,15 @@ function SupabaseCard({
   onSave: (v: SupabaseCreds) => void;
   onClear: () => void;
 }) {
-  const [s, setS] = useState(value?.connectionString ?? "");
+  const [token, setToken] = useState(value?.accessToken ?? "");
+  const [ref, setRef] = useState(value?.projectRef ?? "");
   const c = CONNECTORS[0];
   if (value) {
     return (
       <CardShell connector={c} connected onClear={onClear}>
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
-          <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Connection string saved in
-          session.
+          <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Access token saved for
+          project <span className="font-mono">{value.projectRef}</span>.
         </div>
       </CardShell>
     );
@@ -523,23 +524,43 @@ function SupabaseCard({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSave({ connectionString: s.trim() });
+          onSave({ accessToken: token.trim(), projectRef: ref.trim() });
         }}
         className="space-y-3"
       >
         <div>
-          <FieldLabel>Postgres Connection String</FieldLabel>
-          <textarea
-            value={s}
-            onChange={(e) => setS(e.target.value)}
-            placeholder="postgresql://postgres.xxx:[YOUR-PASSWORD]@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
-            rows={3}
+          <FieldLabel>Supabase Personal Access Token</FieldLabel>
+          <input
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder="sbp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             className={inputClass}
             required
           />
           <FieldHint>
-            Supabase Dashboard → Project Settings → Database → Connection string (URI). Use
-            the <strong>direct connection</strong> string with your DB password.
+            Create one at{" "}
+            <a
+              href="https://supabase.com/dashboard/account/tokens"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              supabase.com/dashboard/account/tokens
+            </a>
+            . Stays in this browser session.
+          </FieldHint>
+        </div>
+        <div>
+          <FieldLabel>Project Ref</FieldLabel>
+          <input
+            value={ref}
+            onChange={(e) => setRef(e.target.value)}
+            placeholder="abcdefghijklmnopqrst"
+            className={inputClass}
+            required
+          />
+          <FieldHint>
+            The 20-char id from <span className="font-mono">app.supabase.com/project/&lt;ref&gt;</span>.
           </FieldHint>
         </div>
         <button
@@ -1243,7 +1264,7 @@ function ApplyView({
           text: `Applying ${opt.label} to ${f.schema}.${f.table}…`,
         });
         const res = await applyFix({
-          data: { connectionString: creds.supabase.connectionString, sql: opt.sql },
+          data: { accessToken: creds.supabase.accessToken, projectRef: creds.supabase.projectRef, sql: opt.sql },
         });
         if (res.ok) {
           pushLog({ kind: "fix", source: "supabase", text: `${f.id} ${f.schema}.${f.table} → ${opt.label}` });
