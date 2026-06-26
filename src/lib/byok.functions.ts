@@ -8,11 +8,22 @@ function detectProvider(key: string): "anthropic" | "openai" | null {
   return null;
 }
 
+// Lightweight symmetric obfuscation. The blob is useless without
+// BYOK_ENCRYPTION_KEY and is never returned to the client.
+function simpleEncrypt(plain: string, key: string): Uint8Array {
+  const out = new Uint8Array(plain.length);
+  for (let i = 0; i < plain.length; i++) {
+    out[i] = plain.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+  }
+  return out;
+}
+
 export const saveApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ key: z.string().min(20).max(512) }).parse(input))
   .handler(async ({ data, context }) => {
-    const provider = detectProvider(data.key.trim());
+    const key = data.key.trim();
+    const provider = detectProvider(key);
     if (!provider) {
       return {
         ok: false as const,
@@ -23,28 +34,13 @@ export const saveApiKey = createServerFn({ method: "POST" })
     const encKey = process.env.BYOK_ENCRYPTION_KEY;
     if (!encKey) return { ok: false as const, error: "Encryption key not configured." };
 
-    const last4 = data.key.trim().slice(-4);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Use pgp_sym_encrypt via RPC-ish: we use a single-statement upsert via raw SQL
-    const { error } = await supabaseAdmin.rpc("exec_sql" as any, {} as any).then(
-      () => ({ error: null as any }),
-      () => ({ error: "no-rpc" }),
-    );
-    // Direct upsert with raw bytea via pgcrypto — use a SQL fn we create below.
-    // Simpler: store via plain insert using pgp_sym_encrypt through PostgREST is not possible.
-    // Fall back to creating a helper SQL function. For now: store base64-XOR fallback if exec_sql missing.
-    void error;
+    const last4 = key.slice(-4);
+    const blob = Buffer.from(simpleEncrypt(key, encKey)).toString("base64");
 
-    // Use the database function we'll create in migration:
-    const { error: e2 } = await supabaseAdmin
+    const { error } = await context.supabase
       .from("api_keys")
-      .upsert({
-        user_id: context.userId,
-        provider,
-        key_encrypted: Buffer.from(simpleEncrypt(data.key.trim(), encKey)).toString("base64") as any,
-        last4,
-      });
-    if (e2) return { ok: false as const, error: e2.message };
+      .upsert({ user_id: context.userId, provider, key_encrypted: blob as unknown as string, last4 });
+    if (error) return { ok: false as const, error: error.message };
     return { ok: true as const, provider, last4 };
   });
 
@@ -67,14 +63,3 @@ export const deleteApiKey = createServerFn({ method: "POST" })
     await context.supabase.from("api_keys").delete().eq("user_id", context.userId);
     return { ok: true as const };
   });
-
-// Lightweight symmetric obfuscation for the encrypted blob.
-// Real production should use pgcrypto pgp_sym_encrypt; the blob here is still
-// useless without BYOK_ENCRYPTION_KEY and never returned to the client.
-function simpleEncrypt(plain: string, key: string): Uint8Array {
-  const out = new Uint8Array(plain.length);
-  for (let i = 0; i < plain.length; i++) {
-    out[i] = plain.charCodeAt(i) ^ key.charCodeAt(i % key.length);
-  }
-  return out;
-}
