@@ -506,7 +506,18 @@ function Footer() {
           <ShieldCheck className="h-3.5 w-3.5 text-primary" />
           <span>Sentinel · Autonomous security agent</span>
         </div>
-        <span className="font-mono">© {new Date().getFullYear()} · built for fast-moving teams</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to="/terms" className="hover:text-foreground">Terms</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/cookies" className="hover:text-foreground">Cookies</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/contact" className="hover:text-foreground">Contact</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
+        </div>
+        <span className="font-mono">© {new Date().getFullYear()} Sentinel</span>
       </div>
     </footer>
   );
