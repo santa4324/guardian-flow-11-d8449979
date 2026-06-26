@@ -694,7 +694,7 @@ function VercelCard({
             value={token}
             onChange={(e) => setToken(e.target.value)}
             type="password"
-            placeholder="vercel.com/account/tokens"
+            placeholder="vcp_..."
             className={inputClass}
             required
           />
