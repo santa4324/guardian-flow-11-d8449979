@@ -689,15 +689,27 @@ function VercelCard({
           />
         </div>
         <div>
-          <FieldLabel>API Token</FieldLabel>
+          <FieldLabel>Vercel API Token (not OAuth)</FieldLabel>
           <input
             value={token}
             onChange={(e) => setToken(e.target.value)}
             type="password"
-            placeholder="vrcl_..."
+            placeholder="vercel.com/account/tokens"
             className={inputClass}
             required
           />
+          <FieldHint>
+            Create one at{" "}
+            <a
+              href="https://vercel.com/account/tokens"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              vercel.com/account/tokens
+            </a>
+            . This is a personal API token — not an OAuth access/ID/refresh token.
+          </FieldHint>
         </div>
         <div>
           <FieldLabel>Team ID (optional)</FieldLabel>
