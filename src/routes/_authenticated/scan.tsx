@@ -140,6 +140,23 @@ function SentinelApp() {
   const [applyResults, setApplyResults] = useState<ApplyResult[]>([]);
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
+  // ---------- BYOK + upgrade gating ----------
+  const getKeyStatus = useServerFn(getApiKeyStatus);
+  const registerProject = useServerFn(registerConnectedProject);
+  const [hasApiKey, setHasApiKey] = useState<boolean | null>(null);
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; plan: string; limit: number }>(
+    { open: false, plan: "free", limit: 1 },
+  );
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    details: FixConfirmDetails | null;
+  }>({ open: false, details: null });
+  const [registering, setRegistering] = useState(false);
+
+  useEffect(() => {
+    getKeyStatus({}).then((s) => setHasApiKey(s.connected)).catch(() => setHasApiKey(false));
+  }, []);
+
   const sources = useMemo(
     () => (Object.keys(creds) as Source[]).filter((s) => !!creds[s]),
     [creds],
@@ -156,10 +173,105 @@ function SentinelApp() {
     setLogs((p) => [...p, { ...l, ts }]);
   };
 
+  async function handleConnectContinue() {
+    setRegistering(true);
+    try {
+      // Register each connected surface against the user's project quota.
+      const items: Array<{ kind: "supabase" | "github" | "vercel"; identifier: string }> = [];
+      if (creds.supabase) items.push({ kind: "supabase", identifier: creds.supabase.projectRef });
+      if (creds.github) items.push({ kind: "github", identifier: creds.github.repo });
+      if (creds.vercel) items.push({ kind: "vercel", identifier: creds.vercel.projectId });
+
+      for (const item of items) {
+        const res = await registerProject({ data: item });
+        if (!res.ok && res.error === "limit_reached") {
+          setUpgradeModal({ open: true, plan: res.plan, limit: res.limit });
+          return;
+        }
+      }
+
+      setLogs([]);
+      setScanResult(null);
+      setDecisions({});
+      setApplyResults([]);
+      setStep("scan");
+    } finally {
+      setRegistering(false);
+    }
+  }
+
+  function handleConfirmProceed() {
+    // Build a summary diff of approved actions for the non-skippable confirmation dialog.
+    const lines: string[] = [];
+    let firstSource: "supabase" | "github" | "vercel" = "supabase";
+    let firstTarget = "";
+    let firstStrategy = "";
+    let count = 0;
+
+    for (const f of scanResult?.supabase?.findings ?? []) {
+      const d = decisions[f.id];
+      if (d?.kind !== "apply") continue;
+      const opt = f.fixOptions.find((o) => o.id === d.optionId);
+      if (!opt) continue;
+      count++;
+      if (count === 1) {
+        firstSource = "supabase";
+        firstTarget = `${f.schema}.${f.table}`;
+        firstStrategy = opt.label;
+      }
+      lines.push(`-- Supabase · ${f.schema}.${f.table} · ${opt.label}`);
+      lines.push(opt.sql);
+      lines.push("");
+    }
+    for (const f of scanResult?.github?.findings ?? []) {
+      const d = decisions[f.id];
+      if (d?.kind !== "apply") continue;
+      count++;
+      if (count === 1) {
+        firstSource = "github";
+        firstTarget = `${f.path}:${f.line}`;
+        firstStrategy = d.optionId;
+      }
+      lines.push(
+        `# GitHub · ${f.path}:${f.line} · ${d.optionId === "delete_file" ? "Delete file" : "Redact line"}`,
+      );
+      lines.push(`Pattern: ${f.pattern} — match: ${f.match}`);
+      lines.push("");
+    }
+    for (const f of scanResult?.vercel?.findings ?? []) {
+      const d = decisions[f.id];
+      if (d?.kind !== "apply") continue;
+      count++;
+      if (count === 1) {
+        firstSource = "vercel";
+        firstTarget = f.key;
+        firstStrategy = d.optionId;
+      }
+      lines.push(
+        `# Vercel · env ${f.key} · ${d.optionId === "remove_preview" ? "Remove preview target" : "Delete env var"}`,
+      );
+      lines.push("");
+    }
+
+    setConfirmDialog({
+      open: true,
+      details: {
+        source: firstSource,
+        target: count > 1 ? `${count} approved actions` : firstTarget,
+        strategy: count > 1 ? "Batch apply" : firstStrategy,
+        diff: lines.join("\n") || "(no actions)",
+      },
+    });
+  }
+
   return (
-    <div className="min-h-screen text-foreground">
+    <div className="flex min-h-screen flex-col text-foreground">
       <TopBar step={step} />
-      <main className="mx-auto max-w-7xl px-6 pb-24 pt-10 sm:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 pb-16 pt-10 sm:px-8">
+        {(step === "scan" ||
+          step === "confirm" ||
+          step === "apply" ||
+          step === "receipt") && <AiDisclaimerBanner />}
         <AnimatePresence mode="wait">
           {step === "connect" && (
             <Motion key="connect">
@@ -167,13 +279,8 @@ function SentinelApp() {
                 creds={creds}
                 setCreds={setCreds}
                 sources={sources}
-                onContinue={() => {
-                  setLogs([]);
-                  setScanResult(null);
-                  setDecisions({});
-                  setApplyResults([]);
-                  setStep("scan");
-                }}
+                onContinue={handleConnectContinue}
+                continuing={registering}
               />
             </Motion>
           )}
@@ -198,7 +305,7 @@ function SentinelApp() {
                 decisions={decisions}
                 setDecisions={setDecisions}
                 onCancel={() => setStep("connect")}
-                onProceed={() => setStep("apply")}
+                onProceed={handleConfirmProceed}
               />
             </Motion>
           )}
@@ -240,6 +347,25 @@ function SentinelApp() {
           )}
         </AnimatePresence>
       </main>
+
+      <FixConfirmDialog
+        open={confirmDialog.open}
+        details={confirmDialog.details}
+        hasApiKey={hasApiKey === true}
+        onCancel={() => setConfirmDialog({ open: false, details: null })}
+        onConfirm={() => {
+          setConfirmDialog({ open: false, details: null });
+          setStep("apply");
+        }}
+      />
+      <UpgradeModal
+        open={upgradeModal.open}
+        plan={upgradeModal.plan}
+        limit={upgradeModal.limit}
+        onClose={() => setUpgradeModal((m) => ({ ...m, open: false }))}
+      />
+
+      <SentinelFooter />
     </div>
   );
 }
