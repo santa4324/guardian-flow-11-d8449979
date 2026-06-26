@@ -1,61 +1,94 @@
-## Goal
 
-Turn the mocked Sentinel flow into a real security scanner. Users paste credentials for their own Supabase / GitHub / Vercel projects, the app inspects them, lists findings, and only mutates anything after the user approves each fix.
+## Scope
+
+Add everything in your spec as **additive** layers around the existing `/scan` flow. The current ConnectView, ScanView, ConfirmView (Fix Strategy dropdowns), ApplyView, ReceiptView, and all three scanner modules (`supabase-scan`, `github-scan`, `vercel-scan`) stay exactly as they are. New code wraps them, gates them, and persists their inputs/results.
+
+## Prerequisites
+
+1. **Enable Lovable Cloud** — required for Supabase Auth, the `profiles`/`subscriptions`/`api_keys` tables, pgcrypto for BYOK encryption, and the webhook endpoint. I'll do this as the first step.
+2. **Billing is dummy** per your note — Stripe Checkout + webhook stubs are wired but no real Stripe key. Upgrade buttons flip `profiles.plan` directly via a server fn for now; you'll swap in PayPal later. I'll structure it so the swap is one file.
 
 ## What gets built
 
-### 1. Backend (Lovable Cloud on Sentinel itself)
+### 1. Auth (email/password only)
+- Routes: `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/callback` (for email verify link).
+- Supabase email confirmation required before first login.
+- Protected layout `src/routes/_authenticated/route.tsx` (integration-managed pattern, `ssr: false`, redirect to `/login`).
+- Move `/scan` → `/_authenticated/scan`. `/` stays the public landing.
+- Navbar with user menu + Sign out.
+- `profiles` table auto-created via `on_auth_user_created` trigger.
 
-Sentinel's own Cloud is used **only** as a server runtime for safe outbound calls. We do not persist user credentials — they live in the browser session for the active scan and are passed per request as headers to our server functions. (Trade-off: refreshing the page drops credentials. Safer than storing other people's service-role keys.)
+### 2. BYOK
+- `/_authenticated/settings/api-key` page — paste Anthropic (`sk-ant-…`) or OpenAI (`sk-…`) key. Provider auto-detected from prefix.
+- Key encrypted with `pgcrypto` (`pgp_sym_encrypt` using a server-side `BYOK_ENCRYPTION_KEY` secret); never returned to client decrypted, only `{ provider, last4, connected_at }`.
+- Header chip: **"API Key: Connected ✓"** / **"Not connected"** with link to settings.
+- Gating: ConnectView, ScanView, ConfirmView unchanged. ApplyView's "Apply approved fixes" button checks BYOK; if missing, opens the modal with your exact copy and a CTA to settings. **Scanning/detection has zero gating.**
 
-New TanStack server functions under `src/lib/`:
+### 3. Pricing tiers + project limits
+- `subscriptions` table (plan, status, stripe_customer_id, stripe_subscription_id, current_period_end).
+- `connected_projects` table (user_id, kind: supabase|github|vercel, identifier, created_at) — so we can count toward the per-tier cap. Credentials still live in browser session only; this table just stores *which* projects are connected for limit enforcement and (Pro) GitHub webhook routing.
+- Limits enforced in ConnectView when the user tries to register a new project beyond their cap → "Upgrade" modal linking to `/pricing`.
+- `/pricing` page with all four tiers + the BYOK note under each.
+- Pro tier: visual **"Priority"** badge in the receipt header. Continuous scanning = `/api/public/webhooks/github` route that triggers `scanGithub` on push (stubbed; logs payload + runs scan when a matching connected project exists).
+- Team tier: `workspaces` + `workspace_members` (Owner/Member), invite-by-email; white-label = logo upload to Supabase Storage + `report_brand_name` field, applied to the PDF report header.
 
-- `supabase-scan.functions.ts`
-  - `scanSupabase({ url, serviceRoleKey })` — uses service-role to query `pg_tables` / `pg_policies` and returns findings: tables with RLS off, tables with RLS on but zero policies, public-schema tables missing GRANTs.
-  - `applySupabaseFix({ url, serviceRoleKey, action })` where `action` is one of:
-    - `enable_rls` (lockdown)
-    - `enable_rls_owner_policies` (adds 4 policies on `auth.uid() = <owner_col>` when a `user_id`/`owner_id` column exists)
-    - `add_grants`
-- `github-scan.functions.ts`
-  - `scanGithub({ token, repo })` — list repo tree via GitHub REST, fetch text files under a size cap, regex-scan for AWS/Stripe/OpenAI/Supabase/private-key patterns. Read-only (no auto-fix; produces a remediation checklist).
-- `vercel-scan.functions.ts`
-  - `scanVercel({ token, projectId })` — list env vars, flag `NEXT_PUBLIC_*` / `VITE_*` names that look like secrets, flag missing `target=production` separation. Read-only.
+### 4. Stripe (dummy)
+- `/billing` page in settings shows current plan + renewal date + "Manage subscription" button (disabled with tooltip "Billing provider not connected yet").
+- `/pricing` Upgrade buttons call a `mockUpgrade` server fn that updates `profiles.plan` + inserts a `subscriptions` row. Clearly marked `// TODO: replace with PayPal checkout`.
+- `/api/public/webhooks/billing` skeleton route present, signature-verified, no-op handler.
 
-All three validate input with Zod and never log credentials.
+### 5. Fix confirmation modal
+- Wraps the existing "Apply approved fixes" button in ApplyView. Shows, per finding: action label, target (project/file/table), the exact SQL/diff already rendered in ConfirmView, your exact copy, Cancel/Confirm. No "don't ask again".
+- Per-finding success toast after each apply, using the same wording style as your example.
 
-### 2. Frontend changes (in `src/routes/scan.tsx`)
+### 6. AI disclaimer
+- `<AiDisclaimerBanner />` component, muted color, dismissible per session via `sessionStorage`. Rendered inside ScanView, ConfirmView, ApplyView, ReceiptView containers.
 
-- **ConnectView**: each card opens a small form (Supabase URL + service-role key; GitHub PAT + `owner/repo`; Vercel token + project ID). Stored in component state only.
-- **ScanView**: replaces the mocked stream with real `useMutation` calls per connected source. Streams findings into the terminal as each server fn resolves.
-- **New ConfirmView** (between Scan and Receipt): renders each finding as a row with:
-  - severity badge, short description, "what we'll do" diff
-  - for Supabase RLS: a dropdown (`Lockdown` / `Owner-only` / `Skip`)
-  - per-row Approve / Skip + an "Approve all" action
-- **Apply step**: for each approved finding, call the corresponding `apply*Fix` server fn; live-update the terminal with success/failure.
-- **ReceiptView**: now driven by real results — shows what was actually changed, what was skipped, and the verification steps already in place.
+### 7. Legal & support pages
+- `/terms`, `/privacy`, `/cookies`, `/contact` — all public, dark-themed, matching existing typography. Content as specified including jurisdiction placeholder and "Last updated: 2026-06-26".
+- Cookie consent banner: localStorage-remembered, shown on first visit on any public page.
+- Contact form posts to a `contact_messages` table (since no email provider connected yet) + displays plain-text support email placeholder.
+- Footer with Terms · Privacy · Cookies · Contact · © 2026 Sentinel on **every** page (public + authed).
 
-### 3. Safety rails
+## Database (single migration)
 
-- Server fns reject if URL isn't an `https://*.supabase.co` host (for Supabase) or repo string isn't `owner/repo` shape.
-- Every mutating call is gated behind explicit user approval in `ConfirmView` — no auto-apply.
-- Errors from PostgREST / GitHub / Vercel surface verbatim in the terminal so the user can debug.
+```text
+profiles(id pk → auth.users, email, plan default 'free',
+         connected_projects_count default 0, created_at)
+api_keys(user_id pk → auth.users, provider, key_encrypted bytea,
+         last4, created_at)
+subscriptions(user_id → auth.users, plan, status,
+              stripe_customer_id, stripe_subscription_id, current_period_end)
+connected_projects(id pk, user_id, kind, identifier unique per user, created_at)
+workspaces(id pk, owner_id, name, logo_url, report_brand_name)
+workspace_members(workspace_id, user_id, role)  -- Team tier
+contact_messages(id, name, email, message, created_at)
+cookie_consents(user_id nullable, accepted bool, created_at)  -- optional
+```
 
-## Out of scope (v1)
+All tables: GRANTs to authenticated/service_role, RLS on, owner-scoped policies. `has_role`-style helper not needed yet (single role per workspace handled inline).
 
-- Auto-rotating leaked GitHub secrets or opening PRs (just reports).
-- Auto-mutating Vercel env vars (just reports).
-- Persisting scan history (would need a DB schema + auth on Sentinel itself — happy to add next).
+## Server functions / routes
 
-## Technical notes
+- `src/lib/byok.functions.ts` — `saveApiKey`, `getApiKeyStatus`, `getDecryptedKey` (server-only, used by future fix-apply AI calls).
+- `src/lib/projects.functions.ts` — `registerConnectedProject` (enforces tier limit), `listConnectedProjects`, `removeConnectedProject`.
+- `src/lib/billing.functions.ts` — `mockUpgrade(plan)`, `getMySubscription`.
+- `src/lib/workspace.functions.ts` — invites + member list (Team tier only).
+- `src/routes/api/public/webhooks/github.ts` — signature-verified push trigger.
+- `src/routes/api/public/webhooks/billing.ts` — stub.
 
-- Server fns use `fetch` directly against Supabase Data API (`/rest/v1/rpc/...` won't help — we need raw SQL, so we call Supabase's `pg-meta`-style endpoint via `POST /database/query` on the Management API? **No** — Management API needs a Supabase access token, not service-role. Instead we expose a tiny SQL bridge: use the service-role key against PostgREST `rpc` calls to a function we ask the user to create — **rejected, too much setup**.
-- Final approach: use the **Supabase Management API is not viable without OAuth**. We instead use the service-role key with the **PostgREST admin endpoints** that exist for queries on `pg_catalog`-style views via a Postgres connection. Cleanest path: connect with the `postgres` library over the connection string the user pastes (Settings → Database → Connection string). So the Supabase form will ask for **Postgres connection string** (contains password) instead of URL + service-role key. This is the standard way tools like Supabase CLI fix RLS.
-- `postgres` (porsager/postgres) works in the Worker runtime.
+## Files touched
 
-## Files changed
+- **New**: all routes above, `src/components/sentinel/{AiDisclaimerBanner,FixConfirmDialog,UpgradeModal,Footer,CookieBanner,UserMenu,ApiKeyChip}.tsx`, server fn modules, migration.
+- **Edited**: `src/routes/scan.tsx` → moves under `_authenticated/`, ApplyView gains BYOK gate + confirm modal, ConnectView gains project-limit gate. **No changes to scanner internals, fix-option SQL generation, or strategy-dropdown UI.**
+- **Edited**: `src/routes/__root.tsx` → register auth state listener, footer, cookie banner.
+- **Edited**: `src/routes/index.tsx` → footer + login/signup CTAs in nav.
 
-- new: `src/lib/supabase-scan.functions.ts`, `src/lib/github-scan.functions.ts`, `src/lib/vercel-scan.functions.ts`
-- edited: `src/routes/scan.tsx` (forms, real mutations, confirm view)
-- new: `src/components/sentinel/ConfirmView.tsx`
-- dependency: `bun add postgres zod`
-- enable: Lovable Cloud (for the server runtime; no tables created)
+## Explicitly out of scope (per your message)
+
+- Google OAuth (left extensible — `signInWithOAuth` helper stub only).
+- Real Stripe charges / PayPal integration.
+- Real email send for contact form / invites (stored to DB; swap later).
+- PDF generation engine — white-label fields saved, PDF export itself stubbed with "Coming soon" until you pick a renderer.
+
+Confirm and I'll start with enabling Lovable Cloud + the migration, then build outward.

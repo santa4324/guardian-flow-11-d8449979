@@ -1,0 +1,98 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { getMySubscription, mockUpgrade } from "@/lib/billing.functions";
+import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
+import { SentinelFooter } from "@/components/sentinel/Footer";
+
+export const Route = createFileRoute("/_authenticated/billing")({
+  head: () => ({ meta: [{ title: "Billing — Sentinel" }] }),
+  component: BillingPage,
+});
+
+function BillingPage() {
+  const get = useServerFn(getMySubscription);
+  const upgrade = useServerFn(mockUpgrade);
+  const [sub, setSub] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    setSub(await get({}));
+  }
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function setPlan(plan: "free" | "starter" | "pro" | "team") {
+    setBusy(true);
+    await upgrade({ data: { plan } });
+    setBusy(false);
+    refresh();
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
+      <header className="border-b border-white/5 px-6 py-4">
+        <div className="mx-auto flex max-w-4xl items-center justify-between">
+          <Link to="/scan" className="flex items-center gap-2 text-sm text-zinc-300 hover:text-white">
+            <ArrowLeft className="h-4 w-4" /> Back to scan
+          </Link>
+          <div className="flex items-center gap-2 text-sm text-zinc-300">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" /> SENTINEL
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
+        <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
+        <p className="mt-2 text-sm text-zinc-400">
+          Current plan and subscription. Payments are currently a placeholder — PayPal/Stripe
+          checkout will be wired in here later.
+        </p>
+
+        <div className="mt-6 rounded-lg border border-white/10 bg-zinc-900/40 p-5">
+          <div className="text-xs uppercase tracking-wide text-zinc-500">Current plan</div>
+          <div className="mt-1 flex items-center gap-2 text-lg font-semibold capitalize text-white">
+            <Sparkles className="h-4 w-4 text-emerald-400" />
+            {sub?.plan ?? "free"}
+          </div>
+          <div className="mt-2 text-xs text-zinc-400">
+            {sub?.current_period_end
+              ? `Renews ${new Date(sub.current_period_end).toLocaleDateString()}`
+              : "No active subscription"}
+          </div>
+          <button
+            disabled
+            title="Stripe customer portal — wire later"
+            className="mt-4 cursor-not-allowed rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-400"
+          >
+            Manage subscription (coming soon)
+          </button>
+        </div>
+
+        <h2 className="mt-10 text-sm font-semibold text-zinc-300">Switch plan (demo)</h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          For testing only. This bypasses real checkout and flips your plan directly.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(["free", "starter", "pro", "team"] as const).map((p) => (
+            <button
+              key={p}
+              disabled={busy}
+              onClick={() => setPlan(p)}
+              className="rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm capitalize text-zinc-200 hover:border-emerald-400/40"
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-8">
+          <Link to="/pricing" className="text-sm text-emerald-300 hover:underline">
+            View pricing details →
+          </Link>
+        </div>
+      </main>
+      <SentinelFooter />
+    </div>
+  );
+}

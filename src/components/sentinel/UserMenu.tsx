@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { KeyRound, LogOut, User as UserIcon, CreditCard } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { getApiKeyStatus } from "@/lib/byok.functions";
+
+export function UserMenu() {
+  const getStatus = useServerFn(getApiKeyStatus);
+  const [email, setEmail] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [hasKey, setHasKey] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null));
+    getStatus({}).then((s) => setHasKey(s.connected));
+  }, []);
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    window.location.href = "/login";
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <Link
+        to="/settings/api-key"
+        className={
+          "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] " +
+          (hasKey
+            ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-300"
+            : "border-amber-500/30 bg-amber-500/5 text-amber-200")
+        }
+        title="AI provider API key"
+      >
+        <KeyRound className="h-3 w-3" />
+        {hasKey === null ? "API Key: …" : hasKey ? "API Key: Connected ✓" : "API Key: Not connected"}
+      </Link>
+
+      <div className="relative">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-zinc-900 text-xs text-zinc-200 hover:border-emerald-400/40"
+        >
+          <UserIcon className="h-3.5 w-3.5" />
+        </button>
+        {open && (
+          <div className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-md border border-white/10 bg-zinc-950 text-sm shadow-xl">
+            <div className="border-b border-white/5 px-3 py-2 text-xs text-zinc-400 truncate">
+              {email ?? "—"}
+            </div>
+            <Link
+              to="/settings/api-key"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-zinc-200 hover:bg-white/5"
+            >
+              <KeyRound className="h-3.5 w-3.5" /> API Key
+            </Link>
+            <Link
+              to="/billing"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-zinc-200 hover:bg-white/5"
+            >
+              <CreditCard className="h-3.5 w-3.5" /> Billing
+            </Link>
+            <button
+              onClick={signOut}
+              className="flex w-full items-center gap-2 border-t border-white/5 px-3 py-2 text-left text-zinc-200 hover:bg-white/5"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Sign out
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

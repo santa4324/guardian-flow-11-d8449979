@@ -65,15 +65,19 @@ function Nav() {
           <a href="#how" className="transition-colors hover:text-foreground">How it works</a>
           <a href="#fixes" className="transition-colors hover:text-foreground">What it fixes</a>
           <a href="#receipts" className="transition-colors hover:text-foreground">Receipts</a>
+          <Link to="/pricing" className="transition-colors hover:text-foreground">Pricing</Link>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <Link to="/login" className="hidden text-xs text-muted-foreground hover:text-foreground sm:inline">
+            Sign in
+          </Link>
           <Link
-            to="/scan"
+            to="/signup"
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
           >
             <Zap className="h-3.5 w-3.5" />
-            Run a scan
+            Get started
           </Link>
         </div>
       </div>
@@ -502,7 +506,18 @@ function Footer() {
           <ShieldCheck className="h-3.5 w-3.5 text-primary" />
           <span>Sentinel · Autonomous security agent</span>
         </div>
-        <span className="font-mono">© {new Date().getFullYear()} · built for fast-moving teams</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to="/terms" className="hover:text-foreground">Terms</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/cookies" className="hover:text-foreground">Cookies</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/contact" className="hover:text-foreground">Contact</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
+        </div>
+        <span className="font-mono">© {new Date().getFullYear()} Sentinel</span>
       </div>
     </footer>
   );
