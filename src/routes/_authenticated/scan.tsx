@@ -244,11 +244,11 @@ function SentinelApp() {
       count++;
       if (count === 1) {
         firstSource = "vercel";
-        firstTarget = f.key;
+        firstTarget = f.envKey;
         firstStrategy = d.optionId;
       }
       lines.push(
-        `# Vercel · env ${f.key} · ${d.optionId === "remove_preview" ? "Remove preview target" : "Delete env var"}`,
+        `# Vercel · env ${f.envKey} · ${d.optionId === "remove_preview" ? "Remove preview target" : "Delete env var"}`,
       );
       lines.push("");
     }
