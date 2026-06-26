@@ -446,14 +446,16 @@ function TopBar({ step }: { step: Step }) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="hidden h-2 w-2 animate-pulse-dot rounded-full bg-primary sm:block" />
-          <span className="hidden font-mono sm:block">agent_id: stnl_a4f9</span>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <UserMenu />
         </div>
       </div>
     </header>
   );
 }
+
+// (legacy markers removed)
+const _stnl = "agent_id: stnl_a4f9"; void _stnl;
 
 /* ------------------------------------------------------------------ */
 /*  1. Connect                                                         */
