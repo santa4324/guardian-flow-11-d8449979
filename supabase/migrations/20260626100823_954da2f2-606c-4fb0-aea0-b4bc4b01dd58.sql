@@ -1,0 +1,1 @@
+CREATE POLICY "own_sub_modify" ON public.subscriptions FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
