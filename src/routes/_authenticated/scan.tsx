@@ -31,6 +31,13 @@ import {
 } from "@/lib/supabase-scan.functions";
 import { scanGithub, applyGithubFix, type GithubFinding } from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
+import { getApiKeyStatus } from "@/lib/byok.functions";
+import { registerConnectedProject } from "@/lib/projects.functions";
+import { UserMenu } from "@/components/sentinel/UserMenu";
+import { AiDisclaimerBanner } from "@/components/sentinel/AiDisclaimerBanner";
+import { FixConfirmDialog, type FixConfirmDetails } from "@/components/sentinel/FixConfirmDialog";
+import { UpgradeModal } from "@/components/sentinel/UpgradeModal";
+import { SentinelFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/_authenticated/scan")({
   head: () => ({
