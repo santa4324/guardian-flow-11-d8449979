@@ -14,7 +14,138 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      api_keys: {
+        Row: {
+          created_at: string
+          key_encrypted: string
+          last4: string
+          provider: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          key_encrypted: string
+          last4: string
+          provider: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          key_encrypted?: string
+          last4?: string
+          provider?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      connected_projects: {
+        Row: {
+          created_at: string
+          id: string
+          identifier: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          identifier: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          identifier?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      contact_messages: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          message: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          message: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          message?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          connected_projects_count: number
+          created_at: string
+          email: string | null
+          id: string
+          plan: string
+          report_brand_name: string | null
+          report_logo_url: string | null
+        }
+        Insert: {
+          connected_projects_count?: number
+          created_at?: string
+          email?: string | null
+          id: string
+          plan?: string
+          report_brand_name?: string | null
+          report_logo_url?: string | null
+        }
+        Update: {
+          connected_projects_count?: number
+          created_at?: string
+          email?: string | null
+          id?: string
+          plan?: string
+          report_brand_name?: string | null
+          report_logo_url?: string | null
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          created_at: string
+          current_period_end: string | null
+          plan: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          current_period_end?: string | null
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          current_period_end?: string | null
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
