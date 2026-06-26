@@ -32,7 +32,7 @@ import {
 import { scanGithub, applyGithubFix, type GithubFinding } from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 
-export const Route = createFileRoute("/scan")({
+export const Route = createFileRoute("/_authenticated/scan")({
   head: () => ({
     meta: [
       { title: "Run a Scan — Sentinel" },
