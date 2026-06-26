@@ -464,13 +464,16 @@ function ConnectView({
   setCreds,
   sources,
   onContinue,
+  continuing = false,
 }: {
   creds: Creds;
   setCreds: React.Dispatch<React.SetStateAction<Creds>>;
   sources: Source[];
   onContinue: () => void;
+  continuing?: boolean;
 }) {
   const count = sources.length;
+  void continuing;
   return (
     <section>
       <div className="mb-12 max-w-2xl">
