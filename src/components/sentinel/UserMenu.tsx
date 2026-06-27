@@ -9,11 +9,13 @@ export function UserMenu() {
   const getStatus = useServerFn(getApiKeyStatus);
   const [email, setEmail] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [info, setInfo] = useState<{ connected: boolean; provider?: string; model?: string | null } | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null));
-    getStatus({}).then((s) => setHasKey(s.connected));
+    getStatus({}).then((s: any) =>
+      setInfo({ connected: s.connected, provider: s.provider, model: s.model ?? null }),
+    );
   }, []);
 
   async function signOut() {
@@ -21,20 +23,33 @@ export function UserMenu() {
     window.location.href = "/login";
   }
 
+  const providerLabel =
+    info?.provider === "openrouter"
+      ? "OpenRouter"
+      : info?.provider === "ollama"
+        ? "Ollama"
+        : info?.provider === "nvidia"
+          ? "NVIDIA NIM"
+          : "—";
+
   return (
     <div className="flex items-center gap-3">
       <Link
         to="/settings/api-key"
         className={
           "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] " +
-          (hasKey
+          (info?.connected
             ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-300"
             : "border-amber-500/30 bg-amber-500/5 text-amber-200")
         }
-        title="AI provider API key"
+        title="AI provider"
       >
         <KeyRound className="h-3 w-3" />
-        {hasKey === null ? "API Key: …" : hasKey ? "API Key: Connected ✓" : "API Key: Not connected"}
+        {info === null
+          ? "AI: …"
+          : info.connected
+            ? `Provider: ${providerLabel} · Model: ${info.model ?? "—"} · ✓`
+            : "AI: Not connected"}
       </Link>
 
       <div className="relative">
