@@ -19,6 +19,7 @@ export type Database = {
           created_at: string
           key_encrypted: string
           last4: string
+          model: string | null
           provider: string
           user_id: string
         }
@@ -26,6 +27,7 @@ export type Database = {
           created_at?: string
           key_encrypted: string
           last4: string
+          model?: string | null
           provider: string
           user_id: string
         }
@@ -33,6 +35,7 @@ export type Database = {
           created_at?: string
           key_encrypted?: string
           last4?: string
+          model?: string | null
           provider?: string
           user_id?: string
         }
