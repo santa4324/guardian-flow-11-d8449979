@@ -48,16 +48,16 @@ export function FixConfirmDialog({
         <div className="space-y-4 px-5 py-5">
           {!hasApiKey ? (
             <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
-              <p className="font-semibold">Connect your AI provider API key to enable fixes.</p>
+              <p className="font-semibold">Connect an AI provider to enable fixes.</p>
               <p className="mt-1 text-amber-200/80">
-                Sentinel doesn't include AI costs in any plan — fixes run on your own API key, so
-                you're never rate-limited by us.
+                Connect OpenRouter, Ollama, or NVIDIA NIM in Settings to enable fixes. You can use a
+                free or paid model from any of them — Sentinel never includes AI costs in any plan.
               </p>
               <Link
                 to="/settings/api-key"
                 className="mt-3 inline-block rounded-md border border-amber-300/30 px-3 py-1.5 text-xs text-amber-100 hover:bg-amber-400/10"
               >
-                Add API key
+                Connect provider
               </Link>
             </div>
           ) : (

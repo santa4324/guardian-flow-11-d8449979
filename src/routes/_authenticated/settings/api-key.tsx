@@ -1,52 +1,173 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ShieldCheck, KeyRound, ArrowLeft, CheckCircle2, Trash2 } from "lucide-react";
-import { getApiKeyStatus, saveApiKey, deleteApiKey } from "@/lib/byok.functions";
+import {
+  ShieldCheck,
+  KeyRound,
+  ArrowLeft,
+  CheckCircle2,
+  Trash2,
+  Loader2,
+  ExternalLink,
+} from "lucide-react";
+import {
+  getApiKeyStatus,
+  saveApiKey,
+  deleteApiKey,
+  validateAndListModels,
+  listMyModels,
+  type AiProvider,
+  type ModelOption,
+} from "@/lib/byok.functions";
 import { SentinelFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/_authenticated/settings/api-key")({
-  head: () => ({ meta: [{ title: "API Key — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "AI Provider — Sentinel" }] }),
   component: ApiKeyPage,
 });
 
+const PROVIDERS: { id: AiProvider; label: string; help: string; getUrl: string }[] = [
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    help: "Paste your OpenRouter API key. Get one at openrouter.ai.",
+    getUrl: "https://openrouter.ai/keys",
+  },
+  {
+    id: "ollama",
+    label: "Ollama (Ollama Cloud)",
+    help: "Paste your Ollama Cloud API key. Get one at ollama.com.",
+    getUrl: "https://ollama.com/settings/keys",
+  },
+  {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    help:
+      "Paste your NVIDIA API key. Get one at build.nvidia.com — free tier available, but rate-limited (~40 req/min) with no uptime guarantee, so fixes may occasionally fail or be slow on the free tier.",
+    getUrl: "https://build.nvidia.com/",
+  },
+];
+
+function ProviderLabel({ p }: { p: AiProvider }) {
+  return <>{PROVIDERS.find((x) => x.id === p)?.label ?? p}</>;
+}
+
+function TierBadge({ tier }: { tier: ModelOption["tier"] }) {
+  const map = {
+    free: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    paid: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+    cloud: "border-violet-500/30 bg-violet-500/10 text-violet-300",
+  } as const;
+  const label = tier === "free" ? "Free" : tier === "paid" ? "Paid" : "Cloud";
+  return (
+    <span className={`rounded-md border px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${map[tier]}`}>
+      {label}
+    </span>
+  );
+}
+
 function ApiKeyPage() {
   const getStatus = useServerFn(getApiKeyStatus);
+  const validate = useServerFn(validateAndListModels);
   const save = useServerFn(saveApiKey);
   const del = useServerFn(deleteApiKey);
+  const listMine = useServerFn(listMyModels);
+
   const [status, setStatus] = useState<any>(null);
+  const [provider, setProvider] = useState<AiProvider>("openrouter");
   const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [models, setModels] = useState<ModelOption[] | null>(null);
+  const [selectedModel, setSelectedModel] = useState<string>("");
+  const [validating, setValidating] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   async function refresh() {
-    setStatus(await getStatus({}));
+    const s = await getStatus({});
+    setStatus(s);
+    if (s.connected) {
+      setProvider(s.provider as AiProvider);
+      setSelectedModel(s.model ?? "");
+    }
   }
   useEffect(() => {
     refresh();
   }, []);
 
-  async function onSave(e: React.FormEvent) {
+  async function onValidate(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setMsg(null);
-    const res = await save({ data: { key } });
-    setBusy(false);
-    if (res.ok) {
-      setMsg({ kind: "ok", text: `Saved ${res.provider} key ending …${res.last4}` });
-      setKey("");
+    setModels(null);
+    setValidating(true);
+    const res = await validate({ data: { provider, key } });
+    setValidating(false);
+    if (!res.ok) {
+      setMsg({ kind: "err", text: res.error });
+      return;
+    }
+    setModels(res.models);
+    setSelectedModel(res.models[0]?.id ?? "");
+  }
+
+  async function onSave() {
+    if (!selectedModel) return;
+    setSaving(true);
+    setMsg(null);
+    const res = await save({ data: { provider, key, model: selectedModel } });
+    setSaving(false);
+    if (!res.ok) {
+      setMsg({ kind: "err", text: res.error });
+      return;
+    }
+    setMsg({
+      kind: "ok",
+      text: `Connected ${res.provider} · model ${res.model} · key ends in …${res.last4}`,
+    });
+    setKey("");
+    setModels(null);
+    refresh();
+  }
+
+  async function onLoadModelsForCurrent() {
+    setValidating(true);
+    setMsg(null);
+    const res = await listMine({});
+    setValidating(false);
+    if (!res.ok) {
+      setMsg({ kind: "err", text: res.error });
+      return;
+    }
+    setModels(res.models);
+  }
+
+  async function onSwitchModel() {
+    if (!selectedModel) return;
+    setSaving(true);
+    // Re-use save path requires the key; instead call setActiveModel via save with no key isn't allowed.
+    // Easiest: call the lightweight setActiveModel server fn directly.
+    const { setActiveModel } = await import("@/lib/byok.functions");
+    const fn = setActiveModel as unknown as (a: { data: { model: string } }) => Promise<any>;
+    const res = await fn({ data: { model: selectedModel } });
+    setSaving(false);
+    if (res?.ok) {
+      setMsg({ kind: "ok", text: `Active model updated to ${selectedModel}` });
       refresh();
     } else {
-      setMsg({ kind: "err", text: res.error });
+      setMsg({ kind: "err", text: res?.error || "Failed to update model." });
     }
   }
 
   async function onDelete() {
-    if (!confirm("Remove your stored API key?")) return;
+    if (!confirm("Disconnect your AI provider?")) return;
     await del({});
-    setMsg({ kind: "ok", text: "Key removed." });
+    setMsg({ kind: "ok", text: "Provider disconnected." });
+    setKey("");
+    setModels(null);
+    setSelectedModel("");
     refresh();
   }
+
+  const meta = PROVIDERS.find((p) => p.id === provider)!;
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
@@ -62,67 +183,176 @@ function ApiKeyPage() {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
-        <h1 className="text-2xl font-semibold tracking-tight">AI Provider API Key</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">AI Provider</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Sentinel uses <strong>your own</strong> Anthropic or OpenAI key to apply fixes. We never
-          include AI costs in any plan, so you're never rate-limited by us. Your key is encrypted
-          before storage and never returned to the browser.
+          Sentinel uses <strong>your own</strong> AI provider key to generate fixes. We never include
+          AI costs in any plan. Your key is encrypted before storage and never returned to the
+          browser.
         </p>
 
+        {/* Current connection */}
         <div className="mt-6 rounded-lg border border-white/10 bg-zinc-900/40 p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm">
               <KeyRound className="h-4 w-4 text-zinc-400" />
               {status?.connected ? (
                 <span className="text-emerald-300">
-                  Connected · {status.provider} · ends in …{status.last4}
+                  Connected · <ProviderLabel p={status.provider} /> · model{" "}
+                  <span className="font-mono">{status.model ?? "—"}</span> · …{status.last4}
                 </span>
               ) : (
-                <span className="text-zinc-400">No key connected</span>
+                <span className="text-zinc-400">No provider connected</span>
               )}
             </div>
             {status?.connected && (
-              <button
-                onClick={onDelete}
-                className="inline-flex items-center gap-1 rounded-md border border-red-500/30 px-2 py-1 text-xs text-red-300 hover:bg-red-500/10"
-              >
-                <Trash2 className="h-3 w-3" /> Remove
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={onLoadModelsForCurrent}
+                  className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-xs text-zinc-200 hover:bg-white/5"
+                >
+                  Change model
+                </button>
+                <button
+                  onClick={onDelete}
+                  className="inline-flex items-center gap-1 rounded-md border border-red-500/30 px-2 py-1 text-xs text-red-300 hover:bg-red-500/10"
+                >
+                  <Trash2 className="h-3 w-3" /> Disconnect
+                </button>
+              </div>
             )}
           </div>
         </div>
 
-        <form onSubmit={onSave} className="mt-6 space-y-3">
+        {/* Provider + key form */}
+        <form onSubmit={onValidate} className="mt-6 space-y-3">
+          <label className="block text-xs font-medium text-zinc-300">Provider</label>
+          <select
+            value={provider}
+            onChange={(e) => {
+              setProvider(e.target.value as AiProvider);
+              setModels(null);
+              setMsg(null);
+            }}
+            className="w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-400/50 focus:outline-none"
+          >
+            {PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+
           <label className="block text-xs font-medium text-zinc-300">
-            Paste new key (sk-ant-… or sk-…)
+            {meta.label} API key
           </label>
           <input
             type="password"
             value={key}
             onChange={(e) => setKey(e.target.value)}
-            placeholder="sk-ant-… or sk-…"
+            placeholder="Paste your API key"
             className="w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 font-mono text-xs text-zinc-100 focus:border-emerald-400/50 focus:outline-none"
-            required
+            required={!status?.connected || !models}
           />
-          {msg && (
-            <div
-              className={
-                msg.kind === "ok"
-                  ? "rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"
-                  : "rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
-              }
+          <p className="text-xs text-zinc-400">
+            {meta.help}{" "}
+            <a
+              href={meta.getUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
             >
-              {msg.kind === "ok" && <CheckCircle2 className="mr-1 inline h-3 w-3" />}
-              {msg.text}
-            </div>
-          )}
+              Open <ExternalLink className="h-3 w-3" />
+            </a>
+          </p>
+
           <button
-            disabled={busy || !key}
-            className="rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+            type="submit"
+            disabled={validating || !key}
+            className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
           >
-            {busy ? "Saving…" : "Save key"}
+            {validating && <Loader2 className="h-3 w-3 animate-spin" />}
+            {validating ? "Validating…" : "Validate & list models"}
           </button>
         </form>
+
+        {/* Model picker */}
+        {models && models.length > 0 && (
+          <div className="mt-6 space-y-3 rounded-lg border border-white/10 bg-zinc-900/40 p-5">
+            <label className="block text-xs font-medium text-zinc-300">Choose active model</label>
+            <select
+              value={selectedModel}
+              onChange={(e) => setSelectedModel(e.target.value)}
+              className="w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-400/50 focus:outline-none"
+            >
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} {m.tier === "free" ? "· Free" : m.tier === "paid" ? "· Paid" : "· Cloud"}
+                  {m.context ? ` · ${Math.round(m.context / 1000)}K ctx` : ""}
+                </option>
+              ))}
+            </select>
+
+            <div className="max-h-48 overflow-auto rounded-md border border-white/5 bg-black/30 p-2 text-xs">
+              {models.slice(0, 50).map((m) => (
+                <div
+                  key={m.id}
+                  className={`flex items-center justify-between rounded px-2 py-1 ${
+                    m.id === selectedModel ? "bg-emerald-500/10" : ""
+                  }`}
+                >
+                  <span className="truncate font-mono text-[11px] text-zinc-200">{m.id}</span>
+                  <TierBadge tier={m.tier} />
+                </div>
+              ))}
+              {models.length > 50 && (
+                <div className="px-2 py-1 text-[11px] text-zinc-500">
+                  {models.length - 50} more available in the dropdown above…
+                </div>
+              )}
+            </div>
+
+            <p className="text-[11px] text-zinc-400">
+              Paid models are generally more reliable and accurate for generating fixes. Free models
+              may be slower, rate-limited, or occasionally unavailable.
+            </p>
+
+            <div className="flex gap-2">
+              {key ? (
+                <button
+                  onClick={onSave}
+                  disabled={saving || !selectedModel}
+                  className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  {saving && <Loader2 className="h-3 w-3 animate-spin" />}
+                  {saving ? "Saving…" : "Save provider & model"}
+                </button>
+              ) : (
+                <button
+                  onClick={onSwitchModel}
+                  disabled={saving || !selectedModel}
+                  className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  {saving && <Loader2 className="h-3 w-3 animate-spin" />}
+                  Use this model
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {msg && (
+          <div
+            className={
+              "mt-4 rounded-md border px-3 py-2 text-xs " +
+              (msg.kind === "ok"
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+                : "border-red-500/30 bg-red-500/10 text-red-200")
+            }
+          >
+            {msg.kind === "ok" && <CheckCircle2 className="mr-1 inline h-3 w-3" />}
+            {msg.text}
+          </div>
+        )}
       </main>
       <SentinelFooter />
     </div>
