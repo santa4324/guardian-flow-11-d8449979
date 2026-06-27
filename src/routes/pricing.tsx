@@ -12,23 +12,23 @@ const TIERS = [
     name: "Free",
     price: "$0",
     cadence: "forever",
-    limit: "1 connected project",
+    limit: "Unlimited scanning",
     bullets: [
-      "Scan Supabase, GitHub, Vercel",
-      "Auto-fix via your own AI key (BYOK)",
-      "Manual scans",
+      "Scan Supabase, GitHub, and Vercel",
+      "No AI auto-fixing",
+      "Manual scans on demand",
     ],
     cta: "Start free",
   },
   {
     name: "Starter",
-    price: "$19",
+    price: "$20",
     cadence: "/mo",
-    limit: "Up to 3 connected projects",
+    limit: "Unlimited scanning · 20 fixes/mo",
     bullets: [
-      "Everything in Free",
-      "Auto-fix via BYOK",
-      "Manual re-scan ('Scan now')",
+      "Unlimited scanning across all surfaces",
+      "20 AI auto-fixes per month",
+      "Bring your own AI provider key",
     ],
     cta: "Upgrade",
   },
@@ -36,28 +36,19 @@ const TIERS = [
     name: "Pro",
     price: "$69",
     cadence: "/mo",
-    limit: "Unlimited projects",
+    limit: "Unlimited scanning · more auto-fixes",
     bullets: [
-      "Continuous scanning on every GitHub push",
-      "Auto-fix via BYOK",
-      "Priority fix queue",
+      "Unlimited scanning across all surfaces",
+      "Higher auto-fix allowance",
+      "Bring your own AI provider key",
     ],
     cta: "Upgrade",
     highlight: true,
   },
-  {
-    name: "Team / Agency",
-    price: "$179",
-    cadence: "/mo",
-    limit: "Unlimited projects · multi-seat",
-    bullets: [
-      "Everything in Pro",
-      "Invite teammates (Owner / Member)",
-      "White-label PDF scan reports",
-    ],
-    cta: "Upgrade",
-  },
 ];
+
+const BYOK_NOTE =
+  "All paid plans require your own AI provider API key (OpenRouter, Ollama Cloud, or NVIDIA NIM). Sentinel does not include AI usage costs in any plan.";
 
 function PricingPage() {
   return (
@@ -81,11 +72,10 @@ function PricingPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-16">
         <h1 className="text-center text-4xl font-semibold tracking-tight">Pricing</h1>
         <p className="mx-auto mt-3 max-w-2xl text-center text-sm text-zinc-400">
-          All plans require your own AI provider API key (Anthropic or OpenAI). Sentinel does not
-          include AI usage costs in any plan.
+          {BYOK_NOTE}
         </p>
 
-        <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
           {TIERS.map((t) => (
             <div
               key={t.name}
@@ -123,8 +113,7 @@ function PricingPage() {
               </Link>
 
               <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
-                All plans require your own AI provider API key (Anthropic or OpenAI). Sentinel does
-                not include AI usage costs in any plan.
+                {BYOK_NOTE}
               </p>
             </div>
           ))}
