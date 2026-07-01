@@ -346,10 +346,12 @@ function FixCatalog() {
             <ShieldAlert className="h-3 w-3 text-[oklch(0.78_0.22_22)]" /> What it actually catches
           </div>
           <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            The boring vulnerabilities that ship apps to the front page.
+            The pre-launch checkup vibe-coded apps skip.
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            Founders don't get pwned by zero-days. They get pwned by RLS toggled off and an API key pasted into a component. StackShield catches the things real launches actually leak.
+            When you build fast with an AI tool, the boring security basics are what get
+            missed — RLS left off, an API key pasted into a component, CORS wide open.
+            StackShield runs the simple checks before launch so those don't ship with you.
           </p>
         </div>
 
