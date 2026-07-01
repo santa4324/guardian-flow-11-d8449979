@@ -102,7 +102,7 @@ function Hero() {
               className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary"
             >
               <Sparkles className="h-3 w-3" />
-              Now in private beta
+              Pre-launch security · Built for vibe-coded apps
             </motion.div>
 
             <motion.h1
@@ -111,8 +111,8 @@ function Hero() {
               transition={{ duration: 0.6, delay: 0.05 }}
               className="text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl"
             >
-              You ship fast.<br />
-              <span className="text-gradient">StackShield ships safe.</span>
+              Vibe-coded it fast?<br />
+              <span className="text-gradient">StackShield checks it before launch.</span>
             </motion.h1>
 
             <motion.p
@@ -121,9 +121,12 @@ function Hero() {
               transition={{ duration: 0.6, delay: 0.12 }}
               className="mt-5 max-w-xl text-[16px] leading-relaxed text-muted-foreground"
             >
-              An autonomous agent that connects to your Supabase, GitHub, or Vercel —
-              one of them or all three — finds the leaked keys, broken RLS, and open
-              CORS, and patches them atomically. With a receipt for every change.
+              StackShield is a pre-launch safety net for apps you've shipped fast with
+              vibe-coding tools like Lovable, Bolt, v0, Cursor, or Replit. Connect your
+              Supabase, GitHub, or Vercel — one of them or all three — and it runs the
+              simple checkups that catch the boring stuff (leaked keys, broken RLS, open
+              CORS) before your first real user does. Not a full pentest — just the basics,
+              done before you go live.
             </motion.p>
 
             <motion.div
