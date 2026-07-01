@@ -483,10 +483,11 @@ function CTA() {
         <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
           <div className="max-w-xl">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Stop hoping nobody's looking.
+              Check it before you launch it.
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Run your first scan in under two minutes — even if all you've got is a Supabase project with the RLS toggle off.
+              Run your first pre-launch scan in under two minutes — even if all you've got
+              so far is a Supabase project with the RLS toggle still off.
             </p>
           </div>
           <Link
