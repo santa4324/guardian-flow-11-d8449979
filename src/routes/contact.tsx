@@ -3,10 +3,10 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck, Mail } from "lucide-react";
 import { submitContactMessage } from "@/lib/contact.functions";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({ meta: [{ title: "Contact — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Contact — StackShield" }] }),
   component: ContactPage,
 });
 
@@ -96,7 +96,7 @@ function ContactPage() {
           </form>
         )}
       </main>
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }

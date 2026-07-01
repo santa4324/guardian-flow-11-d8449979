@@ -51,7 +51,7 @@ export function FixConfirmDialog({
               <p className="font-semibold">Connect an AI provider to enable fixes.</p>
               <p className="mt-1 text-amber-200/80">
                 Connect OpenRouter, Ollama, or NVIDIA NIM in Settings to enable fixes. You can use a
-                free or paid model from any of them — Sentinel never includes AI costs in any plan.
+                free or paid model from any of them — StackShield never includes AI costs in any plan.
               </p>
               <Link
                 to="/settings/api-key"
@@ -76,7 +76,7 @@ export function FixConfirmDialog({
               </div>
 
               <p className="text-xs leading-relaxed text-zinc-400">
-                Sentinel will apply this exact change using your connected API key. Review it
+                StackShield will apply this exact change using your connected API key. Review it
                 carefully — you are approving this specific action only.
               </p>
             </>

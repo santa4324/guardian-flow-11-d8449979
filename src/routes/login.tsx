@@ -2,10 +2,10 @@ import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-ro
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ShieldCheck } from "lucide-react";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Sign in — StackShield" }] }),
   beforeLoad: async () => {
     const { data } = await supabase.auth.getSession();
     if (data.session) throw redirect({ to: "/scan" });
@@ -92,7 +92,7 @@ function LoginPage() {
           </div>
         </div>
       </main>
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }

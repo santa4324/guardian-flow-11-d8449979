@@ -37,20 +37,20 @@ import { UserMenu } from "@/components/sentinel/UserMenu";
 import { AiDisclaimerBanner } from "@/components/sentinel/AiDisclaimerBanner";
 import { FixConfirmDialog, type FixConfirmDetails } from "@/components/sentinel/FixConfirmDialog";
 import { UpgradeModal } from "@/components/sentinel/UpgradeModal";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/_authenticated/scan")({
   head: () => ({
     meta: [
-      { title: "Run a Scan — Sentinel" },
+      { title: "Run a Scan — StackShield" },
       {
         name: "description",
         content:
-          "Connect Supabase, GitHub, or Vercel. Sentinel finds security issues, asks before fixing, and shows you what changed.",
+          "Connect Supabase, GitHub, or Vercel. StackShield finds security issues, asks before fixing, and shows you what changed.",
       },
     ],
   }),
-  component: SentinelApp,
+  component: StackShieldApp,
 });
 
 /* ------------------------------------------------------------------ */
@@ -132,7 +132,7 @@ const CONNECTORS = [
 /*  Root                                                               */
 /* ------------------------------------------------------------------ */
 
-function SentinelApp() {
+function StackShieldApp() {
   const [step, setStep] = useState<Step>("connect");
   const [creds, setCreds] = useState<Creds>({});
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
@@ -365,7 +365,7 @@ function SentinelApp() {
         onClose={() => setUpgradeModal((m) => ({ ...m, open: false }))}
       />
 
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }
@@ -407,7 +407,7 @@ function TopBar({ step }: { step: Step }) {
             <ShieldCheck className="h-4.5 w-4.5" strokeWidth={2.5} />
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight">Sentinel</p>
+            <p className="text-sm font-semibold tracking-tight">StackShield</p>
             <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
               Autonomous Agent
             </p>
@@ -485,7 +485,7 @@ function ConnectView({
         </div>
         <h1 className="text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
           Link your stack.<br />
-          <span className="text-gradient">Sentinel reads, you approve, we fix.</span>
+          <span className="text-gradient">StackShield reads, you approve, we fix.</span>
         </h1>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
           Credentials stay in this browser session — they are sent to our backend
@@ -534,7 +534,7 @@ function ConnectView({
                 : `${count} of 3 connected — ${count === 3 ? "full" : "partial"} scan ready`}
             </p>
             <p className="text-xs text-muted-foreground">
-              Sentinel only touches the surfaces you authorize.
+              StackShield only touches the surfaces you authorize.
             </p>
           </div>
         </div>
@@ -1017,7 +1017,7 @@ function Terminal_({
           <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.78_0.18_155)]" />
           <span className="ml-3 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
             <Terminal className="h-3 w-3" />
-            sentinel-agent — live
+            stackshield-agent — live
           </span>
         </div>
         <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -1155,7 +1155,7 @@ function ConfirmView({
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Nothing is changed until you click <strong>Apply approved fixes</strong>. Pick a
-            strategy per finding — Sentinel will run the corresponding action against
+            strategy per finding — StackShield will run the corresponding action against
             Supabase, GitHub, or Vercel. You can also choose to skip any row.
           </p>
         </div>
@@ -1284,7 +1284,7 @@ function ConfirmView({
                     </p>
                     <p className="mt-2 text-[11px] text-muted-foreground">
                       Auto-fix commits to the default branch on your behalf. You must still
-                      rotate the credential at the provider — Sentinel cannot do that for you.
+                      rotate the credential at the provider — StackShield cannot do that for you.
                     </p>
                   </div>
                   <div className="space-y-2">
@@ -1843,7 +1843,7 @@ const VERIFY_TABS: Record<
       },
       {
         title: "Navigate to Authentication → Policies",
-        body: "You should see the tables Sentinel patched listed with their new policies (owner_select_*, owner_insert_*, etc.).",
+        body: "You should see the tables StackShield patched listed with their new policies (owner_select_*, owner_insert_*, etc.).",
       },
       {
         title: "Run a probe query",
@@ -1863,7 +1863,7 @@ const VERIFY_TABS: Record<
     steps: [
       {
         title: "Rotate the credential at the provider",
-        body: "Stripe, AWS, OpenAI etc. — invalidate the leaked key first. Sentinel will not do this for you in v1.",
+        body: "Stripe, AWS, OpenAI etc. — invalidate the leaked key first. StackShield will not do this for you in v1.",
       },
       {
         title: "Remove from current code",
@@ -1887,7 +1887,7 @@ const VERIFY_TABS: Record<
     steps: [
       {
         title: "Open Settings → Environment Variables",
-        body: "Locate the keys Sentinel flagged.",
+        body: "Locate the keys StackShield flagged.",
       },
       {
         title: "Rename any public-prefixed secret",
@@ -1926,7 +1926,7 @@ function VerifyView({
         </div>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Verify the changes</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Don't take Sentinel's word for it. Two minutes of double-checking inside your own
+          Don't take StackShield's word for it. Two minutes of double-checking inside your own
           dashboards.
         </p>
       </div>
@@ -1986,7 +1986,7 @@ function VerifyView({
           <div>
             <p className="text-sm font-semibold">Done. Credentials cleared from session.</p>
             <p className="text-xs text-muted-foreground">
-              Re-run any time — Sentinel doesn't keep your tokens.
+              Re-run any time — StackShield doesn't keep your tokens.
             </p>
           </div>
         </div>
@@ -2031,7 +2031,7 @@ function VerifySection({
       {appliedHere.length > 0 && (
         <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 p-4">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-primary">
-            Sentinel applied here
+            StackShield applied here
           </p>
           <ul className="space-y-1 font-mono text-[12px]">
             {appliedHere.map((r) => (

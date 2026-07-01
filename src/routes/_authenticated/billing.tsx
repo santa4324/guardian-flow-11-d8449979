@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMySubscription, mockUpgrade } from "@/lib/billing.functions";
 import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/_authenticated/billing")({
-  head: () => ({ meta: [{ title: "Billing — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Billing — StackShield" }] }),
   component: BillingPage,
 });
 
@@ -92,7 +92,7 @@ function BillingPage() {
           </Link>
         </div>
       </main>
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }

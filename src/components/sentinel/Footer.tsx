@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-export function SentinelFooter() {
+export function StackShieldFooter() {
   const year = new Date().getFullYear();
   return (
     <footer className="border-t border-white/10 bg-black/40 px-6 py-6 text-sm text-zinc-400">
@@ -16,7 +16,7 @@ export function SentinelFooter() {
           <span className="text-zinc-700">·</span>
           <Link to="/pricing" className="hover:text-zinc-200">Pricing</Link>
         </div>
-        <div className="text-xs text-zinc-500">© {year} Sentinel</div>
+        <div className="text-xs text-zinc-500">© {year} StackShield</div>
       </div>
     </footer>
   );

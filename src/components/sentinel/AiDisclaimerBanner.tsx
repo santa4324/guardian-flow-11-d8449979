@@ -14,7 +14,7 @@ export function AiDisclaimerBanner() {
     <div className="mb-4 flex items-start gap-3 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-200/80">
       <AlertTriangle className="mt-[2px] h-3.5 w-3.5 flex-shrink-0" />
       <p className="flex-1 leading-relaxed">
-        Sentinel detects issues and shows you the exact fix — but AI can make mistakes. Review every
+        StackShield detects issues and shows you the exact fix — but AI can make mistakes. Review every
         change before confirming.
       </p>
       <button

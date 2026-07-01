@@ -21,9 +21,9 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Sentinel — The autonomous security agent for shipped-fast founders" },
-      { name: "description", content: "Connect Supabase, GitHub, or Vercel — Sentinel scans, patches, and verifies your stack while you keep shipping." },
-      { property: "og:title", content: "Sentinel — Autonomous security for fast-moving teams" },
+      { title: "StackShield — The autonomous security agent for shipped-fast founders" },
+      { name: "description", content: "Connect Supabase, GitHub, or Vercel — StackShield scans, patches, and verifies your stack while you keep shipping." },
+      { property: "og:title", content: "StackShield — Autonomous security for fast-moving teams" },
       { property: "og:description", content: "Find leaked keys, broken RLS, and CORS holes. Fix them atomically. In minutes." },
     ],
   }),
@@ -56,7 +56,7 @@ function Nav() {
             <span className="absolute inset-0 rounded-lg ring-1 ring-primary/40" />
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight">Sentinel</p>
+            <p className="text-sm font-semibold tracking-tight">StackShield</p>
             <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Autonomous Agent</p>
           </div>
         </Link>
@@ -112,7 +112,7 @@ function Hero() {
               className="text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl"
             >
               You ship fast.<br />
-              <span className="text-gradient">Sentinel ships safe.</span>
+              <span className="text-gradient">StackShield ships safe.</span>
             </motion.h1>
 
             <motion.p
@@ -169,7 +169,7 @@ function Hero() {
 
 function HeroTerminal() {
   const lines = [
-    { c: "text-muted-foreground", t: "$ sentinel scan --surfaces=supabase" },
+    { c: "text-muted-foreground", t: "$ stackshield scan --surfaces=supabase" },
     { c: "text-foreground/80",   t: "⚡ [Agent] Authenticating with service role…" },
     { c: "text-foreground/80",   t: "⚡ [Agent] Enumerating public schema (12 tables)" },
     { c: "text-[oklch(0.78_0.22_22)]", t: "🚨 [Alert] 'profiles' has RLS DISABLED" },
@@ -194,7 +194,7 @@ function HeroTerminal() {
             <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.78_0.18_155)]" />
             <span className="ml-3 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
               <Terminal className="h-3 w-3" />
-              sentinel-agent
+              stackshield-agent
             </span>
           </div>
           <span className="font-mono text-[10px] uppercase tracking-wider text-primary">live</span>
@@ -250,7 +250,7 @@ function Logos() {
 /* ---------------- How it works ---------------- */
 function HowItWorks() {
   const steps = [
-    { n: "01", icon: Lock,       title: "Connect what you've got",   body: "One surface or all three. Database only? Fine. Just the repo? Also fine. Sentinel scopes to what you authorize." },
+    { n: "01", icon: Lock,       title: "Connect what you've got",   body: "One surface or all three. Database only? Fine. Just the repo? Also fine. StackShield scopes to what you authorize." },
     { n: "02", icon: Terminal,   title: "Watch the agent work",      body: "A live terminal streams every check, finding, and patch. No mystery. No black box." },
     { n: "03", icon: ShieldCheck,title: "Get a signed receipt",      body: "Every change is atomic, reversible, and recorded. Audit-ready out of the box." },
     { n: "04", icon: CheckCircle2,title: "Verify with your own eyes", body: "Step-by-step instructions to confirm each fix inside Supabase, GitHub, and Vercel — no trust required." },
@@ -265,7 +265,7 @@ function HowItWorks() {
           Four steps. No surprises.
         </h2>
         <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-          Sentinel isn't a dashboard you have to learn. It's an agent you turn on, watch, and verify.
+          StackShield isn't a dashboard you have to learn. It's an agent you turn on, watch, and verify.
         </p>
       </div>
 
@@ -346,7 +346,7 @@ function FixCatalog() {
             The boring vulnerabilities that ship apps to the front page.
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            Founders don't get pwned by zero-days. They get pwned by RLS toggled off and an API key pasted into a component. Sentinel catches the things real launches actually leak.
+            Founders don't get pwned by zero-days. They get pwned by RLS toggled off and an API key pasted into a component. StackShield catches the things real launches actually leak.
           </p>
         </div>
 
@@ -398,7 +398,7 @@ function Receipts() {
             Every change comes with a receipt.
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            No silent merges. No mystery diffs. Sentinel shows you what it changed,
+            No silent merges. No mystery diffs. StackShield shows you what it changed,
             why, where, and how to roll back — in plain language.
           </p>
 
@@ -504,7 +504,7 @@ function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:px-8">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-          <span>Sentinel · Autonomous security agent</span>
+          <span>StackShield · Autonomous security agent</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link to="/terms" className="hover:text-foreground">Terms</Link>
@@ -517,7 +517,7 @@ function Footer() {
           <span className="opacity-40">·</span>
           <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
         </div>
-        <span className="font-mono">© {new Date().getFullYear()} Sentinel</span>
+        <span className="font-mono">© {new Date().getFullYear()} StackShield</span>
       </div>
     </footer>
   );

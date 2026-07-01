@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, ShieldCheck } from "lucide-react";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/pricing")({
-  head: () => ({ meta: [{ title: "Pricing — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Pricing — StackShield" }] }),
   component: PricingPage,
 });
 
@@ -48,7 +48,7 @@ const TIERS = [
 ];
 
 const BYOK_NOTE =
-  "All paid plans require your own AI provider API key (OpenRouter, Ollama Cloud, or NVIDIA NIM). Sentinel does not include AI usage costs in any plan.";
+  "All paid plans require your own AI provider API key (OpenRouter, Ollama Cloud, or NVIDIA NIM). StackShield does not include AI usage costs in any plan.";
 
 function PricingPage() {
   return (
@@ -119,7 +119,7 @@ function PricingPage() {
           ))}
         </div>
       </main>
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }

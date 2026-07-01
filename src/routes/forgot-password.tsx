@@ -2,10 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ShieldCheck } from "lucide-react";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/forgot-password")({
-  head: () => ({ meta: [{ title: "Reset password — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Reset password — StackShield" }] }),
   component: ForgotPage,
 });
 
@@ -68,7 +68,7 @@ function ForgotPage() {
           )}
         </div>
       </main>
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }
