@@ -21,10 +21,10 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "StackShield — The autonomous security agent for shipped-fast founders" },
-      { name: "description", content: "Connect Supabase, GitHub, or Vercel — StackShield scans, patches, and verifies your stack while you keep shipping." },
-      { property: "og:title", content: "StackShield — Autonomous security for fast-moving teams" },
-      { property: "og:description", content: "Find leaked keys, broken RLS, and CORS holes. Fix them atomically. In minutes." },
+      { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
+      { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
+      { property: "og:description", content: "The simple pre-launch checkup for apps built with vibe-coding tools. Find leaked keys, broken RLS, and CORS holes before your first real user does." },
     ],
   }),
   component: Landing,
