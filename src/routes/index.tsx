@@ -510,7 +510,7 @@ function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:px-8">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-          <span>StackShield · Autonomous security agent</span>
+          <span>StackShield · Pre-launch security checkup</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link to="/terms" className="hover:text-foreground">Terms</Link>
