@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalShell } from "./terms";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({ meta: [{ title: "Privacy Policy — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Privacy Policy — StackShield" }] }),
   component: PrivacyPage,
 });
 

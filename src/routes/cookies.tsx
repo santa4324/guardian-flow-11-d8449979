@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "./terms";
 
 export const Route = createFileRoute("/cookies")({
-  head: () => ({ meta: [{ title: "Cookie Policy — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Cookie Policy — StackShield" }] }),
   component: CookiesPage,
 });
 
@@ -14,7 +14,7 @@ function CookiesPage() {
       <h2>Essential cookies</h2>
       <p>
         We use session and authentication cookies to keep you signed in and to remember your
-        consent preferences. These cookies are required for Sentinel to function and cannot be
+        consent preferences. These cookies are required for StackShield to function and cannot be
         disabled.
       </p>
 

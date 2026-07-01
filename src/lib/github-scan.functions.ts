@@ -188,7 +188,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              message: `chore(security): remove ${data.path} via Sentinel`,
+              message: `chore(security): remove ${data.path} via StackShield`,
               sha,
               branch,
             }),
@@ -218,7 +218,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            message: `chore(security): redact leaked secret in ${data.path} via Sentinel`,
+            message: `chore(security): redact leaked secret in ${data.path} via StackShield`,
             content: btoa(unescape(encodeURIComponent(newContent))),
             sha,
             branch,

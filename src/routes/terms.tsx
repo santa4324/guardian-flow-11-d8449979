@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({ meta: [{ title: "Terms of Service — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "Terms of Service — StackShield" }] }),
   component: TermsPage,
 });
 
@@ -14,15 +14,15 @@ function TermsPage() {
     <LegalShell title="Terms of Service" updated={TODAY}>
       <h2>1. The service</h2>
       <p>
-        Sentinel provides AI-assisted vulnerability scanning and remediation for connected
+        StackShield provides AI-assisted vulnerability scanning and remediation for connected
         Supabase, GitHub, and Vercel projects, using the user's own connected AI provider API key
-        (Anthropic or OpenAI). Sentinel does not include AI usage costs in any plan.
+        (Anthropic or OpenAI). StackShield does not include AI usage costs in any plan.
       </p>
 
       <h2>2. User approval required for every fix</h2>
       <p>
-        Sentinel only applies a fix after you have reviewed the exact proposed change and
-        explicitly confirmed it. Sentinel does not take autonomous action without your approval
+        StackShield only applies a fix after you have reviewed the exact proposed change and
+        explicitly confirmed it. StackShield does not take autonomous action without your approval
         for each individual finding.
       </p>
 
@@ -35,7 +35,7 @@ function TermsPage() {
 
       <h2>4. Limitation of liability</h2>
       <p>
-        To the maximum extent permitted by law, Sentinel and its operators are not liable for
+        To the maximum extent permitted by law, StackShield and its operators are not liable for
         damages, data loss, downtime, or security incidents resulting from use of the service,
         scan results, or any fix that you reviewed, approved, and confirmed.
       </p>
@@ -49,13 +49,13 @@ function TermsPage() {
       <h2>6. Bring Your Own Key (BYOK)</h2>
       <p>
         You are solely responsible for your own AI provider costs, usage, and compliance with that
-        provider's terms of service. Sentinel is not responsible for charges incurred on your
+        provider's terms of service. StackShield is not responsible for charges incurred on your
         connected API key.
       </p>
 
       <h2>7. Required third-party access</h2>
       <p>
-        You grant Sentinel permission to access your connected Supabase, GitHub, and Vercel
+        You grant StackShield permission to access your connected Supabase, GitHub, and Vercel
         accounts via the OAuth or API tokens you provide, solely to perform the scans and approved
         fixes you request.
       </p>
@@ -75,7 +75,7 @@ function TermsPage() {
 
       <h2>10. No guarantee of complete security</h2>
       <p>
-        No security tool can guarantee complete protection. Sentinel is one layer of defence and
+        No security tool can guarantee complete protection. StackShield is one layer of defence and
         should be combined with code review, manual security audits, and other controls.
       </p>
 
@@ -118,7 +118,7 @@ export function LegalShell({
           {children}
         </div>
       </main>
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }

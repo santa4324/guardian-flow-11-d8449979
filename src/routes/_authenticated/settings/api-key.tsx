@@ -19,10 +19,10 @@ import {
   type AiProvider,
   type ModelOption,
 } from "@/lib/byok.functions";
-import { SentinelFooter } from "@/components/sentinel/Footer";
+import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/_authenticated/settings/api-key")({
-  head: () => ({ meta: [{ title: "AI Provider — Sentinel" }] }),
+  head: () => ({ meta: [{ title: "AI Provider — StackShield" }] }),
   component: ApiKeyPage,
 });
 
@@ -185,7 +185,7 @@ function ApiKeyPage() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
         <h1 className="text-2xl font-semibold tracking-tight">AI Provider</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Sentinel uses <strong>your own</strong> AI provider key to generate fixes. We never include
+          StackShield uses <strong>your own</strong> AI provider key to generate fixes. We never include
           AI costs in any plan. Your key is encrypted before storage and never returned to the
           browser.
         </p>
@@ -354,7 +354,7 @@ function ApiKeyPage() {
           </div>
         )}
       </main>
-      <SentinelFooter />
+      <StackShieldFooter />
     </div>
   );
 }

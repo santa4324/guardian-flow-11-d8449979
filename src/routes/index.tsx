@@ -21,10 +21,10 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Sentinel — The autonomous security agent for shipped-fast founders" },
-      { name: "description", content: "Connect Supabase, GitHub, or Vercel — Sentinel scans, patches, and verifies your stack while you keep shipping." },
-      { property: "og:title", content: "Sentinel — Autonomous security for fast-moving teams" },
-      { property: "og:description", content: "Find leaked keys, broken RLS, and CORS holes. Fix them atomically. In minutes." },
+      { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
+      { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
+      { property: "og:description", content: "The simple pre-launch checkup for apps built with vibe-coding tools. Find leaked keys, broken RLS, and CORS holes before your first real user does." },
     ],
   }),
   component: Landing,
@@ -56,8 +56,8 @@ function Nav() {
             <span className="absolute inset-0 rounded-lg ring-1 ring-primary/40" />
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight">Sentinel</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Autonomous Agent</p>
+            <p className="text-sm font-semibold tracking-tight">StackShield</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Pre-launch checkup</p>
           </div>
         </Link>
 
@@ -102,7 +102,7 @@ function Hero() {
               className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary"
             >
               <Sparkles className="h-3 w-3" />
-              Now in private beta
+              Pre-launch security · Built for vibe-coded apps
             </motion.div>
 
             <motion.h1
@@ -111,8 +111,8 @@ function Hero() {
               transition={{ duration: 0.6, delay: 0.05 }}
               className="text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl"
             >
-              You ship fast.<br />
-              <span className="text-gradient">Sentinel ships safe.</span>
+              Vibe-coded it fast?<br />
+              <span className="text-gradient">StackShield checks it before launch.</span>
             </motion.h1>
 
             <motion.p
@@ -121,9 +121,12 @@ function Hero() {
               transition={{ duration: 0.6, delay: 0.12 }}
               className="mt-5 max-w-xl text-[16px] leading-relaxed text-muted-foreground"
             >
-              An autonomous agent that connects to your Supabase, GitHub, or Vercel —
-              one of them or all three — finds the leaked keys, broken RLS, and open
-              CORS, and patches them atomically. With a receipt for every change.
+              StackShield is a pre-launch safety net for apps you've shipped fast with
+              vibe-coding tools like Lovable, Bolt, v0, Cursor, or Replit. Connect your
+              Supabase, GitHub, or Vercel — one of them or all three — and it runs the
+              simple checkups that catch the boring stuff (leaked keys, broken RLS, open
+              CORS) before your first real user does. Not a full pentest — just the basics,
+              done before you go live.
             </motion.p>
 
             <motion.div
@@ -169,7 +172,7 @@ function Hero() {
 
 function HeroTerminal() {
   const lines = [
-    { c: "text-muted-foreground", t: "$ sentinel scan --surfaces=supabase" },
+    { c: "text-muted-foreground", t: "$ stackshield scan --surfaces=supabase" },
     { c: "text-foreground/80",   t: "⚡ [Agent] Authenticating with service role…" },
     { c: "text-foreground/80",   t: "⚡ [Agent] Enumerating public schema (12 tables)" },
     { c: "text-[oklch(0.78_0.22_22)]", t: "🚨 [Alert] 'profiles' has RLS DISABLED" },
@@ -194,7 +197,7 @@ function HeroTerminal() {
             <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.78_0.18_155)]" />
             <span className="ml-3 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
               <Terminal className="h-3 w-3" />
-              sentinel-agent
+              stackshield-agent
             </span>
           </div>
           <span className="font-mono text-[10px] uppercase tracking-wider text-primary">live</span>
@@ -250,7 +253,7 @@ function Logos() {
 /* ---------------- How it works ---------------- */
 function HowItWorks() {
   const steps = [
-    { n: "01", icon: Lock,       title: "Connect what you've got",   body: "One surface or all three. Database only? Fine. Just the repo? Also fine. Sentinel scopes to what you authorize." },
+    { n: "01", icon: Lock,       title: "Connect what you've got",   body: "One surface or all three. Database only? Fine. Just the repo? Also fine. StackShield scopes to what you authorize." },
     { n: "02", icon: Terminal,   title: "Watch the agent work",      body: "A live terminal streams every check, finding, and patch. No mystery. No black box." },
     { n: "03", icon: ShieldCheck,title: "Get a signed receipt",      body: "Every change is atomic, reversible, and recorded. Audit-ready out of the box." },
     { n: "04", icon: CheckCircle2,title: "Verify with your own eyes", body: "Step-by-step instructions to confirm each fix inside Supabase, GitHub, and Vercel — no trust required." },
@@ -265,7 +268,7 @@ function HowItWorks() {
           Four steps. No surprises.
         </h2>
         <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-          Sentinel isn't a dashboard you have to learn. It's an agent you turn on, watch, and verify.
+          StackShield isn't a dashboard you have to learn. It's an agent you turn on, watch, and verify.
         </p>
       </div>
 
@@ -343,10 +346,12 @@ function FixCatalog() {
             <ShieldAlert className="h-3 w-3 text-[oklch(0.78_0.22_22)]" /> What it actually catches
           </div>
           <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            The boring vulnerabilities that ship apps to the front page.
+            The pre-launch checkup vibe-coded apps skip.
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            Founders don't get pwned by zero-days. They get pwned by RLS toggled off and an API key pasted into a component. Sentinel catches the things real launches actually leak.
+            When you build fast with an AI tool, the boring security basics are what get
+            missed — RLS left off, an API key pasted into a component, CORS wide open.
+            StackShield runs the simple checks before launch so those don't ship with you.
           </p>
         </div>
 
@@ -398,7 +403,7 @@ function Receipts() {
             Every change comes with a receipt.
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            No silent merges. No mystery diffs. Sentinel shows you what it changed,
+            No silent merges. No mystery diffs. StackShield shows you what it changed,
             why, where, and how to roll back — in plain language.
           </p>
 
@@ -478,10 +483,11 @@ function CTA() {
         <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
           <div className="max-w-xl">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Stop hoping nobody's looking.
+              Check it before you launch it.
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Run your first scan in under two minutes — even if all you've got is a Supabase project with the RLS toggle off.
+              Run your first pre-launch scan in under two minutes — even if all you've got
+              so far is a Supabase project with the RLS toggle still off.
             </p>
           </div>
           <Link
@@ -504,7 +510,7 @@ function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:px-8">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-          <span>Sentinel · Autonomous security agent</span>
+          <span>StackShield · Pre-launch security checkup</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link to="/terms" className="hover:text-foreground">Terms</Link>
@@ -517,7 +523,7 @@ function Footer() {
           <span className="opacity-40">·</span>
           <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
         </div>
-        <span className="font-mono">© {new Date().getFullYear()} Sentinel</span>
+        <span className="font-mono">© {new Date().getFullYear()} StackShield</span>
       </div>
     </footer>
   );
