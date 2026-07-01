@@ -57,7 +57,7 @@ function Nav() {
           </div>
           <div className="leading-tight">
             <p className="text-sm font-semibold tracking-tight">StackShield</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Autonomous Agent</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Pre-launch checkup</p>
           </div>
         </Link>
 
