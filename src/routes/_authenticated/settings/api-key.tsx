@@ -99,14 +99,22 @@ function ApiKeyPage() {
     setMsg(null);
     setModels(null);
     setValidating(true);
-    const res = await validate({ data: { provider, key } });
-    setValidating(false);
-    if (!res.ok) {
-      setMsg({ kind: "err", text: res.error });
-      return;
+    try {
+      const res = await validate({ data: { provider, key } });
+      if (!res.ok) {
+        setMsg({ kind: "err", text: res.error });
+        return;
+      }
+      setModels(res.models);
+      setSelectedModel(res.models[0]?.id ?? "");
+    } catch (err: any) {
+      setMsg({
+        kind: "err",
+        text: err?.message || "Validation failed. Please try again.",
+      });
+    } finally {
+      setValidating(false);
     }
-    setModels(res.models);
-    setSelectedModel(res.models[0]?.id ?? "");
   }
 
   async function onSave() {
