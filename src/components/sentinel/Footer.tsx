@@ -15,6 +15,8 @@ export function StackShieldFooter() {
           <Link to="/contact" className="hover:text-zinc-200">Contact</Link>
           <span className="text-zinc-700">·</span>
           <Link to="/pricing" className="hover:text-zinc-200">Pricing</Link>
+          <span className="text-zinc-700">·</span>
+          <Link to="/refund" className="hover:text-zinc-200">Refund</Link>
         </div>
         <div className="text-xs text-zinc-500">© {year} StackShield</div>
       </div>

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getMySubscription, mockUpgrade } from "@/lib/billing.functions";
+import { getMySubscription, mockUpgrade, isOwnerAccount } from "@/lib/billing.functions";
 import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -13,19 +13,25 @@ export const Route = createFileRoute("/_authenticated/billing")({
 function BillingPage() {
   const get = useServerFn(getMySubscription);
   const upgrade = useServerFn(mockUpgrade);
+  const checkOwner = useServerFn(isOwnerAccount);
   const [sub, setSub] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
     setSub(await get({}));
   }
   useEffect(() => {
     refresh();
+    checkOwner({}).then((r: any) => setIsOwner(!!r.isOwner));
   }, []);
 
   async function setPlan(plan: "free" | "starter" | "pro" | "team") {
     setBusy(true);
-    await upgrade({ data: { plan } });
+    setError(null);
+    const res: any = await upgrade({ data: { plan } });
+    if (!res?.ok) setError(res?.error ?? "Failed to switch plan");
     setBusy(false);
     refresh();
   }
@@ -69,22 +75,34 @@ function BillingPage() {
           </button>
         </div>
 
-        <h2 className="mt-10 text-sm font-semibold text-zinc-300">Switch plan (demo)</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          For testing only. This bypasses real checkout and flips your plan directly.
-        </p>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(["free", "starter", "pro", "team"] as const).map((p) => (
-            <button
-              key={p}
-              disabled={busy}
-              onClick={() => setPlan(p)}
-              className="rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm capitalize text-zinc-200 hover:border-emerald-400/40"
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+        {isOwner ? (
+          <>
+            <h2 className="mt-10 text-sm font-semibold text-zinc-300">Switch plan (owner only)</h2>
+            <p className="mt-1 text-xs text-zinc-500">
+              This control is restricted to the owner account for testing. Regular users must
+              upgrade or downgrade through checkout.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(["free", "starter", "pro", "team"] as const).map((p) => (
+                <button
+                  key={p}
+                  disabled={busy}
+                  onClick={() => setPlan(p)}
+                  className="rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm capitalize text-zinc-200 hover:border-emerald-400/40"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+            {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+          </>
+        ) : (
+          <div className="mt-10 rounded-md border border-white/10 bg-zinc-900/40 p-4 text-xs text-zinc-400">
+            To change plans, please upgrade or downgrade through checkout. Cancellations take
+            effect at the end of the current billing period — see our{" "}
+            <Link to="/refund" className="text-emerald-300 hover:underline">refund policy</Link>.
+          </div>
+        )}
 
         <div className="mt-8">
           <Link to="/pricing" className="text-sm text-emerald-300 hover:underline">
