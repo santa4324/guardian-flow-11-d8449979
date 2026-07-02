@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getMySubscription, mockUpgrade } from "@/lib/billing.functions";
+import { getMySubscription, mockUpgrade, isOwnerAccount } from "@/lib/billing.functions";
 import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -13,19 +13,25 @@ export const Route = createFileRoute("/_authenticated/billing")({
 function BillingPage() {
   const get = useServerFn(getMySubscription);
   const upgrade = useServerFn(mockUpgrade);
+  const checkOwner = useServerFn(isOwnerAccount);
   const [sub, setSub] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
     setSub(await get({}));
   }
   useEffect(() => {
     refresh();
+    checkOwner({}).then((r: any) => setIsOwner(!!r.isOwner));
   }, []);
 
   async function setPlan(plan: "free" | "starter" | "pro" | "team") {
     setBusy(true);
-    await upgrade({ data: { plan } });
+    setError(null);
+    const res: any = await upgrade({ data: { plan } });
+    if (!res?.ok) setError(res?.error ?? "Failed to switch plan");
     setBusy(false);
     refresh();
   }
