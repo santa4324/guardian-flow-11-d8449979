@@ -99,45 +99,63 @@ function ApiKeyPage() {
     setMsg(null);
     setModels(null);
     setValidating(true);
-    const res = await validate({ data: { provider, key } });
-    setValidating(false);
-    if (!res.ok) {
-      setMsg({ kind: "err", text: res.error });
-      return;
+    try {
+      const res = await validate({ data: { provider, key } });
+      if (!res.ok) {
+        setMsg({ kind: "err", text: res.error });
+        return;
+      }
+      setModels(res.models);
+      setSelectedModel(res.models[0]?.id ?? "");
+    } catch (err: any) {
+      setMsg({
+        kind: "err",
+        text: err?.message || "Validation failed. Please try again.",
+      });
+    } finally {
+      setValidating(false);
     }
-    setModels(res.models);
-    setSelectedModel(res.models[0]?.id ?? "");
   }
 
   async function onSave() {
     if (!selectedModel) return;
     setSaving(true);
     setMsg(null);
-    const res = await save({ data: { provider, key, model: selectedModel } });
-    setSaving(false);
-    if (!res.ok) {
-      setMsg({ kind: "err", text: res.error });
-      return;
+    try {
+      const res = await save({ data: { provider, key, model: selectedModel } });
+      if (!res.ok) {
+        setMsg({ kind: "err", text: res.error });
+        return;
+      }
+      setMsg({
+        kind: "ok",
+        text: `Connected ${res.provider} · model ${res.model} · key ends in …${res.last4}`,
+      });
+      setKey("");
+      setModels(null);
+      refresh();
+    } catch (err: any) {
+      setMsg({ kind: "err", text: err?.message || "Save failed. Please try again." });
+    } finally {
+      setSaving(false);
     }
-    setMsg({
-      kind: "ok",
-      text: `Connected ${res.provider} · model ${res.model} · key ends in …${res.last4}`,
-    });
-    setKey("");
-    setModels(null);
-    refresh();
   }
 
   async function onLoadModelsForCurrent() {
     setValidating(true);
     setMsg(null);
-    const res = await listMine({});
-    setValidating(false);
-    if (!res.ok) {
-      setMsg({ kind: "err", text: res.error });
-      return;
+    try {
+      const res = await listMine({});
+      if (!res.ok) {
+        setMsg({ kind: "err", text: res.error });
+        return;
+      }
+      setModels(res.models);
+    } catch (err: any) {
+      setMsg({ kind: "err", text: err?.message || "Could not load models." });
+    } finally {
+      setValidating(false);
     }
-    setModels(res.models);
   }
 
   async function onSwitchModel() {
