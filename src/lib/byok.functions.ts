@@ -45,9 +45,22 @@ function modelsEndpoint(p: AiProvider): string {
 }
 
 async function fetchModels(provider: AiProvider, key: string): Promise<ModelOption[]> {
-  const res = await fetch(modelsEndpoint(provider), {
-    headers: { Authorization: `Bearer ${key}` },
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  let res: Response;
+  try {
+    res = await fetch(modelsEndpoint(provider), {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: controller.signal,
+    });
+  } catch (e: any) {
+    clearTimeout(timer);
+    if (e?.name === "AbortError") {
+      throw new Error("Provider took too long to respond (15s). Try again in a moment.");
+    }
+    throw new Error(`Could not reach provider: ${e?.message || "network error"}`);
+  }
+  clearTimeout(timer);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(
