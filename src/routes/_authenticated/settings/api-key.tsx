@@ -312,16 +312,19 @@ function ApiKeyPage() {
 
             <div className="max-h-48 overflow-auto rounded-md border border-white/5 bg-black/30 p-2 text-xs">
               {models.slice(0, 50).map((m) => (
-                <div
+                <button
+                  type="button"
                   key={m.id}
-                  className={`flex items-center justify-between rounded px-2 py-1 ${
-                    m.id === selectedModel ? "bg-emerald-500/10" : ""
+                  onClick={() => setSelectedModel(m.id)}
+                  className={`flex w-full items-center justify-between rounded px-2 py-1 text-left hover:bg-white/5 ${
+                    m.id === selectedModel ? "bg-emerald-500/10 ring-1 ring-emerald-500/40" : ""
                   }`}
                 >
                   <span className="truncate font-mono text-[11px] text-zinc-200">{m.id}</span>
                   <TierBadge tier={m.tier} />
-                </div>
+                </button>
               ))}
+
               {models.length > 50 && (
                 <div className="px-2 py-1 text-[11px] text-zinc-500">
                   {models.length - 50} more available in the dropdown above…
