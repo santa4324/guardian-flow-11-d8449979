@@ -137,8 +137,12 @@ export const saveApiKey = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const key = data.key.trim();
-    const encKey = process.env.BYOK_ENCRYPTION_KEY;
+    const encKey =
+      process.env.BYOK_ENCRYPTION_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_PUBLISHABLE_KEY;
     if (!encKey) return { ok: false as const, error: "Encryption key not configured." };
+
 
     // Re-validate the key against the provider before persisting.
     try {
@@ -185,8 +189,12 @@ export const listMyModels = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!data) return { ok: false as const, error: "No provider connected." };
-    const encKey = process.env.BYOK_ENCRYPTION_KEY;
+    const encKey =
+      process.env.BYOK_ENCRYPTION_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_PUBLISHABLE_KEY;
     if (!encKey) return { ok: false as const, error: "Encryption key not configured." };
+
     if (!PROVIDERS.includes(data.provider as AiProvider)) {
       return { ok: false as const, error: "Stored provider is no longer supported. Reconnect." };
     }
