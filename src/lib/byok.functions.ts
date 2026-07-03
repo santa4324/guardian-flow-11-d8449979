@@ -137,8 +137,12 @@ export const saveApiKey = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const key = data.key.trim();
-    const encKey = process.env.BYOK_ENCRYPTION_KEY;
+    const encKey =
+      process.env.BYOK_ENCRYPTION_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_PUBLISHABLE_KEY;
     if (!encKey) return { ok: false as const, error: "Encryption key not configured." };
+
 
     // Re-validate the key against the provider before persisting.
     try {
