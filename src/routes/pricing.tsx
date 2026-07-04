@@ -89,6 +89,10 @@ function PricingPage() {
           {BYOK_NOTE}
         </p>
 
+        <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-zinc-500">
+          {TAX_NOTE}
+        </p>
+
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {TIERS.map((t) => (
             <div
@@ -102,8 +106,10 @@ function PricingPage() {
               <div className="mt-2 flex items-baseline gap-1">
                 <span className="text-3xl font-semibold text-white">{t.price}</span>
                 <span className="text-xs text-zinc-400">{t.cadence}</span>
+                <span className="ml-1 text-[11px] uppercase tracking-wide text-zinc-500">{t.currency}</span>
               </div>
-              <div className="mt-1 text-xs text-zinc-400">{t.limit}</div>
+              <div className="mt-1 text-[11px] text-zinc-500">{t.billing}</div>
+              <div className="mt-2 text-xs text-zinc-400">{t.limit}</div>
 
               <ul className="mt-5 flex-1 space-y-2 text-sm text-zinc-300">
                 {t.bullets.map((b) => (
@@ -115,7 +121,7 @@ function PricingPage() {
               </ul>
 
               <Link
-                to={t.name === "Free" ? "/signup" : "/billing"}
+                to={t.shortName === "Free" ? "/signup" : "/billing"}
                 className={
                   "mt-6 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium " +
                   (t.highlight
@@ -127,11 +133,22 @@ function PricingPage() {
               </Link>
 
               <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
-                {BYOK_NOTE}
+                Taxes may apply and will be calculated at checkout.
               </p>
             </div>
           ))}
         </div>
+
+        <section className="mx-auto mt-16 max-w-3xl rounded-lg border border-white/10 bg-zinc-900/30 p-6 text-sm text-zinc-400">
+          <h2 className="text-base font-semibold text-zinc-200">Billing details</h2>
+          <ul className="mt-3 space-y-2 text-xs leading-relaxed">
+            <li>• All prices are in <strong className="text-zinc-200">US Dollars (USD)</strong> and are the same on this page and at checkout.</li>
+            <li>• Paid plans are billed monthly and auto-renew until canceled.</li>
+            <li>• Taxes may apply and will be calculated at checkout based on your billing location.</li>
+            <li>• {BYOK_NOTE}</li>
+            <li>• Cancel anytime from your <Link to="/billing" className="text-emerald-300 hover:underline">billing dashboard</Link>. See our <Link to="/refund" className="text-emerald-300 hover:underline">refund policy</Link>.</li>
+          </ul>
+        </section>
       </main>
       <StackShieldFooter />
     </div>
