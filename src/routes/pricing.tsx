@@ -7,48 +7,62 @@ export const Route = createFileRoute("/pricing")({
   component: PricingPage,
 });
 
-const TIERS = [
+export const TIERS = [
   {
-    name: "Free",
-    price: "$0",
+    name: "StackShield Free",
+    shortName: "Free",
+    price: "$0.00",
+    currency: "USD",
     cadence: "forever",
+    billing: "No card required",
     limit: "Unlimited scanning",
     bullets: [
       "Scan Supabase, GitHub, and Vercel",
-      "No AI auto-fixing",
       "Manual scans on demand",
+      "No AI auto-fixing",
     ],
     cta: "Start free",
   },
   {
-    name: "Starter",
-    price: "$20",
-    cadence: "/mo",
-    limit: "Unlimited scanning · 20 fixes/mo",
+    name: "StackShield Starter",
+    shortName: "Starter",
+    price: "$20.00",
+    currency: "USD",
+    cadence: "/month",
+    billing: "Billed monthly in USD",
+    limit: "Unlimited scanning · 20 AI fixes/mo",
     bullets: [
-      "Unlimited scanning across all surfaces",
+      "Unlimited scanning across Supabase, GitHub, and Vercel",
       "20 AI auto-fixes per month",
       "Bring your own AI provider key",
+      "Email support",
     ],
-    cta: "Upgrade",
+    cta: "Upgrade to Starter",
   },
   {
-    name: "Pro",
-    price: "$69",
-    cadence: "/mo",
-    limit: "Unlimited scanning · more auto-fixes",
+    name: "StackShield Pro",
+    shortName: "Pro",
+    price: "$69.00",
+    currency: "USD",
+    cadence: "/month",
+    billing: "Billed monthly in USD",
+    limit: "Unlimited scanning · 200 AI fixes/mo",
     bullets: [
-      "Unlimited scanning across all surfaces",
-      "Higher auto-fix allowance",
+      "Unlimited scanning across Supabase, GitHub, and Vercel",
+      "200 AI auto-fixes per month",
       "Bring your own AI provider key",
+      "Priority processing & support",
     ],
-    cta: "Upgrade",
+    cta: "Upgrade to Pro",
     highlight: true,
   },
 ];
 
 const BYOK_NOTE =
   "All paid plans require your own AI provider API key (OpenRouter, Ollama Cloud, or NVIDIA NIM). StackShield does not include AI usage costs in any plan.";
+
+const TAX_NOTE =
+  "Prices shown in USD. Taxes may apply and will be calculated at checkout based on your billing location.";
 
 function PricingPage() {
   return (
