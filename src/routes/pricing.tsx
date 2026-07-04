@@ -7,48 +7,62 @@ export const Route = createFileRoute("/pricing")({
   component: PricingPage,
 });
 
-const TIERS = [
+export const TIERS = [
   {
-    name: "Free",
-    price: "$0",
+    name: "StackShield Free",
+    shortName: "Free",
+    price: "$0.00",
+    currency: "USD",
     cadence: "forever",
+    billing: "No card required",
     limit: "Unlimited scanning",
     bullets: [
       "Scan Supabase, GitHub, and Vercel",
-      "No AI auto-fixing",
       "Manual scans on demand",
+      "No AI auto-fixing",
     ],
     cta: "Start free",
   },
   {
-    name: "Starter",
-    price: "$20",
-    cadence: "/mo",
-    limit: "Unlimited scanning · 20 fixes/mo",
+    name: "StackShield Starter",
+    shortName: "Starter",
+    price: "$20.00",
+    currency: "USD",
+    cadence: "/month",
+    billing: "Billed monthly in USD",
+    limit: "Unlimited scanning · 20 AI fixes/mo",
     bullets: [
-      "Unlimited scanning across all surfaces",
+      "Unlimited scanning across Supabase, GitHub, and Vercel",
       "20 AI auto-fixes per month",
       "Bring your own AI provider key",
+      "Email support",
     ],
-    cta: "Upgrade",
+    cta: "Upgrade to Starter",
   },
   {
-    name: "Pro",
-    price: "$69",
-    cadence: "/mo",
-    limit: "Unlimited scanning · more auto-fixes",
+    name: "StackShield Pro",
+    shortName: "Pro",
+    price: "$69.00",
+    currency: "USD",
+    cadence: "/month",
+    billing: "Billed monthly in USD",
+    limit: "Unlimited scanning · 200 AI fixes/mo",
     bullets: [
-      "Unlimited scanning across all surfaces",
-      "Higher auto-fix allowance",
+      "Unlimited scanning across Supabase, GitHub, and Vercel",
+      "200 AI auto-fixes per month",
       "Bring your own AI provider key",
+      "Priority processing & support",
     ],
-    cta: "Upgrade",
+    cta: "Upgrade to Pro",
     highlight: true,
   },
 ];
 
 const BYOK_NOTE =
   "All paid plans require your own AI provider API key (OpenRouter, Ollama Cloud, or NVIDIA NIM). StackShield does not include AI usage costs in any plan.";
+
+const TAX_NOTE =
+  "Prices shown in USD. Taxes may apply and will be calculated at checkout based on your billing location.";
 
 function PricingPage() {
   return (
@@ -75,6 +89,10 @@ function PricingPage() {
           {BYOK_NOTE}
         </p>
 
+        <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-zinc-500">
+          {TAX_NOTE}
+        </p>
+
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {TIERS.map((t) => (
             <div
@@ -88,8 +106,10 @@ function PricingPage() {
               <div className="mt-2 flex items-baseline gap-1">
                 <span className="text-3xl font-semibold text-white">{t.price}</span>
                 <span className="text-xs text-zinc-400">{t.cadence}</span>
+                <span className="ml-1 text-[11px] uppercase tracking-wide text-zinc-500">{t.currency}</span>
               </div>
-              <div className="mt-1 text-xs text-zinc-400">{t.limit}</div>
+              <div className="mt-1 text-[11px] text-zinc-500">{t.billing}</div>
+              <div className="mt-2 text-xs text-zinc-400">{t.limit}</div>
 
               <ul className="mt-5 flex-1 space-y-2 text-sm text-zinc-300">
                 {t.bullets.map((b) => (
@@ -101,7 +121,7 @@ function PricingPage() {
               </ul>
 
               <Link
-                to={t.name === "Free" ? "/signup" : "/billing"}
+                to={t.shortName === "Free" ? "/signup" : "/billing"}
                 className={
                   "mt-6 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium " +
                   (t.highlight
@@ -113,11 +133,22 @@ function PricingPage() {
               </Link>
 
               <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
-                {BYOK_NOTE}
+                Taxes may apply and will be calculated at checkout.
               </p>
             </div>
           ))}
         </div>
+
+        <section className="mx-auto mt-16 max-w-3xl rounded-lg border border-white/10 bg-zinc-900/30 p-6 text-sm text-zinc-400">
+          <h2 className="text-base font-semibold text-zinc-200">Billing details</h2>
+          <ul className="mt-3 space-y-2 text-xs leading-relaxed">
+            <li>• All prices are in <strong className="text-zinc-200">US Dollars (USD)</strong> and are the same on this page and at checkout.</li>
+            <li>• Paid plans are billed monthly and auto-renew until canceled.</li>
+            <li>• Taxes may apply and will be calculated at checkout based on your billing location.</li>
+            <li>• {BYOK_NOTE}</li>
+            <li>• Cancel anytime from your <Link to="/billing" className="text-emerald-300 hover:underline">billing dashboard</Link>. See our <Link to="/refund" className="text-emerald-300 hover:underline">refund policy</Link>.</li>
+          </ul>
+        </section>
       </main>
       <StackShieldFooter />
     </div>
