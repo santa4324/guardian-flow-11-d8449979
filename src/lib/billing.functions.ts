@@ -42,6 +42,16 @@ export const isOwnerAccount = createServerFn({ method: "GET" })
 export const getMySubscription = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const email = (context.claims as any)?.email?.toLowerCase?.() ?? "";
+    if (email === OWNER_EMAIL) {
+      return {
+        plan: "pro",
+        status: "active",
+        current_period_end: null,
+        stripe_customer_id: null,
+        owner_comp: true,
+      };
+    }
     const { data } = await context.supabase
       .from("subscriptions")
       .select("plan,status,current_period_end,stripe_customer_id")
