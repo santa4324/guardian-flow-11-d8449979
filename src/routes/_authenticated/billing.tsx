@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getMySubscription, mockUpgrade, isOwnerAccount } from "@/lib/billing.functions";
 import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { TIERS } from "@/routes/pricing";
 
 export const Route = createFileRoute("/_authenticated/billing")({
   head: () => ({ meta: [{ title: "Billing — StackShield" }] }),
