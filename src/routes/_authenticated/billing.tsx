@@ -56,25 +56,39 @@ function BillingPage() {
           checkout will be wired in here later.
         </p>
 
-        <div className="mt-6 rounded-lg border border-white/10 bg-zinc-900/40 p-5">
-          <div className="text-xs uppercase tracking-wide text-zinc-500">Current plan</div>
-          <div className="mt-1 flex items-center gap-2 text-lg font-semibold capitalize text-white">
-            <Sparkles className="h-4 w-4 text-emerald-400" />
-            {sub?.plan ?? "free"}
-          </div>
-          <div className="mt-2 text-xs text-zinc-400">
-            {sub?.current_period_end
-              ? `Renews ${new Date(sub.current_period_end).toLocaleDateString()}`
-              : "No active subscription"}
-          </div>
-          <button
-            disabled
-            title="Stripe customer portal — wire later"
-            className="mt-4 cursor-not-allowed rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-400"
-          >
-            Manage subscription (coming soon)
-          </button>
-        </div>
+        {(() => {
+          const currentPlan = (sub?.plan ?? "free") as string;
+          const tier = TIERS.find((t) => t.shortName.toLowerCase() === currentPlan.toLowerCase());
+          return (
+            <div className="mt-6 rounded-lg border border-white/10 bg-zinc-900/40 p-5">
+              <div className="text-xs uppercase tracking-wide text-zinc-500">Current plan</div>
+              <div className="mt-1 flex items-center gap-2 text-lg font-semibold text-white">
+                <Sparkles className="h-4 w-4 text-emerald-400" />
+                {tier?.name ?? `StackShield ${currentPlan}`}
+              </div>
+              {tier && (
+                <div className="mt-1 text-sm text-zinc-300">
+                  {tier.price} <span className="text-xs text-zinc-500">{tier.cadence} {tier.currency}</span>
+                </div>
+              )}
+              <div className="mt-2 text-xs text-zinc-400">
+                {sub?.current_period_end
+                  ? `Renews ${new Date(sub.current_period_end).toLocaleDateString()}`
+                  : "No active subscription"}
+              </div>
+              <p className="mt-2 text-[11px] text-zinc-500">
+                Taxes may apply and will be calculated at checkout based on your billing location.
+              </p>
+              <button
+                disabled
+                title="Customer portal — wire later"
+                className="mt-4 cursor-not-allowed rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-400"
+              >
+                Manage subscription (coming soon)
+              </button>
+            </div>
+          );
+        })()}
 
         {isOwner ? (
           <>
