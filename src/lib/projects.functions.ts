@@ -11,7 +11,11 @@ export const PLAN_PROJECT_LIMIT: Record<Plan, number> = {
   team: Number.POSITIVE_INFINITY,
 };
 
-async function getPlan(supabase: any, userId: string): Promise<Plan> {
+const OWNER_EMAIL = "uniquedecor208@gmail.com";
+
+async function getPlan(supabase: any, userId: string, claims?: any): Promise<Plan> {
+  const email = claims?.email?.toLowerCase?.() ?? "";
+  if (email === OWNER_EMAIL) return "pro";
   const { data } = await supabase.from("subscriptions").select("plan,status").eq("user_id", userId).maybeSingle();
   if (data?.status === "active") return (data.plan as Plan) ?? "free";
   return "free";
