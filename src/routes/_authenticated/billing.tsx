@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMySubscription, mockUpgrade, isOwnerAccount } from "@/lib/billing.functions";
+import { syncPaypalSubscription, cancelMyPaypalSubscription } from "@/lib/paypal.functions";
 import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { TIERS } from "@/routes/pricing";
@@ -15,17 +16,40 @@ function BillingPage() {
   const get = useServerFn(getMySubscription);
   const upgrade = useServerFn(mockUpgrade);
   const checkOwner = useServerFn(isOwnerAccount);
+  const syncPaypal = useServerFn(syncPaypalSubscription);
+  const cancelPaypal = useServerFn(cancelMyPaypalSubscription);
   const [sub, setSub] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function refresh() {
     setSub(await get({}));
   }
   useEffect(() => {
-    refresh();
-    checkOwner({}).then((r: any) => setIsOwner(!!r.isOwner));
+    (async () => {
+      // Handle return from PayPal approval
+      const params = new URLSearchParams(window.location.search);
+      const paypalStatus = params.get("paypal");
+      const subscriptionId = params.get("subscription_id");
+      if (paypalStatus === "success" && subscriptionId) {
+        setNotice("Finalizing your subscription…");
+        const res: any = await syncPaypal({ data: { subscriptionId } });
+        if (res?.ok) {
+          setNotice(`Subscription active — you are now on the ${res.plan} plan.`);
+        } else {
+          setError(res?.error ?? "Could not verify PayPal subscription.");
+        }
+        window.history.replaceState({}, "", "/billing");
+      } else if (paypalStatus === "cancel") {
+        setNotice("Checkout cancelled.");
+        window.history.replaceState({}, "", "/billing");
+      }
+      refresh();
+      checkOwner({}).then((r: any) => setIsOwner(!!r.isOwner));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function setPlan(plan: "free" | "starter" | "pro" | "team") {
@@ -36,6 +60,18 @@ function BillingPage() {
     setBusy(false);
     refresh();
   }
+
+  async function handleCancel() {
+    if (!confirm("Cancel your subscription? Access remains until the end of the current billing period.")) return;
+    setBusy(true);
+    setError(null);
+    const res: any = await cancelPaypal({});
+    if (!res?.ok) setError(res?.error ?? "Cancel failed.");
+    else setNotice("Subscription cancelled.");
+    setBusy(false);
+    refresh();
+  }
+
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
