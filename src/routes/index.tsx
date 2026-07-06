@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
+import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
 
 import {

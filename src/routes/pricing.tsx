@@ -6,6 +6,7 @@ import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { startPaypalCheckout } from "@/lib/paypal.functions";
 import logoAsset from "@/assets/stackshield-logo.png.asset.json";
+import ogImageAsset from "@/assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "@/lib/origin.functions";
 
 
