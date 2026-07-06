@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ShieldCheck } from "lucide-react";
@@ -14,7 +14,6 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -25,8 +24,8 @@ function LoginPage() {
     setError(null);
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       setError(
         error.message.toLowerCase().includes("confirm")
           ? "Please confirm your email first — check your inbox for the verification link."
@@ -34,7 +33,9 @@ function LoginPage() {
       );
       return;
     }
-    nav({ to: "/scan" });
+    // Hard navigation so the auth-gate sees the freshly persisted session
+    // without any client-side race between localStorage write and route match.
+    window.location.assign("/scan");
   }
 
   return (
