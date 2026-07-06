@@ -76,7 +76,7 @@ function RefundPage() {
         your account, please contact us at:
       </p>
       <p>
-        Email: <a href="mailto:support@stackshield.org">support@stackshield.org</a>
+        Email: <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>
       </p>
     </LegalShell>
   );
