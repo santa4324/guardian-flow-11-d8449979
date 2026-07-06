@@ -5,6 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { startPaypalCheckout } from "@/lib/paypal.functions";
+import logoAsset from "@/assets/stackshield-logo.png.asset.json";
+import { getRequestOrigin } from "@/lib/origin.functions";
+
 
 
 export const Route = createFileRoute("/pricing")({
