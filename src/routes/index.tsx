@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
+import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
 
 import {
@@ -29,13 +30,13 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
       { property: "og:description", content: "The simple pre-launch checkup for apps built with vibe-coding tools. Find leaked keys, broken RLS, and CORS holes before your first real user does." },
       { property: "og:url", content: `${loaderData?.origin ?? ""}/` },
-      { property: "og:image", content: `${loaderData?.origin ?? ""}/og-image.png` },
-      { property: "og:image:width", content: "1216" },
-      { property: "og:image:height", content: "640" },
+      { property: "og:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
+      { property: "og:image:width", content: "1383" },
+      { property: "og:image:height", content: "564" },
       { property: "og:image:alt", content: "StackShield — Pre-launch security for vibe-coded apps" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: `${loaderData?.origin ?? ""}/og-image.png` },
+      { name: "twitter:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
     ],
     links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/` }],
   }),
