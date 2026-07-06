@@ -123,7 +123,9 @@ export type Database = {
         Row: {
           created_at: string
           current_period_end: string | null
+          paypal_subscription_id: string | null
           plan: string
+          provider: string | null
           status: string
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
@@ -132,7 +134,9 @@ export type Database = {
         Insert: {
           created_at?: string
           current_period_end?: string | null
+          paypal_subscription_id?: string | null
           plan?: string
+          provider?: string | null
           status?: string
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
@@ -141,7 +145,9 @@ export type Database = {
         Update: {
           created_at?: string
           current_period_end?: string | null
+          paypal_subscription_id?: string | null
           plan?: string
+          provider?: string | null
           status?: string
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
