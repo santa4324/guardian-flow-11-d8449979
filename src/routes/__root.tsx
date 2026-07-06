@@ -10,7 +10,9 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+
 import { CookieBanner } from "../components/sentinel/CookieBanner";
 
 function NotFoundComponent() {
