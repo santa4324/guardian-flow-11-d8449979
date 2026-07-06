@@ -11,9 +11,26 @@ import { getRequestOrigin } from "@/lib/origin.functions";
 
 
 export const Route = createFileRoute("/pricing")({
-  head: () => ({ meta: [{ title: "Pricing — StackShield" }] }),
+  head: ({ loaderData }) => ({
+    meta: [
+      { title: "Pricing — StackShield" },
+      { name: "description", content: "StackShield pricing: a free plan for manual scans and paid Starter and Pro plans with AI auto-fixes for your vibe-coded apps." },
+      { property: "og:title", content: "Pricing — StackShield" },
+      { property: "og:description", content: "Transparent pricing for StackShield. Start free or upgrade to Starter or Pro for AI-powered security fixes." },
+      { property: "og:url", content: `${loaderData?.origin ?? ""}/pricing` },
+      { property: "og:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
+      { property: "og:type", content: "website" },
+      { name: "twitter:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
+    ],
+    links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/pricing` }],
+  }),
+  loader: async () => {
+    const origin = await getRequestOrigin();
+    return { origin };
+  },
   component: PricingPage,
 });
+
 
 export const TIERS = [
   {
