@@ -1,6 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, ShieldCheck } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Check, ShieldCheck, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { supabase } from "@/integrations/supabase/client";
+import { startPaypalCheckout } from "@/lib/paypal.functions";
+
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({ meta: [{ title: "Pricing — StackShield" }] }),
