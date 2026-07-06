@@ -115,13 +115,26 @@ function BillingPage() {
               <p className="mt-2 text-[11px] text-zinc-500">
                 Taxes may apply and will be calculated at checkout based on your billing location.
               </p>
-              <button
-                disabled
-                title="Customer portal — wire later"
-                className="mt-4 cursor-not-allowed rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-400"
-              >
-                Manage subscription (coming soon)
-              </button>
+              {sub?.owner_comp ? (
+                <div className="mt-3 text-[11px] text-emerald-300">Complimentary owner plan — no PayPal subscription.</div>
+              ) : currentPlan !== "free" && sub?.status === "active" ? (
+                <button
+                  onClick={handleCancel}
+                  disabled={busy}
+                  className="mt-4 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/20 disabled:opacity-60"
+                >
+                  Cancel subscription
+                </button>
+              ) : (
+                <Link
+                  to="/pricing"
+                  className="mt-4 inline-block rounded-md border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/20"
+                >
+                  Upgrade plan
+                </Link>
+              )}
+              {notice && <p className="mt-2 text-[11px] text-emerald-300">{notice}</p>}
+              {error && <p className="mt-2 text-[11px] text-red-400">{error}</p>}
             </div>
           );
         })()}
