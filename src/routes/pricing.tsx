@@ -28,8 +28,29 @@ export const Route = createFileRoute("/pricing")({
     const origin = await getRequestOrigin();
     return { origin };
   },
+  errorComponent: ({ error, reset }: { error: Error; reset: () => void }) => (
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100">
+      <div className="text-center">
+        <p className="text-sm text-red-400">Failed to load pricing: {error.message}</p>
+        <button
+          onClick={reset}
+          className="mt-3 rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-emerald-950 hover:bg-emerald-400"
+        >
+          Retry
+        </button>
+      </div>
+    </div>
+  ),
+  notFoundComponent: () => (
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100">
+      <div className="text-center">
+        <p className="text-sm">Pricing page not found</p>
+      </div>
+    </div>
+  ),
   component: PricingPage,
 });
+
 
 
 export const TIERS = [
