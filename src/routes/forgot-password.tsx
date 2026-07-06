@@ -33,7 +33,7 @@ function ForgotPage() {
         <div className="w-full max-w-sm">
           <Link to="/" className="mb-8 flex items-center justify-center gap-2 text-zinc-200">
             <ShieldCheck className="h-5 w-5 text-emerald-400" />
-            <span className="text-sm font-semibold tracking-wide">SENTINEL</span>
+            <span className="text-sm font-semibold tracking-wide">STACKSHIELD</span>
           </Link>
           <h1 className="text-2xl font-semibold tracking-tight">Reset password</h1>
           {sent ? (
