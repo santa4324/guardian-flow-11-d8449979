@@ -80,20 +80,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "StackShield — Pre-launch security for vibe-coded apps" },
+      { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools. Catch leaked keys, broken RLS, and open CORS before you go live." },
+      { name: "author", content: "StackShield" },
+      { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
+      { property: "og:description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools. Catch leaked keys, broken RLS, and open CORS before you go live." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
+      { property: "og:site_name", content: "StackShield" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:site", content: "@StackShield" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "icon", type: "image/png", href: logoAsset.url },
     ],
   }),
   shellComponent: RootShell,
@@ -101,6 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
+
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
