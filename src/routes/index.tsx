@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
+import logoAsset from "../assets/stackshield-logo.png.asset.json";
+import { getRequestOrigin } from "../lib/origin.functions";
+
 import {
   ShieldCheck,
   ShieldAlert,
@@ -19,16 +22,47 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
       { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
       { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
       { property: "og:description", content: "The simple pre-launch checkup for apps built with vibe-coding tools. Find leaked keys, broken RLS, and CORS holes before your first real user does." },
+      { property: "og:url", content: `${loaderData?.origin ?? ""}/` },
+      { property: "og:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
+      { property: "og:type", content: "website" },
+      { name: "twitter:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
     ],
+    links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/` }],
   }),
+  loader: async () => {
+    const origin = await getRequestOrigin();
+    return { origin };
+  },
+  errorComponent: ({ error, reset }: { error: Error; reset: () => void }) => (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+      <div className="text-center">
+        <p className="text-sm text-red-500">Failed to load page: {error.message}</p>
+        <button
+          onClick={reset}
+          className="mt-3 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          Retry
+        </button>
+      </div>
+    </div>
+  ),
+  notFoundComponent: () => (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+      <div className="text-center">
+        <p className="text-sm">Page not found</p>
+      </div>
+    </div>
+  ),
   component: Landing,
 });
+
+
 
 function Landing() {
   return (

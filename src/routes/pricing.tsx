@@ -5,12 +5,53 @@ import { useServerFn } from "@tanstack/react-start";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { startPaypalCheckout } from "@/lib/paypal.functions";
+import logoAsset from "@/assets/stackshield-logo.png.asset.json";
+import { getRequestOrigin } from "@/lib/origin.functions";
+
 
 
 export const Route = createFileRoute("/pricing")({
-  head: () => ({ meta: [{ title: "Pricing — StackShield" }] }),
+  head: ({ loaderData }) => ({
+    meta: [
+      { title: "Pricing — StackShield" },
+      { name: "description", content: "StackShield pricing: a free plan for manual scans and paid Starter and Pro plans with AI auto-fixes for your vibe-coded apps." },
+      { property: "og:title", content: "Pricing — StackShield" },
+      { property: "og:description", content: "Transparent pricing for StackShield. Start free or upgrade to Starter or Pro for AI-powered security fixes." },
+      { property: "og:url", content: `${loaderData?.origin ?? ""}/pricing` },
+      { property: "og:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
+      { property: "og:type", content: "website" },
+      { name: "twitter:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
+    ],
+    links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/pricing` }],
+  }),
+  loader: async () => {
+    const origin = await getRequestOrigin();
+    return { origin };
+  },
+  errorComponent: ({ error, reset }: { error: Error; reset: () => void }) => (
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100">
+      <div className="text-center">
+        <p className="text-sm text-red-400">Failed to load pricing: {error.message}</p>
+        <button
+          onClick={reset}
+          className="mt-3 rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-emerald-950 hover:bg-emerald-400"
+        >
+          Retry
+        </button>
+      </div>
+    </div>
+  ),
+  notFoundComponent: () => (
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100">
+      <div className="text-center">
+        <p className="text-sm">Pricing page not found</p>
+      </div>
+    </div>
+  ),
   component: PricingPage,
 });
+
+
 
 export const TIERS = [
   {
