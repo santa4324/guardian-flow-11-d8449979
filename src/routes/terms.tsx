@@ -101,7 +101,7 @@ export function LegalShell({
       <header className="border-b border-white/5 px-6 py-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
           <Link to="/" className="flex items-center gap-2 text-sm text-zinc-300 hover:text-white">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" /> SENTINEL
+            <ShieldCheck className="h-4 w-4 text-emerald-400" /> STACKSHIELD
           </Link>
           <div className="flex items-center gap-4 text-xs text-zinc-400">
             <Link to="/terms" className="hover:text-zinc-200">Terms</Link>
