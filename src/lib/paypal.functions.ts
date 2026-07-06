@@ -26,7 +26,7 @@ export const startPaypalCheckout = createServerFn({ method: "POST" })
         planId,
         userId: context.userId,
         email,
-        returnUrl: `${data.origin}/billing?paypal=success&sub={sub_id}`.replace("{sub_id}", ""),
+        returnUrl: `${data.origin}/billing?paypal=success`,
         cancelUrl: `${data.origin}/billing?paypal=cancel`,
       });
       return { ok: true as const, subscriptionId: id, approveUrl };
