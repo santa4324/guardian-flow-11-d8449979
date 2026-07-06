@@ -1,6 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, ShieldCheck } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Check, ShieldCheck, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { supabase } from "@/integrations/supabase/client";
+import { startPaypalCheckout } from "@/lib/paypal.functions";
+
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({ meta: [{ title: "Pricing — StackShield" }] }),
@@ -65,6 +70,40 @@ const TAX_NOTE =
   "Prices shown in USD. Taxes may apply and will be calculated at checkout based on your billing location.";
 
 function PricingPage() {
+  const navigate = useNavigate();
+  const startCheckout = useServerFn(startPaypalCheckout);
+  const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleUpgrade(shortName: string) {
+    if (shortName === "Free") {
+      navigate({ to: "/signup" });
+      return;
+    }
+    const plan = shortName.toLowerCase() as "starter" | "pro" | "team";
+    setError(null);
+    setLoading(plan);
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      if (!sess.session) {
+        navigate({ to: "/login", search: { next: `/pricing` } as any });
+        return;
+      }
+      const res: any = await startCheckout({
+        data: { plan, origin: window.location.origin },
+      });
+      if (!res?.ok) {
+        setError(res?.error ?? "Could not start checkout.");
+        setLoading(null);
+        return;
+      }
+      window.location.href = res.approveUrl;
+    } catch (e: any) {
+      setError(e?.message ?? "Checkout failed.");
+      setLoading(null);
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
       <header className="border-b border-white/5 px-6 py-4">
@@ -120,17 +159,23 @@ function PricingPage() {
                 ))}
               </ul>
 
-              <Link
-                to={t.shortName === "Free" ? "/signup" : "/billing"}
+              <button
+                type="button"
+                disabled={loading !== null}
+                onClick={() => handleUpgrade(t.shortName)}
                 className={
-                  "mt-6 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium " +
+                  "mt-6 inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:opacity-60 " +
                   (t.highlight
                     ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
                     : "border border-white/15 text-zinc-200 hover:bg-white/5")
                 }
               >
+                {loading === t.shortName.toLowerCase() && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {t.cta}
-              </Link>
+              </button>
+              {error && loading === null && t.shortName !== "Free" && (
+                <p className="mt-2 text-[11px] text-red-400">{error}</p>
+              )}
 
               <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
                 Taxes may apply and will be calculated at checkout.

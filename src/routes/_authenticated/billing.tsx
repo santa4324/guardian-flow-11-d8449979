@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMySubscription, mockUpgrade, isOwnerAccount } from "@/lib/billing.functions";
+import { syncPaypalSubscription, cancelMyPaypalSubscription } from "@/lib/paypal.functions";
 import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { TIERS } from "@/routes/pricing";
@@ -15,17 +16,40 @@ function BillingPage() {
   const get = useServerFn(getMySubscription);
   const upgrade = useServerFn(mockUpgrade);
   const checkOwner = useServerFn(isOwnerAccount);
+  const syncPaypal = useServerFn(syncPaypalSubscription);
+  const cancelPaypal = useServerFn(cancelMyPaypalSubscription);
   const [sub, setSub] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function refresh() {
     setSub(await get({}));
   }
   useEffect(() => {
-    refresh();
-    checkOwner({}).then((r: any) => setIsOwner(!!r.isOwner));
+    (async () => {
+      // Handle return from PayPal approval
+      const params = new URLSearchParams(window.location.search);
+      const paypalStatus = params.get("paypal");
+      const subscriptionId = params.get("subscription_id");
+      if (paypalStatus === "success" && subscriptionId) {
+        setNotice("Finalizing your subscription…");
+        const res: any = await syncPaypal({ data: { subscriptionId } });
+        if (res?.ok) {
+          setNotice(`Subscription active — you are now on the ${res.plan} plan.`);
+        } else {
+          setError(res?.error ?? "Could not verify PayPal subscription.");
+        }
+        window.history.replaceState({}, "", "/billing");
+      } else if (paypalStatus === "cancel") {
+        setNotice("Checkout cancelled.");
+        window.history.replaceState({}, "", "/billing");
+      }
+      refresh();
+      checkOwner({}).then((r: any) => setIsOwner(!!r.isOwner));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function setPlan(plan: "free" | "starter" | "pro" | "team") {
@@ -36,6 +60,18 @@ function BillingPage() {
     setBusy(false);
     refresh();
   }
+
+  async function handleCancel() {
+    if (!confirm("Cancel your subscription? Access remains until the end of the current billing period.")) return;
+    setBusy(true);
+    setError(null);
+    const res: any = await cancelPaypal({});
+    if (!res?.ok) setError(res?.error ?? "Cancel failed.");
+    else setNotice("Subscription cancelled.");
+    setBusy(false);
+    refresh();
+  }
+
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
@@ -79,13 +115,26 @@ function BillingPage() {
               <p className="mt-2 text-[11px] text-zinc-500">
                 Taxes may apply and will be calculated at checkout based on your billing location.
               </p>
-              <button
-                disabled
-                title="Customer portal — wire later"
-                className="mt-4 cursor-not-allowed rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-400"
-              >
-                Manage subscription (coming soon)
-              </button>
+              {sub?.owner_comp ? (
+                <div className="mt-3 text-[11px] text-emerald-300">Complimentary owner plan — no PayPal subscription.</div>
+              ) : currentPlan !== "free" && sub?.status === "active" ? (
+                <button
+                  onClick={handleCancel}
+                  disabled={busy}
+                  className="mt-4 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/20 disabled:opacity-60"
+                >
+                  Cancel subscription
+                </button>
+              ) : (
+                <Link
+                  to="/pricing"
+                  className="mt-4 inline-block rounded-md border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/20"
+                >
+                  Upgrade plan
+                </Link>
+              )}
+              {notice && <p className="mt-2 text-[11px] text-emerald-300">{notice}</p>}
+              {error && <p className="mt-2 text-[11px] text-red-400">{error}</p>}
             </div>
           );
         })()}
