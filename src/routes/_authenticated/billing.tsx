@@ -37,7 +37,12 @@ function BillingPage() {
         setNotice("Finalizing your subscription…");
         const res: any = await syncPaypal({ data: { subscriptionId } });
         if (res?.ok) {
-          setNotice(`Subscription active — you are now on the ${res.plan} plan.`);
+          setNotice(`Subscription active — you are now on the ${res.plan} plan. Redirecting to your dashboard…`);
+          window.history.replaceState({}, "", "/billing");
+          setTimeout(() => {
+            window.location.assign("/scan");
+          }, 1500);
+          return;
         } else {
           setError(res?.error ?? "Could not verify PayPal subscription.");
         }
