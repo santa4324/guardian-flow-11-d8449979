@@ -36,7 +36,7 @@ function PrivacyPage() {
       <h2>Data retention and deletion</h2>
       <p>
         You can delete your account and all associated data at any time by contacting{" "}
-        <a href="mailto:support@stackshield.org">support@stackshield.org</a>. We will remove
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>. We will remove
         your account, encrypted tokens, scan history, and stored API keys within 30 days.
       </p>
 
@@ -49,7 +49,7 @@ function PrivacyPage() {
       <h2>Contact</h2>
       <p>
         For privacy inquiries, email{" "}
-        <a href="mailto:privacy@stackshield.org">privacy@stackshield.org</a>.
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
       </p>
     </LegalShell>
   );

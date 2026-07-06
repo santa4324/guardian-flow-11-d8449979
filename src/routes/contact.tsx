@@ -10,7 +10,7 @@ export const Route = createFileRoute("/contact")({
   component: ContactPage,
 });
 
-const SUPPORT_EMAIL = "support@stackshield.org";
+const CONTACT_EMAIL = "contact@stackshield.org";
 
 function ContactPage() {
   const submit = useServerFn(submitContactMessage);
@@ -45,8 +45,8 @@ function ContactPage() {
         </p>
         <div className="mt-3 inline-flex items-center gap-2 text-sm text-zinc-300">
           <Mail className="h-4 w-4 text-emerald-400" />
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:underline">
-            {SUPPORT_EMAIL}
+          <a href={`mailto:${CONTACT_EMAIL}`} className="hover:underline">
+            {CONTACT_EMAIL}
           </a>
         </div>
 
