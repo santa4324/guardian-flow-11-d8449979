@@ -70,6 +70,40 @@ const TAX_NOTE =
   "Prices shown in USD. Taxes may apply and will be calculated at checkout based on your billing location.";
 
 function PricingPage() {
+  const navigate = useNavigate();
+  const startCheckout = useServerFn(startPaypalCheckout);
+  const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleUpgrade(shortName: string) {
+    if (shortName === "Free") {
+      navigate({ to: "/signup" });
+      return;
+    }
+    const plan = shortName.toLowerCase() as "starter" | "pro" | "team";
+    setError(null);
+    setLoading(plan);
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      if (!sess.session) {
+        navigate({ to: "/login", search: { next: `/pricing` } as any });
+        return;
+      }
+      const res: any = await startCheckout({
+        data: { plan, origin: window.location.origin },
+      });
+      if (!res?.ok) {
+        setError(res?.error ?? "Could not start checkout.");
+        setLoading(null);
+        return;
+      }
+      window.location.href = res.approveUrl;
+    } catch (e: any) {
+      setError(e?.message ?? "Checkout failed.");
+      setLoading(null);
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
       <header className="border-b border-white/5 px-6 py-4">
