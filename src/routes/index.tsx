@@ -22,16 +22,26 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
       { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
       { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
       { property: "og:description", content: "The simple pre-launch checkup for apps built with vibe-coding tools. Find leaked keys, broken RLS, and CORS holes before your first real user does." },
+      { property: "og:url", content: `${loaderData?.origin ?? ""}/` },
+      { property: "og:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
+      { property: "og:type", content: "website" },
+      { name: "twitter:image", content: `${loaderData?.origin ?? ""}${logoAsset.url}` },
     ],
+    links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/` }],
   }),
+  loader: async () => {
+    const origin = await getRequestOrigin();
+    return { origin };
+  },
   component: Landing,
 });
+
 
 function Landing() {
   return (
