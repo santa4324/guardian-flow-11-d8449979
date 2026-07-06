@@ -159,17 +159,23 @@ function PricingPage() {
                 ))}
               </ul>
 
-              <Link
-                to={t.shortName === "Free" ? "/signup" : "/billing"}
+              <button
+                type="button"
+                disabled={loading !== null}
+                onClick={() => handleUpgrade(t.shortName)}
                 className={
-                  "mt-6 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium " +
+                  "mt-6 inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:opacity-60 " +
                   (t.highlight
                     ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
                     : "border border-white/15 text-zinc-200 hover:bg-white/5")
                 }
               >
+                {loading === t.shortName.toLowerCase() && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {t.cta}
-              </Link>
+              </button>
+              {error && loading === null && t.shortName !== "Free" && (
+                <p className="mt-2 text-[11px] text-red-400">{error}</p>
+              )}
 
               <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
                 Taxes may apply and will be calculated at checkout.
