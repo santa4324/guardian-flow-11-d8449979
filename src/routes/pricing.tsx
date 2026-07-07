@@ -122,26 +122,13 @@ function PricingPage() {
   const [error, setError] = useState<string | null>(null);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
 
-  useState(() => {
-    // no-op placeholder to keep hook order consistent when introducing effect below
-  });
-
-  // Track auth so header reflects logged-in state
-  if (typeof window !== "undefined") {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useState<null>(null);
-  }
-
-  // Load session on mount
-  // (kept simple via effect below)
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  useEffectOnce(() => {
+  useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSignedInEmail(data.session?.user.email ?? null));
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       setSignedInEmail(session?.user.email ?? null);
     });
     return () => sub.subscription.unsubscribe();
-  });
+  }, []);
 
   async function handleUpgrade(shortName: string) {
     if (shortName === "Free") {
