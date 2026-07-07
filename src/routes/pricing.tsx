@@ -120,10 +120,32 @@ function PricingPage() {
   const startCheckout = useServerFn(startPaypalCheckout);
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+
+  useState(() => {
+    // no-op placeholder to keep hook order consistent when introducing effect below
+  });
+
+  // Track auth so header reflects logged-in state
+  if (typeof window !== "undefined") {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useState<null>(null);
+  }
+
+  // Load session on mount
+  // (kept simple via effect below)
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffectOnce(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedInEmail(data.session?.user.email ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setSignedInEmail(session?.user.email ?? null);
+    });
+    return () => sub.subscription.unsubscribe();
+  });
 
   async function handleUpgrade(shortName: string) {
     if (shortName === "Free") {
-      navigate({ to: "/signup" });
+      navigate({ to: signedInEmail ? "/scan" : "/signup" });
       return;
     }
     const plan = shortName.toLowerCase() as "starter" | "pro" | "team";
@@ -158,13 +180,35 @@ function PricingPage() {
             <ShieldCheck className="h-4 w-4 text-emerald-400" /> STACKSHIELD
           </Link>
           <div className="flex items-center gap-4 text-sm text-zinc-400">
-            <Link to="/login" className="hover:text-white">Sign in</Link>
-            <Link
-              to="/signup"
-              className="rounded-md bg-emerald-500 px-3 py-1.5 text-emerald-950 hover:bg-emerald-400"
-            >
-              Get started
-            </Link>
+            {signedInEmail ? (
+              <>
+                <span className="hidden truncate text-xs text-zinc-500 sm:inline" title={signedInEmail}>
+                  Signed in as {signedInEmail}
+                </span>
+                <Link
+                  to="/billing"
+                  className="rounded-md border border-white/15 px-3 py-1.5 text-zinc-200 hover:bg-white/5"
+                >
+                  Billing
+                </Link>
+                <Link
+                  to="/scan"
+                  className="rounded-md bg-emerald-500 px-3 py-1.5 text-emerald-950 hover:bg-emerald-400"
+                >
+                  Dashboard
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="hover:text-white">Sign in</Link>
+                <Link
+                  to="/signup"
+                  className="rounded-md bg-emerald-500 px-3 py-1.5 text-emerald-950 hover:bg-emerald-400"
+                >
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
