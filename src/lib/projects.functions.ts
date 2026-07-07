@@ -4,9 +4,11 @@ import { z } from "zod";
 
 export type Plan = "free" | "starter" | "pro" | "team";
 
+// All plans include unlimited scanning / project connections, per pricing page.
+// Paid tiers differ by AI auto-fix quota, not by number of connected projects.
 export const PLAN_PROJECT_LIMIT: Record<Plan, number> = {
-  free: 1,
-  starter: 3,
+  free: Number.POSITIVE_INFINITY,
+  starter: Number.POSITIVE_INFINITY,
   pro: Number.POSITIVE_INFINITY,
   team: Number.POSITIVE_INFINITY,
 };
