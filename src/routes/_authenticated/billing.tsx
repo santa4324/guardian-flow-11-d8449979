@@ -151,8 +151,8 @@ function BillingPage() {
               This control is restricted to the owner account for testing. Regular users must
               upgrade or downgrade through checkout.
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(["free", "starter", "pro", "team"] as const).map((p) => (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {(["free", "starter", "pro"] as const).map((p) => (
                 <button
                   key={p}
                   disabled={busy}
