@@ -1,0 +1,147 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+// Polar sends Standard Webhooks headers (webhook-id, webhook-timestamp, webhook-signature).
+// We verify with POLAR_WEBHOOK_SECRET, then upsert subscription state in our DB.
+export const Route = createFileRoute("/api/public/webhooks/polar")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const raw = await request.text();
+        const secret = process.env.POLAR_WEBHOOK_SECRET;
+        if (!secret) {
+          console.error("[polar-webhook] POLAR_WEBHOOK_SECRET not configured");
+          return new Response("Server not configured", { status: 500 });
+        }
+
+        const webhookId = request.headers.get("webhook-id");
+        const webhookTimestamp = request.headers.get("webhook-timestamp");
+        const webhookSignature = request.headers.get("webhook-signature");
+        if (!webhookId || !webhookTimestamp || !webhookSignature) {
+          return new Response("Missing signature headers", { status: 400 });
+        }
+
+        // Standard Webhooks: signature is over `${id}.${timestamp}.${payload}` with the
+        // base64-decoded secret. The `standardwebhooks` package expects the plain secret
+        // to be base64-encoded before it decodes internally.
+        try {
+          const { Webhook } = await import("standardwebhooks");
+          const wh = new Webhook(Buffer.from(secret).toString("base64"));
+          wh.verify(raw, {
+            "webhook-id": webhookId,
+            "webhook-timestamp": webhookTimestamp,
+            "webhook-signature": webhookSignature,
+          });
+        } catch (err) {
+          console.error("[polar-webhook] signature verification failed", err);
+          return new Response("Invalid signature", { status: 401 });
+        }
+
+        let event: any;
+        try {
+          event = JSON.parse(raw);
+        } catch {
+          return new Response("Bad JSON", { status: 400 });
+        }
+
+        const type: string = event?.type ?? "";
+        const data: any = event?.data ?? {};
+
+        // Map Polar product id -> internal plan key. Users set these env vars
+        // to the product IDs they created in Polar for each tier.
+        const productPlanMap: Record<string, "starter" | "pro"> = {};
+        if (process.env.POLAR_PRODUCT_STARTER) productPlanMap[process.env.POLAR_PRODUCT_STARTER] = "starter";
+        if (process.env.POLAR_PRODUCT_PRO) productPlanMap[process.env.POLAR_PRODUCT_PRO] = "pro";
+
+        const planFromProduct = (productId?: string | null): "free" | "starter" | "pro" => {
+          if (!productId) return "free";
+          return productPlanMap[productId] ?? "free";
+        };
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+        try {
+          switch (type) {
+            case "subscription.created":
+            case "subscription.updated":
+            case "subscription.active":
+            case "subscription.uncanceled": {
+              const userId: string | undefined =
+                data?.metadata?.user_id ?? data?.customer?.external_id ?? data?.custom_field_data?.user_id;
+              if (!userId) {
+                console.warn("[polar-webhook] no user_id for", type, data?.id);
+                return new Response("ok");
+              }
+              const productId: string | undefined = data?.product_id ?? data?.product?.id;
+              const status = String(data?.status ?? "active").toLowerCase();
+              const isActive = status === "active" || status === "trialing";
+              const plan = isActive ? planFromProduct(productId) : "free";
+              const periodEnd = data?.current_period_end ?? data?.ends_at ?? null;
+
+              await supabaseAdmin.from("subscriptions").upsert({
+                user_id: userId,
+                plan,
+                status: isActive ? "active" : status,
+                provider: "polar",
+                polar_subscription_id: data?.id ?? null,
+                polar_customer_id: data?.customer_id ?? data?.customer?.id ?? null,
+                current_period_end: periodEnd,
+              });
+              await supabaseAdmin.from("profiles").update({ plan }).eq("id", userId);
+              break;
+            }
+
+            case "subscription.canceled":
+            case "subscription.revoked":
+            case "subscription.past_due": {
+              const subId: string | undefined = data?.id;
+              let userId: string | undefined =
+                data?.metadata?.user_id ?? data?.customer?.external_id;
+              if (!userId && subId) {
+                const { data: row } = await supabaseAdmin
+                  .from("subscriptions")
+                  .select("user_id")
+                  .eq("polar_subscription_id", subId)
+                  .maybeSingle();
+                userId = (row as any)?.user_id;
+              }
+              if (!userId) return new Response("ok");
+
+              const revoked = type === "subscription.revoked";
+              const plan = revoked ? "free" : planFromProduct(data?.product_id ?? data?.product?.id);
+              await supabaseAdmin.from("subscriptions").upsert({
+                user_id: userId,
+                plan,
+                status: type.replace("subscription.", ""),
+                provider: "polar",
+                polar_subscription_id: subId ?? null,
+                polar_customer_id: data?.customer_id ?? data?.customer?.id ?? null,
+                current_period_end: data?.current_period_end ?? data?.ends_at ?? null,
+              });
+              if (revoked) {
+                await supabaseAdmin.from("profiles").update({ plan: "free" }).eq("id", userId);
+              }
+              break;
+            }
+
+            case "order.paid":
+            case "order.created":
+            case "checkout.updated":
+            case "customer.created":
+            case "customer.updated":
+              // Acknowledge; subscription events drive plan state.
+              break;
+
+            default:
+              // Unknown event type — acknowledge so Polar doesn't retry.
+              break;
+          }
+        } catch (err) {
+          console.error("[polar-webhook] handler error", type, err);
+          // Still 200 so Polar doesn't hammer us; we've logged for debugging.
+        }
+
+        return new Response("ok");
+      },
+    },
+  },
+});
