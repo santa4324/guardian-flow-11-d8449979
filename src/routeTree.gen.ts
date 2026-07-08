@@ -24,6 +24,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedSettingsApiKeyRouteImport } from './routes/_authenticated/settings/api-key'
+import { Route as ApiPublicWebhooksPolarRouteImport } from './routes/api/public/webhooks/polar'
 import { Route as ApiPublicWebhooksPaypalRouteImport } from './routes/api/public/webhooks/paypal'
 
 const TermsRoute = TermsRouteImport.update({
@@ -101,6 +102,11 @@ const AuthenticatedSettingsApiKeyRoute =
     path: '/settings/api-key',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicWebhooksPolarRoute = ApiPublicWebhooksPolarRouteImport.update({
+  id: '/api/public/webhooks/polar',
+  path: '/api/public/webhooks/polar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksPaypalRoute = ApiPublicWebhooksPaypalRouteImport.update({
   id: '/api/public/webhooks/paypal',
   path: '/api/public/webhooks/paypal',
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/scan': typeof AuthenticatedScanRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/webhooks/paypal': typeof ApiPublicWebhooksPaypalRoute
+  '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -140,6 +147,7 @@ export interface FileRoutesByTo {
   '/scan': typeof AuthenticatedScanRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/webhooks/paypal': typeof ApiPublicWebhooksPaypalRoute
+  '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/_authenticated/scan': typeof AuthenticatedScanRoute
   '/_authenticated/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/webhooks/paypal': typeof ApiPublicWebhooksPaypalRoute
+  '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/settings/api-key'
     | '/api/public/webhooks/paypal'
+    | '/api/public/webhooks/polar'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/settings/api-key'
     | '/api/public/webhooks/paypal'
+    | '/api/public/webhooks/polar'
   id:
     | '__root__'
     | '/'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/_authenticated/scan'
     | '/_authenticated/settings/api-key'
     | '/api/public/webhooks/paypal'
+    | '/api/public/webhooks/polar'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -229,6 +241,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   ApiPublicWebhooksPaypalRoute: typeof ApiPublicWebhooksPaypalRoute
+  ApiPublicWebhooksPolarRoute: typeof ApiPublicWebhooksPolarRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -338,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsApiKeyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/webhooks/polar': {
+      id: '/api/public/webhooks/polar'
+      path: '/api/public/webhooks/polar'
+      fullPath: '/api/public/webhooks/polar'
+      preLoaderRoute: typeof ApiPublicWebhooksPolarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/paypal': {
       id: '/api/public/webhooks/paypal'
       path: '/api/public/webhooks/paypal'
@@ -377,6 +397,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   ApiPublicWebhooksPaypalRoute: ApiPublicWebhooksPaypalRoute,
+  ApiPublicWebhooksPolarRoute: ApiPublicWebhooksPolarRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
