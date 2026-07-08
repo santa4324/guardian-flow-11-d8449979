@@ -104,6 +104,7 @@ export function LegalShell({
             <ShieldCheck className="h-4 w-4 text-emerald-400" /> STACKSHIELD
           </Link>
           <div className="flex items-center gap-4 text-xs text-zinc-400">
+            <Link to="/about" className="hover:text-zinc-200">About</Link>
             <Link to="/terms" className="hover:text-zinc-200">Terms</Link>
             <Link to="/privacy" className="hover:text-zinc-200">Privacy</Link>
             <Link to="/cookies" className="hover:text-zinc-200">Cookies</Link>
