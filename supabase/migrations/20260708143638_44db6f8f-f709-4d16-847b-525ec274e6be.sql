@@ -1,0 +1,1 @@
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS polar_subscription_id TEXT; ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS polar_customer_id TEXT; CREATE INDEX IF NOT EXISTS subscriptions_polar_subscription_id_idx ON public.subscriptions(polar_subscription_id);

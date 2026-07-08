@@ -125,6 +125,8 @@ export type Database = {
           current_period_end: string | null
           paypal_subscription_id: string | null
           plan: string
+          polar_customer_id: string | null
+          polar_subscription_id: string | null
           provider: string | null
           status: string
           stripe_customer_id: string | null
@@ -136,6 +138,8 @@ export type Database = {
           current_period_end?: string | null
           paypal_subscription_id?: string | null
           plan?: string
+          polar_customer_id?: string | null
+          polar_subscription_id?: string | null
           provider?: string | null
           status?: string
           stripe_customer_id?: string | null
@@ -147,6 +151,8 @@ export type Database = {
           current_period_end?: string | null
           paypal_subscription_id?: string | null
           plan?: string
+          polar_customer_id?: string | null
+          polar_subscription_id?: string | null
           provider?: string | null
           status?: string
           stripe_customer_id?: string | null
