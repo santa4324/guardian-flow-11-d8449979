@@ -25,16 +25,18 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    setBusy(true);
-    const form = new FormData(e.currentTarget as HTMLFormElement);
+
+    const form = new FormData(e.currentTarget);
     const submittedEmail = String(form.get("email") ?? email).trim();
     const submittedPassword = String(form.get("password") ?? password);
 
@@ -42,45 +44,40 @@ function LoginPage() {
     setPassword(submittedPassword);
 
     if (!submittedEmail || !submittedPassword) {
-      setBusy(false);
       setError("Enter your email and password to sign in.");
       return;
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    setBusy(true);
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({
       email: submittedEmail,
       password: submittedPassword,
     });
-    if (error) {
+    if (signInError || !data.session) {
       setBusy(false);
       setError(
-        error.message.toLowerCase().includes("confirm")
+        signInError?.message.toLowerCase().includes("confirm")
           ? "Please confirm your email first — check your inbox for the verification link."
-          : error.message,
+          : signInError?.message ?? "Sign in failed. Please try again.",
       );
       return;
     }
 
-    if (data.session) {
-      await supabase.auth.setSession({
-        access_token: data.session.access_token,
-        refresh_token: data.session.refresh_token,
-      });
-    }
-
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) {
-      setBusy(false);
-      setError("Signed in, but your session did not finish saving. Please try again.");
-      return;
-    }
+    // Session is already persisted to localStorage by supabase-js.
+    // Drop any stale cache and route to the dashboard via the client router
+    // (avoids a full reload race against the _authenticated beforeLoad gate).
+    await queryClient.cancelQueries();
+    queryClient.clear();
 
     const params = new URLSearchParams(window.location.search);
     const requestedRedirect = params.get("redirect");
-    const safeRedirect = requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
-      ? requestedRedirect
-      : "/scan";
-    window.location.replace(safeRedirect);
+    const safeRedirect =
+      requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
+        ? requestedRedirect
+        : "/scan";
+
+    await router.invalidate();
+    router.navigate({ to: safeRedirect, replace: true });
   }
 
   return (
