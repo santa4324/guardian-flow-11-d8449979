@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMySubscription, mockUpgrade, isOwnerAccount } from "@/lib/billing.functions";
-import { syncPaypalSubscription, cancelMyPaypalSubscription } from "@/lib/paypal.functions";
+import { syncPolarCheckout, cancelMyPolarSubscription } from "@/lib/polar.functions";
 import { ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { TIERS } from "@/routes/pricing";
@@ -16,8 +16,8 @@ function BillingPage() {
   const get = useServerFn(getMySubscription);
   const upgrade = useServerFn(mockUpgrade);
   const checkOwner = useServerFn(isOwnerAccount);
-  const syncPaypal = useServerFn(syncPaypalSubscription);
-  const cancelPaypal = useServerFn(cancelMyPaypalSubscription);
+  const syncPolar = useServerFn(syncPolarCheckout);
+  const cancelPolar = useServerFn(cancelMyPolarSubscription);
   const [sub, setSub] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
@@ -29,13 +29,13 @@ function BillingPage() {
   }
   useEffect(() => {
     (async () => {
-      // Handle return from PayPal approval
+      // Handle return from Polar checkout
       const params = new URLSearchParams(window.location.search);
-      const paypalStatus = params.get("paypal");
-      const subscriptionId = params.get("subscription_id");
-      if (paypalStatus === "success" && subscriptionId) {
+      const polarStatus = params.get("polar");
+      const checkoutId = params.get("checkout_id");
+      if (polarStatus === "success" && checkoutId) {
         setNotice("Finalizing your subscription…");
-        const res: any = await syncPaypal({ data: { subscriptionId } });
+        const res: any = await syncPolar({ data: { checkoutId } });
         if (res?.ok) {
           setNotice(`Subscription active — you are now on the ${res.plan} plan. Redirecting to your dashboard…`);
           window.history.replaceState({}, "", "/billing");
@@ -44,10 +44,10 @@ function BillingPage() {
           }, 1500);
           return;
         } else {
-          setError(res?.error ?? "Could not verify PayPal subscription.");
+          setError(res?.error ?? "Could not verify subscription. It may still be processing — refresh in a moment.");
         }
         window.history.replaceState({}, "", "/billing");
-      } else if (paypalStatus === "cancel") {
+      } else if (polarStatus === "cancel") {
         setNotice("Checkout cancelled.");
         window.history.replaceState({}, "", "/billing");
       }
@@ -70,7 +70,7 @@ function BillingPage() {
     if (!confirm("Cancel your subscription? Access remains until the end of the current billing period.")) return;
     setBusy(true);
     setError(null);
-    const res: any = await cancelPaypal({});
+    const res: any = await cancelPolar({});
     if (!res?.ok) setError(res?.error ?? "Cancel failed.");
     else setNotice("Subscription cancelled.");
     setBusy(false);
@@ -93,8 +93,7 @@ function BillingPage() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
         <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Current plan and subscription. Payments are currently a placeholder — PayPal/Stripe
-          checkout will be wired in here later.
+          Current plan and subscription. Payments are processed by Polar (sandbox mode for testing).
         </p>
 
         {(() => {
@@ -121,7 +120,7 @@ function BillingPage() {
                 Taxes may apply and will be calculated at checkout based on your billing location.
               </p>
               {sub?.owner_comp ? (
-                <div className="mt-3 text-[11px] text-emerald-300">Complimentary owner plan — no PayPal subscription.</div>
+                <div className="mt-3 text-[11px] text-emerald-300">Complimentary owner plan — no active Polar subscription.</div>
               ) : currentPlan !== "free" && sub?.status === "active" ? (
                 <button
                   onClick={handleCancel}

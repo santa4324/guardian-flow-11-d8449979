@@ -1,0 +1,106 @@
+// Server-only Polar REST helpers. Never import from client bundles.
+// Uses POLAR_ENV ("sandbox" | "production") and matching *_SANDBOX suffixed vars in sandbox.
+
+export type PolarPlanKey = "starter" | "pro";
+
+export function polarIsSandbox(): boolean {
+  return (process.env.POLAR_ENV ?? "sandbox").toLowerCase() !== "production";
+}
+
+export function polarBaseUrl(): string {
+  return polarIsSandbox() ? "https://sandbox-api.polar.sh" : "https://api.polar.sh";
+}
+
+export function polarAccessToken(): string {
+  const token = polarIsSandbox()
+    ? process.env.POLAR_ACCESS_TOKEN_SANDBOX
+    : process.env.POLAR_ACCESS_TOKEN;
+  if (!token) {
+    throw new Error(
+      polarIsSandbox()
+        ? "Polar sandbox not configured (missing POLAR_ACCESS_TOKEN_SANDBOX)."
+        : "Polar not configured (missing POLAR_ACCESS_TOKEN).",
+    );
+  }
+  return token;
+}
+
+export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
+  if (polarIsSandbox()) {
+    if (plan === "starter") return process.env.POLAR_PRODUCT_STARTER_SANDBOX;
+    if (plan === "pro") return process.env.POLAR_PRODUCT_PRO_SANDBOX;
+  } else {
+    if (plan === "starter") return process.env.POLAR_PRODUCT_STARTER;
+    if (plan === "pro") return process.env.POLAR_PRODUCT_PRO;
+  }
+  return undefined;
+}
+
+export function polarPlanKeyFromProductId(productId?: string | null): PolarPlanKey | undefined {
+  if (!productId) return undefined;
+  const map: Record<string, PolarPlanKey> = {};
+  if (process.env.POLAR_PRODUCT_STARTER) map[process.env.POLAR_PRODUCT_STARTER] = "starter";
+  if (process.env.POLAR_PRODUCT_PRO) map[process.env.POLAR_PRODUCT_PRO] = "pro";
+  if (process.env.POLAR_PRODUCT_STARTER_SANDBOX) map[process.env.POLAR_PRODUCT_STARTER_SANDBOX] = "starter";
+  if (process.env.POLAR_PRODUCT_PRO_SANDBOX) map[process.env.POLAR_PRODUCT_PRO_SANDBOX] = "pro";
+  return map[productId];
+}
+
+export async function polarCreateCheckout(input: {
+  productId: string;
+  userId: string;
+  email?: string;
+  successUrl: string;
+}): Promise<{ id: string; url: string }> {
+  const res = await fetch(`${polarBaseUrl()}/v1/checkouts/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${polarAccessToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      products: [input.productId],
+      success_url: input.successUrl,
+      external_customer_id: input.userId,
+      customer_email: input.email,
+      metadata: { user_id: input.userId },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Polar checkout error: ${res.status} ${await res.text()}`);
+  }
+  const json = (await res.json()) as { id: string; url: string };
+  return { id: json.id, url: json.url };
+}
+
+export async function polarGetCheckout(id: string): Promise<any> {
+  const res = await fetch(`${polarBaseUrl()}/v1/checkouts/${id}`, {
+    headers: { Authorization: `Bearer ${polarAccessToken()}` },
+  });
+  if (!res.ok) throw new Error(`Polar get checkout error: ${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+export async function polarCreatePortalSession(userId: string): Promise<{ url: string }> {
+  const res = await fetch(`${polarBaseUrl()}/v1/customer-sessions/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${polarAccessToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ external_customer_id: userId }),
+  });
+  if (!res.ok) throw new Error(`Polar portal error: ${res.status} ${await res.text()}`);
+  const json = (await res.json()) as { customer_portal_url: string };
+  return { url: json.customer_portal_url };
+}
+
+export async function polarRevokeSubscription(subscriptionId: string): Promise<void> {
+  const res = await fetch(`${polarBaseUrl()}/v1/subscriptions/${subscriptionId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${polarAccessToken()}` },
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Polar cancel error: ${res.status} ${await res.text()}`);
+  }
+}
