@@ -2,7 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "./terms";
 
 export const Route = createFileRoute("/refund")({
-  head: () => ({ meta: [{ title: "Refund Policy — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Refund Policy — StackShield" },
+      { name: "description", content: "StackShield's subscription cancellation and refund policy for monthly and annual plans." },
+      { property: "og:title", content: "Refund Policy — StackShield" },
+      { property: "og:description", content: "StackShield's subscription cancellation and refund policy." },
+      { property: "og:url", content: "https://stackshield.org/refund" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/refund" }],
+  }),
   component: RefundPage,
 });
 
