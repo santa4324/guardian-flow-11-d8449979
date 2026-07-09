@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, LogOut, User as UserIcon, CreditCard, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 
 export function UserMenu() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const getStatus = useServerFn(getApiKeyStatus);
   const [email, setEmail] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -19,8 +22,11 @@ export function UserMenu() {
   }, []);
 
   async function signOut() {
+    setOpen(false);
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut();
-    window.location.href = "/login";
+    navigate({ to: "/login", replace: true });
   }
 
   const providerLabel =

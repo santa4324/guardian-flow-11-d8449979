@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -28,6 +29,7 @@ function AccountSettingsPage() {
   const save = useServerFn(updateProfile);
   const del = useServerFn(deleteMyAccount);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [loading, setLoading] = useState(true);
   const [account, setAccount] = useState<any>(null);
@@ -140,8 +142,10 @@ function AccountSettingsPage() {
   }
 
   async function onSignOutEverywhere() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut({ scope: "global" });
-    window.location.href = "/login";
+    navigate({ to: "/login", replace: true });
   }
 
   async function onDelete() {
@@ -158,6 +162,8 @@ function AccountSettingsPage() {
       setDeleteMsg({ kind: "err", text: res.error });
       return;
     }
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut();
     navigate({ to: "/", replace: true });
   }

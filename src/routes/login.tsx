@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/login")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Sign in — StackShield" },
@@ -32,7 +33,23 @@ function LoginPage() {
     e.preventDefault();
     setError(null);
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const form = new FormData(e.currentTarget as HTMLFormElement);
+    const submittedEmail = String(form.get("email") ?? email).trim();
+    const submittedPassword = String(form.get("password") ?? password);
+
+    setEmail(submittedEmail);
+    setPassword(submittedPassword);
+
+    if (!submittedEmail || !submittedPassword) {
+      setBusy(false);
+      setError("Enter your email and password to sign in.");
+      return;
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: submittedEmail,
+      password: submittedPassword,
+    });
     if (error) {
       setBusy(false);
       setError(
@@ -42,9 +59,27 @@ function LoginPage() {
       );
       return;
     }
-    // Hard navigation so the auth-gate sees the freshly persisted session
-    // without any client-side race between localStorage write and route match.
-    window.location.assign("/scan");
+
+    if (data.session) {
+      await supabase.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      });
+    }
+
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      setBusy(false);
+      setError("Signed in, but your session did not finish saving. Please try again.");
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const requestedRedirect = params.get("redirect");
+    const safeRedirect = requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
+      ? requestedRedirect
+      : "/scan";
+    window.location.replace(safeRedirect);
   }
 
   return (
@@ -62,6 +97,7 @@ function LoginPage() {
             <Field label="Email">
               <input
                 type="email"
+                name="email"
                 required
                 autoComplete="email"
                 value={email}
@@ -72,6 +108,7 @@ function LoginPage() {
             <Field label="Password">
               <input
                 type="password"
+                name="password"
                 required
                 autoComplete="current-password"
                 value={password}
