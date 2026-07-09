@@ -34,8 +34,14 @@ export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
     : plan === "starter"
       ? "POLAR_PRODUCT_STARTER"
       : "POLAR_PRODUCT_PRO";
+  // Hardcoded live fallbacks so production checkout works even if env injection fails at build time.
+  const LIVE_FALLBACK: Record<PolarPlanKey, string> = {
+    starter: "2f015e18-a024-4561-8293-77c8acb4cd95",
+    pro: "93dc6139-1c7f-448f-8307-61e7756504fe",
+  };
   const raw = process.env[envName];
-  const trimmed = typeof raw === "string" ? raw.trim() : undefined;
+  let trimmed = typeof raw === "string" ? raw.trim() : undefined;
+  if (!trimmed && !sandbox) trimmed = LIVE_FALLBACK[plan];
   console.log(
     `[polar] polarProductIdFor plan=${plan} env=${envName} sandbox=${sandbox} ` +
       `present=${raw !== undefined} rawLen=${raw?.length ?? 0} trimmedLen=${trimmed?.length ?? 0} ` +
