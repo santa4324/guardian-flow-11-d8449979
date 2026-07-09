@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { supabase } from "@/integrations/supabase/client";
-import { startPaypalCheckout } from "@/lib/paypal.functions";
+import { startPolarCheckout } from "@/lib/polar.functions";
 import logoAsset from "@/assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "@/assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "@/lib/origin.functions";
@@ -117,7 +117,7 @@ const TAX_NOTE =
 
 function PricingPage() {
   const navigate = useNavigate();
-  const startCheckout = useServerFn(startPaypalCheckout);
+  const startCheckout = useServerFn(startPolarCheckout);
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
@@ -135,7 +135,7 @@ function PricingPage() {
       navigate({ to: signedInEmail ? "/scan" : "/signup" });
       return;
     }
-    const plan = shortName.toLowerCase() as "starter" | "pro" | "team";
+    const plan = shortName.toLowerCase() as "starter" | "pro";
     setError(null);
     setLoading(plan);
     try {
@@ -152,7 +152,7 @@ function PricingPage() {
         setLoading(null);
         return;
       }
-      window.location.href = res.approveUrl;
+      window.location.href = res.url;
     } catch (e: any) {
       setError(e?.message ?? "Checkout failed.");
       setLoading(null);

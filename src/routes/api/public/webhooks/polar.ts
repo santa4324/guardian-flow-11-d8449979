@@ -51,6 +51,8 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         const productPlanMap: Record<string, "starter" | "pro"> = {};
         if (process.env.POLAR_PRODUCT_STARTER) productPlanMap[process.env.POLAR_PRODUCT_STARTER] = "starter";
         if (process.env.POLAR_PRODUCT_PRO) productPlanMap[process.env.POLAR_PRODUCT_PRO] = "pro";
+        if (process.env.POLAR_PRODUCT_STARTER_SANDBOX) productPlanMap[process.env.POLAR_PRODUCT_STARTER_SANDBOX] = "starter";
+        if (process.env.POLAR_PRODUCT_PRO_SANDBOX) productPlanMap[process.env.POLAR_PRODUCT_PRO_SANDBOX] = "pro";
 
         const planFromProduct = (productId?: string | null): "free" | "starter" | "pro" => {
           if (!productId) return "free";
