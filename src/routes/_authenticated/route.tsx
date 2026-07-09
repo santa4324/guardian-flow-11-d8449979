@@ -4,11 +4,14 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      throw redirect({ to: "/login", search: { redirect: location.pathname } as any });
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      throw redirect({
+        to: "/login",
+        search: { redirect: `${location.pathname}${location.searchStr || ""}` } as any,
+      });
     }
-    return { userId: data.session.user.id, email: data.session.user.email };
+    return { userId: data.user.id, email: data.user.email };
   },
   component: () => <Outlet />,
 });
