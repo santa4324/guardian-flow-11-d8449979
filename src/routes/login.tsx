@@ -5,7 +5,16 @@ import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Sign in — StackShield" },
+      { name: "description", content: "Sign in to StackShield to run pre-launch security scans on your connected projects." },
+      { property: "og:title", content: "Sign in — StackShield" },
+      { property: "og:description", content: "Sign in to StackShield to scan your connected projects." },
+      { property: "og:url", content: "https://stackshield.org/login" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/login" }],
+  }),
   beforeLoad: async () => {
     const { data } = await supabase.auth.getSession();
     if (data.session) throw redirect({ to: "/scan" });
