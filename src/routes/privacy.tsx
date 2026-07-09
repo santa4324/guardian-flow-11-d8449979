@@ -2,7 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalShell } from "./terms";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({ meta: [{ title: "Privacy Policy — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Privacy Policy — StackShield" },
+      { name: "description", content: "How StackShield collects, stores, and protects your account data, connected tokens, and BYOK AI keys." },
+      { property: "og:title", content: "Privacy Policy — StackShield" },
+      { property: "og:description", content: "How StackShield handles your data, connected tokens, and BYOK AI keys." },
+      { property: "og:url", content: "https://stackshield.org/privacy" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/privacy" }],
+  }),
   component: PrivacyPage,
 });
 
