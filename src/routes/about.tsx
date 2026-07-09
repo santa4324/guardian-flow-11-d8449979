@@ -7,8 +7,10 @@ export const Route = createFileRoute("/about")({
       { title: "About Us — StackShield" },
       { name: "description", content: "Learn more about StackShield, our mission, and the team behind the pre-launch security scanner for vibe-coded apps." },
       { property: "og:title", content: "About Us — StackShield" },
-      { property: "og:description", content: "Learn more about StackShield, our mission, and the team behind the pre-launch security scanner for vibe-coded apps." },
+      { property: "og:description", content: "Meet the team behind StackShield, the pre-launch security scanner for vibe-coded apps." },
+      { property: "og:url", content: "https://stackshield.org/about" },
     ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/about" }],
   }),
   component: AboutPage,
 });
