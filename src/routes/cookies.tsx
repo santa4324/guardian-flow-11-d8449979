@@ -2,7 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalShell } from "./terms";
 
 export const Route = createFileRoute("/cookies")({
-  head: () => ({ meta: [{ title: "Cookie Policy — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Cookie Policy — StackShield" },
+      { name: "description", content: "How StackShield uses essential and optional analytics cookies, and how you can manage your consent." },
+      { property: "og:title", content: "Cookie Policy — StackShield" },
+      { property: "og:description", content: "How StackShield uses cookies and how you can manage consent." },
+      { property: "og:url", content: "https://stackshield.org/cookies" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/cookies" }],
+  }),
   component: CookiesPage,
 });
 
