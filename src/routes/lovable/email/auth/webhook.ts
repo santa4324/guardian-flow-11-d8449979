@@ -31,7 +31,9 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "guardian-flow-11"
+const SITE_NAME = "StackShield"
+const SENDER_NAME = "StackShield"
+const SENDER_LOCAL_PART = "no-reply"
 const SENDER_DOMAIN = "notify.stackshield.org"
 const ROOT_DOMAIN = "stackshield.org"
 const FROM_DOMAIN = "stackshield.org"
