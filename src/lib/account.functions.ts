@@ -36,7 +36,11 @@ export const updateProfile = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ context, data }) => {
-    const patch: Record<string, any> = {};
+    const patch: {
+      username?: string | null;
+      full_name?: string | null;
+      report_brand_name?: string | null;
+    } = {};
     if (data.username !== undefined) patch.username = data.username || null;
     if (data.full_name !== undefined) patch.full_name = data.full_name || null;
     if (data.report_brand_name !== undefined) patch.report_brand_name = data.report_brand_name || null;

@@ -24,6 +24,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedSettingsApiKeyRouteImport } from './routes/_authenticated/settings/api-key'
+import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as ApiPublicWebhooksPolarRouteImport } from './routes/api/public/webhooks/polar'
 import { Route as ApiPublicWebhooksPaypalRouteImport } from './routes/api/public/webhooks/paypal'
 
@@ -102,6 +103,12 @@ const AuthenticatedSettingsApiKeyRoute =
     path: '/settings/api-key',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSettingsAccountRoute =
+  AuthenticatedSettingsAccountRouteImport.update({
+    id: '/settings/account',
+    path: '/settings/account',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicWebhooksPolarRoute = ApiPublicWebhooksPolarRouteImport.update({
   id: '/api/public/webhooks/polar',
   path: '/api/public/webhooks/polar',
@@ -127,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/scan': typeof AuthenticatedScanRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/webhooks/paypal': typeof ApiPublicWebhooksPaypalRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
@@ -145,6 +153,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/scan': typeof AuthenticatedScanRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/webhooks/paypal': typeof ApiPublicWebhooksPaypalRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
@@ -165,6 +174,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/scan': typeof AuthenticatedScanRoute
+  '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/webhooks/paypal': typeof ApiPublicWebhooksPaypalRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/billing'
     | '/scan'
+    | '/settings/account'
     | '/settings/api-key'
     | '/api/public/webhooks/paypal'
     | '/api/public/webhooks/polar'
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/billing'
     | '/scan'
+    | '/settings/account'
     | '/settings/api-key'
     | '/api/public/webhooks/paypal'
     | '/api/public/webhooks/polar'
@@ -222,6 +234,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_authenticated/billing'
     | '/_authenticated/scan'
+    | '/_authenticated/settings/account'
     | '/_authenticated/settings/api-key'
     | '/api/public/webhooks/paypal'
     | '/api/public/webhooks/polar'
@@ -351,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsApiKeyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/settings/account': {
+      id: '/_authenticated/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AuthenticatedSettingsAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/webhooks/polar': {
       id: '/api/public/webhooks/polar'
       path: '/api/public/webhooks/polar'
@@ -371,12 +391,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedScanRoute: typeof AuthenticatedScanRoute
+  AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
   AuthenticatedSettingsApiKeyRoute: typeof AuthenticatedSettingsApiKeyRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedScanRoute: AuthenticatedScanRoute,
+  AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
   AuthenticatedSettingsApiKeyRoute: AuthenticatedSettingsApiKeyRoute,
 }
 
