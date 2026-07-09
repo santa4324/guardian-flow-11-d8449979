@@ -3,7 +3,16 @@ import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({ meta: [{ title: "Terms of Service — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Terms of Service — StackShield" },
+      { name: "description", content: "The terms governing use of StackShield's AI-assisted security scanning and remediation service." },
+      { property: "og:title", content: "Terms of Service — StackShield" },
+      { property: "og:description", content: "The terms governing use of StackShield's AI-assisted security scanning service." },
+      { property: "og:url", content: "https://stackshield.org/terms" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/terms" }],
+  }),
   component: TermsPage,
 });
 
