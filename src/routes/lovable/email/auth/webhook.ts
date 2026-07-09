@@ -2,7 +2,6 @@ import * as React from 'react'
 import { render } from '@react-email/render'
 import { parseEmailWebhookPayload } from '@lovable.dev/email-js'
 import { WebhookError, verifyWebhookRequest } from '@lovable.dev/webhooks-js'
-import { createClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
 import { SignupEmail } from '@/lib/email-templates/signup'
 import { InviteEmail } from '@/lib/email-templates/invite'
@@ -20,7 +19,6 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   reauthentication: 'Your verification code',
 }
 
-// Template mapping
 const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
   signup: SignupEmail,
   invite: InviteEmail,
@@ -30,13 +28,14 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
   reauthentication: ReauthenticationEmail,
 }
 
-// Configuration
-const SITE_NAME = "StackShield"
-const SENDER_NAME = "StackShield"
-const SENDER_LOCAL_PART = "no-reply"
-const SENDER_DOMAIN = "notify.stackshield.org"
-const ROOT_DOMAIN = "stackshield.org"
-const FROM_DOMAIN = "stackshield.org"
+// Brand configuration — sender is fixed to StackShield / no-reply@stackshield.org
+const SITE_NAME = 'StackShield'
+const SENDER_NAME = 'StackShield'
+const SENDER_EMAIL = 'no-reply@stackshield.org'
+const FROM_ADDRESS = `${SENDER_NAME} <${SENDER_EMAIL}>`
+const ROOT_DOMAIN = 'stackshield.org'
+
+const RESEND_GATEWAY_URL = 'https://connector-gateway.lovable.dev/resend/emails'
 
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
@@ -45,21 +44,22 @@ function redactEmail(email: string | null | undefined): string {
   return `${localPart[0]}***@${domain}`
 }
 
-export const Route = createFileRoute("/lovable/email/auth/webhook")({
+export const Route = createFileRoute('/lovable/email/auth/webhook')({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const apiKey = process.env.LOVABLE_API_KEY
+        const resendKey = process.env.RESEND_API_KEY
 
-        if (!apiKey) {
-          console.error('LOVABLE_API_KEY not configured')
+        if (!apiKey || !resendKey) {
+          console.error('Missing LOVABLE_API_KEY or RESEND_API_KEY')
           return Response.json(
             { error: 'Server configuration error' },
-            { status: 500 }
+            { status: 500 },
           )
         }
 
-        // Verify signature + timestamp, then parse payload.
+        // Verify Supabase auth-hook signature via Lovable's verifier
         let payload: any
         let run_id = ''
         try {
@@ -77,63 +77,29 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               case 'missing_timestamp':
               case 'invalid_timestamp':
               case 'stale_timestamp':
-                console.error('Invalid webhook signature', { error: error.message })
-                return Response.json(
-                  { error: 'Invalid signature' },
-                  { status: 401 }
-                )
+                return Response.json({ error: 'Invalid signature' }, { status: 401 })
               case 'invalid_payload':
               case 'invalid_json':
-                console.error('Invalid webhook payload', { error: error.message })
-                return Response.json(
-                  { error: 'Invalid webhook payload' },
-                  { status: 400 }
-                )
+                return Response.json({ error: 'Invalid webhook payload' }, { status: 400 })
             }
           }
-
           console.error('Webhook verification failed', { error })
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
-          )
-        }
-
-        if (!run_id) {
-          console.error('Webhook payload missing run_id')
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
-          )
+          return Response.json({ error: 'Invalid webhook payload' }, { status: 400 })
         }
 
         if (payload.version !== '1') {
-          console.error('Unsupported payload version', { version: payload.version, run_id })
           return Response.json(
             { error: `Unsupported payload version: ${payload.version}` },
-            { status: 400 }
+            { status: 400 },
           )
         }
 
-        // The email action type is in payload.data.action_type (e.g., "signup", "recovery")
-        // payload.type is the hook event type ("auth")
         const emailType = payload.data.action_type
-        console.log('Received auth event', {
-          emailType,
-          email_redacted: redactEmail(payload.data.email),
-          run_id,
-        })
-
         const EmailTemplate = EMAIL_TEMPLATES[emailType]
         if (!EmailTemplate) {
-          console.error('Unknown email type', { emailType, run_id })
-          return Response.json(
-            { error: `Unknown email type: ${emailType}` },
-            { status: 400 }
-          )
+          return Response.json({ error: `Unknown email type: ${emailType}` }, { status: 400 })
         }
 
-        // Build template props from payload.data (HookData structure)
         const templateProps = {
           siteName: SITE_NAME,
           siteUrl: `https://${ROOT_DOMAIN}`,
@@ -145,73 +111,50 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           newEmail: payload.data.new_email,
         }
 
-        // Render React Email to HTML and plain text
         const element = React.createElement(EmailTemplate, templateProps)
         const html = await render(element)
         const text = await render(element, { plainText: true })
 
-        // Enqueue email for async processing by the dispatcher (process-email-queue).
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-        const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-        if (!supabaseUrl || !supabaseServiceKey) {
-          console.error('Missing Supabase environment variables')
-          return Response.json(
-            { error: 'Server configuration error' },
-            { status: 500 }
-          )
-        }
-
-        const supabase = createClient(supabaseUrl, supabaseServiceKey)
-        const messageId = crypto.randomUUID()
-
-        // Log pending BEFORE enqueue so we have a record even if enqueue crashes
-        await supabase.from('email_send_log').insert({
-          message_id: messageId,
-          template_name: emailType,
-          recipient_email: payload.data.email,
-          status: 'pending',
-        })
-
-        const { error: enqueueError } = await supabase.rpc('enqueue_email', {
-          queue_name: 'auth_emails',
-          payload: {
-            run_id,
-            message_id: messageId,
-            to: payload.data.email,
-            from: `${SENDER_NAME} <${SENDER_LOCAL_PART}@${FROM_DOMAIN}>`,
-            sender_domain: SENDER_DOMAIN,
+        // Dispatch directly via Resend (through Lovable's connector gateway,
+        // which keeps the RESEND_API_KEY server-side only).
+        const resendResponse = await fetch(RESEND_GATEWAY_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+            'X-Connection-Api-Key': resendKey,
+          },
+          body: JSON.stringify({
+            from: FROM_ADDRESS,
+            to: [payload.data.email],
             subject: EMAIL_SUBJECTS[emailType] || 'Notification',
             html,
             text,
-            purpose: 'transactional',
-            label: emailType,
-            queued_at: new Date().toISOString(),
-          },
+          }),
         })
 
-        if (enqueueError) {
-          console.error('Failed to enqueue auth email', { error: enqueueError, run_id, emailType })
-          await supabase.from('email_send_log').insert({
-            message_id: messageId,
-            template_name: emailType,
-            recipient_email: payload.data.email,
-            status: 'failed',
-            error_message: 'Failed to enqueue email',
+        if (!resendResponse.ok) {
+          const errorBody = await resendResponse.text()
+          console.error('Resend send failed', {
+            status: resendResponse.status,
+            body: errorBody,
+            emailType,
+            run_id,
+            email_redacted: redactEmail(payload.data.email),
           })
           return Response.json(
-            { error: 'Failed to enqueue email' },
-            { status: 500 }
+            { error: 'Failed to send email', detail: errorBody },
+            { status: 502 },
           )
         }
 
-        console.log('Auth email enqueued', {
+        console.log('Auth email sent via Resend', {
           emailType,
           email_redacted: redactEmail(payload.data.email),
           run_id,
         })
 
-        return Response.json({ success: true, queued: true })
+        return Response.json({ success: true, sent: true })
       },
     },
   },
