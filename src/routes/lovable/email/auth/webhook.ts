@@ -116,46 +116,70 @@ export const Route = createFileRoute('/lovable/email/auth/webhook')({
         const html = await render(element)
         const text = await render(element, { plainText: true })
 
-        // Dispatch directly via Resend (through Lovable's connector gateway,
-        // which keeps the RESEND_API_KEY server-side only).
-        const resendResponse = await fetch(RESEND_GATEWAY_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-            'X-Connection-Api-Key': resendKey,
-          },
-          body: JSON.stringify({
-            from: FROM_ADDRESS,
-            to: [payload.data.email],
-            subject: EMAIL_SUBJECTS[emailType] || 'Notification',
-            html,
-            text,
-          }),
-        })
-
-        if (!resendResponse.ok) {
-          const errorBody = await resendResponse.text()
-          console.error('Resend send failed', {
-            status: resendResponse.status,
-            body: errorBody,
+        // Dispatch directly via the Resend REST API using RESEND_API_KEY.
+        // Any non-2xx response is treated as a hard failure and logged loudly
+        // so we never silently fall back to Lovable's default email path.
+        let resendResponse: Response
+        try {
+          resendResponse = await fetch(RESEND_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${resendKey}`,
+            },
+            body: JSON.stringify({
+              from: FROM_ADDRESS,
+              to: [payload.data.email],
+              subject: EMAIL_SUBJECTS[emailType] || 'Notification',
+              html,
+              text,
+            }),
+          })
+        } catch (err) {
+          console.error('[RESEND HARD FAIL] Network error calling Resend', {
+            error: err instanceof Error ? err.message : String(err),
             emailType,
             run_id,
             email_redacted: redactEmail(payload.data.email),
+            from: FROM_ADDRESS,
           })
           return Response.json(
-            { error: 'Failed to send email', detail: errorBody },
+            { error: 'Resend dispatch failed (network)', routed_via: 'resend' },
             { status: 502 },
           )
         }
 
-        console.log('Auth email sent via Resend', {
+        if (!resendResponse.ok) {
+          const errorBody = await resendResponse.text()
+          console.error('[RESEND HARD FAIL] Resend rejected send', {
+            status: resendResponse.status,
+            body: errorBody,
+            emailType,
+            run_id,
+            from: FROM_ADDRESS,
+            email_redacted: redactEmail(payload.data.email),
+          })
+          return Response.json(
+            {
+              error: 'Resend dispatch failed',
+              status: resendResponse.status,
+              detail: errorBody,
+              routed_via: 'resend',
+            },
+            { status: 502 },
+          )
+        }
+
+        const resendResult = await resendResponse.json().catch(() => ({}))
+        console.log('[RESEND OK] Auth email sent via Resend', {
           emailType,
           email_redacted: redactEmail(payload.data.email),
           run_id,
+          from: FROM_ADDRESS,
+          resend_id: (resendResult as any)?.id,
         })
 
-        return Response.json({ success: true, sent: true })
+        return Response.json({ success: true, routed_via: 'resend', id: (resendResult as any)?.id })
       },
     },
   },
