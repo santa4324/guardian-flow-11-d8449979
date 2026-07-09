@@ -1,1 +1,12 @@
 project_id = "jjywvmvwqxvvbczqihbz"
+
+[auth]
+site_url = "https://stackshield.org"
+additional_redirect_urls = [
+  "https://stackshield.org",
+  "https://stackshield.org/login",
+  "https://stackshield.org/scan",
+  "https://www.stackshield.org",
+  "https://www.stackshield.org/login",
+  "https://www.stackshield.org/scan",
+]
