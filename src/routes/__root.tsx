@@ -114,8 +114,8 @@ function RootShell({ children }: { children: ReactNode }) {
   const authHashRedirectScript = `
     (function () {
       var hash = window.location.hash || "";
-      var isAuthHash = hash.indexOf("access_token=") !== -1 && hash.indexOf("type=signup") !== -1;
-      if (isAuthHash && window.location.hostname !== "stackshield.org") {
+      var isAuthCallback = hash.indexOf("access_token=") !== -1 || hash.indexOf("refresh_token=") !== -1 || hash.indexOf("type=signup") !== -1 || hash.indexOf("type=magiclink") !== -1 || hash.indexOf("type=recovery") !== -1;
+      if (isAuthCallback && window.location.hostname !== "stackshield.org") {
         window.location.replace("https://stackshield.org/login" + hash);
       }
     })();
