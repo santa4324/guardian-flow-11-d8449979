@@ -4,23 +4,18 @@
 export type PolarPlanKey = "starter" | "pro";
 
 export function polarIsSandbox(): boolean {
-  return (process.env.POLAR_ENV ?? "sandbox").toLowerCase() !== "production";
+  // Forced to production. Sandbox mode is disabled.
+  return false;
 }
 
 export function polarBaseUrl(): string {
-  return polarIsSandbox() ? "https://sandbox-api.polar.sh" : "https://api.polar.sh";
+  return "https://api.polar.sh";
 }
 
 export function polarAccessToken(): string {
-  const token = polarIsSandbox()
-    ? process.env.POLAR_ACCESS_TOKEN_SANDBOX
-    : process.env.POLAR_ACCESS_TOKEN;
+  const token = process.env.POLAR_ACCESS_TOKEN;
   if (!token) {
-    throw new Error(
-      polarIsSandbox()
-        ? "Polar sandbox not configured (missing POLAR_ACCESS_TOKEN_SANDBOX)."
-        : "Polar not configured (missing POLAR_ACCESS_TOKEN).",
-    );
+    throw new Error("Polar not configured (missing POLAR_ACCESS_TOKEN).");
   }
   return token;
 }
