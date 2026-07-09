@@ -31,7 +31,9 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "guardian-flow-11"
+const SITE_NAME = "StackShield"
+const SENDER_NAME = "StackShield"
+const SENDER_LOCAL_PART = "no-reply"
 const SENDER_DOMAIN = "notify.stackshield.org"
 const ROOT_DOMAIN = "stackshield.org"
 const FROM_DOMAIN = "stackshield.org"
@@ -177,7 +179,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
             run_id,
             message_id: messageId,
             to: payload.data.email,
-            from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
+            from: `${SENDER_NAME} <${SENDER_LOCAL_PART}@${FROM_DOMAIN}>`,
             sender_domain: SENDER_DOMAIN,
             subject: EMAIL_SUBJECTS[emailType] || 'Notification',
             html,
