@@ -7,9 +7,12 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
     handlers: {
       POST: async ({ request }) => {
         const raw = await request.text();
-        const secret = process.env.POLAR_WEBHOOK_SECRET;
+        const isSandbox = (process.env.POLAR_ENV ?? "sandbox").toLowerCase() !== "production";
+        const secret = isSandbox
+          ? (process.env.POLAR_WEBHOOK_SECRET_SANDBOX ?? process.env.POLAR_WEBHOOK_SECRET)
+          : process.env.POLAR_WEBHOOK_SECRET;
         if (!secret) {
-          console.error("[polar-webhook] POLAR_WEBHOOK_SECRET not configured");
+          console.error("[polar-webhook] webhook secret not configured");
           return new Response("Server not configured", { status: 500 });
         }
 
