@@ -26,15 +26,32 @@ export function polarAccessToken(): string {
 }
 
 export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
-  if (polarIsSandbox()) {
-    if (plan === "starter") return process.env.POLAR_PRODUCT_STARTER_SANDBOX;
-    if (plan === "pro") return process.env.POLAR_PRODUCT_PRO_SANDBOX;
-  } else {
-    if (plan === "starter") return process.env.POLAR_PRODUCT_STARTER;
-    if (plan === "pro") return process.env.POLAR_PRODUCT_PRO;
+  const sandbox = polarIsSandbox();
+  const envName = sandbox
+    ? plan === "starter"
+      ? "POLAR_PRODUCT_STARTER_SANDBOX"
+      : "POLAR_PRODUCT_PRO_SANDBOX"
+    : plan === "starter"
+      ? "POLAR_PRODUCT_STARTER"
+      : "POLAR_PRODUCT_PRO";
+  const raw = process.env[envName];
+  const trimmed = typeof raw === "string" ? raw.trim() : undefined;
+  console.log(
+    `[polar] polarProductIdFor plan=${plan} env=${envName} sandbox=${sandbox} ` +
+      `present=${raw !== undefined} rawLen=${raw?.length ?? 0} trimmedLen=${trimmed?.length ?? 0} ` +
+      `value=${trimmed ? trimmed : "<empty>"}`,
+  );
+  if (!trimmed) {
+    console.error(
+      `[polar] HARD FAIL: ${envName} is missing or empty in this environment ` +
+        `(POLAR_ENV=${process.env.POLAR_ENV ?? "sandbox"}). ` +
+        `Add it in Production Secrets to enable ${plan} checkout on the live domain.`,
+    );
+    return undefined;
   }
-  return undefined;
+  return trimmed;
 }
+
 
 export function polarPlanKeyFromProductId(productId?: string | null): PolarPlanKey | undefined {
   if (!productId) return undefined;
