@@ -24,8 +24,7 @@ function SignupPage() {
     e.preventDefault();
     setError(null);
     setBusy(true);
-    const emailRedirectTo =
-      typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+    const emailRedirectTo = "https://stackshield.org/login";
     const { error } = await supabase.auth.signUp({
       email,
       password,
