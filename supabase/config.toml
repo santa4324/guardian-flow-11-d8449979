@@ -11,11 +11,16 @@ additional_redirect_urls = [
   "https://www.stackshield.org/scan",
 ]
 
+[auth.email]
+admin_email = "no-reply@stackshield.org"
+sender_name = "StackShield"
+
 [auth.email.smtp]
 enabled = true
 host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_API_KEY)"
+sender_email = "no-reply@stackshield.org"
 admin_email = "no-reply@stackshield.org"
 sender_name = "StackShield"
