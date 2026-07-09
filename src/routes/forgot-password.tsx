@@ -5,7 +5,16 @@ import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/forgot-password")({
-  head: () => ({ meta: [{ title: "Reset password — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Reset password — StackShield" },
+      { name: "description", content: "Reset your StackShield account password via a secure email link." },
+      { property: "og:title", content: "Reset password — StackShield" },
+      { property: "og:description", content: "Reset your StackShield password via email." },
+      { property: "og:url", content: "https://stackshield.org/forgot-password" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/forgot-password" }],
+  }),
   component: ForgotPage,
 });
 
