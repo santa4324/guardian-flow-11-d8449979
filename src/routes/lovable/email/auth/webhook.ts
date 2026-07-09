@@ -35,7 +35,8 @@ const SENDER_EMAIL = 'no-reply@stackshield.org'
 const FROM_ADDRESS = `${SENDER_NAME} <${SENDER_EMAIL}>`
 const ROOT_DOMAIN = 'stackshield.org'
 
-const RESEND_GATEWAY_URL = 'https://connector-gateway.lovable.dev/resend/emails'
+const RESEND_API_URL = 'https://api.resend.com/emails'
+
 
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
