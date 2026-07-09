@@ -80,15 +80,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "StackShield — Pre-launch security for vibe-coded apps" },
-      { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools. Catch leaked keys, broken RLS, and open CORS before you go live." },
+      { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
       { name: "author", content: "StackShield" },
-      { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
-      { property: "og:description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools. Catch leaked keys, broken RLS, and open CORS before you go live." },
+      { property: "og:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      { property: "og:description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "StackShield" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@StackShield" },
+      { name: "twitter:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      { name: "twitter:description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/bd411dcc-86d5-4757-bd07-a6abce198292/id-preview-efcb8b3e--3fdb9af3-207a-4774-9372-fbabcf812f86.lovable.app-1783589813940.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/bd411dcc-86d5-4757-bd07-a6abce198292/id-preview-efcb8b3e--3fdb9af3-207a-4774-9372-fbabcf812f86.lovable.app-1783589813940.png" },
     ],
     links: [
       {

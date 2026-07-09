@@ -27,8 +27,8 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
       { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
-      { property: "og:title", content: "StackShield — Pre-launch security for vibe-coded apps" },
-      { property: "og:description", content: "The simple pre-launch checkup for apps built with vibe-coding tools. Find leaked keys, broken RLS, and CORS holes before your first real user does." },
+      { property: "og:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      { property: "og:description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
       { property: "og:url", content: `${loaderData?.origin ?? ""}/` },
       { property: "og:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
       { property: "og:image:width", content: "1383" },
