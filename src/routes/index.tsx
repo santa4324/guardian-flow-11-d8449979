@@ -39,6 +39,28 @@ export const Route = createFileRoute("/")({
       { name: "twitter:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
     ],
     links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/` }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "StackShield",
+          url: `${loaderData?.origin ?? ""}/`,
+          logo: `${loaderData?.origin ?? ""}${logoAsset.url}`,
+          contactPoint: [{ "@type": "ContactPoint", email: "contact@stackshield.org", contactType: "customer support" }],
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "StackShield",
+          url: `${loaderData?.origin ?? ""}/`,
+        }),
+      },
+    ],
   }),
   loader: async () => {
     const origin = await getRequestOrigin();
