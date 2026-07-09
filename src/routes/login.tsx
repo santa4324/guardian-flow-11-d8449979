@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { ShieldCheck } from "lucide-react";
@@ -32,6 +32,16 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) {
+        window.location.replace("/scan");
+      }
+    });
+
+    return () => data.subscription.unsubscribe();
+  }, []);
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
@@ -63,21 +73,19 @@ function LoginPage() {
       return;
     }
 
-    // Session is already persisted to localStorage by supabase-js.
-    // Drop any stale cache and route to the dashboard via the client router
-    // (avoids a full reload race against the _authenticated beforeLoad gate).
+    // Ensure the session is readable from storage before handing off to the
+    // protected dashboard route. This makes manual entry and browser autofill
+    // behave the same way as clicking Sign in with an existing session.
+    await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    });
+
     await queryClient.cancelQueries();
     queryClient.clear();
 
-    const params = new URLSearchParams(window.location.search);
-    const requestedRedirect = params.get("redirect");
-    const safeRedirect =
-      requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
-        ? requestedRedirect
-        : "/scan";
-
     await router.invalidate();
-    router.navigate({ to: safeRedirect, replace: true });
+    window.location.replace("/scan");
   }
 
   return (
