@@ -115,6 +115,13 @@ const BYOK_NOTE =
 const TAX_NOTE =
   "Prices shown in USD. Taxes may apply and will be calculated at checkout based on your billing location.";
 
+// Client-side hardcoded live Polar Product IDs. Passed to the server function so
+// checkout works even if server env injection fails at build time.
+const LIVE_POLAR_PRODUCT_IDS: Record<"starter" | "pro", string> = {
+  starter: "2f015e18-a024-4561-8293-77c8acb4cd95",
+  pro: "93dc6139-1c7f-448f-8307-61e7756504fe",
+};
+
 function PricingPage() {
   const navigate = useNavigate();
   const startCheckout = useServerFn(startPolarCheckout);
@@ -145,7 +152,7 @@ function PricingPage() {
         return;
       }
       const res: any = await startCheckout({
-        data: { plan, origin: window.location.origin },
+        data: { plan, origin: window.location.origin, productId: LIVE_POLAR_PRODUCT_IDS[plan] },
       });
       if (!res?.ok) {
         setError(res?.error ?? "Could not start checkout.");
