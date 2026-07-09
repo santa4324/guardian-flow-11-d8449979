@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, LogOut, User as UserIcon, CreditCard } from "lucide-react";
+import { KeyRound, LogOut, User as UserIcon, CreditCard, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 
@@ -64,6 +64,13 @@ export function UserMenu() {
             <div className="border-b border-white/5 px-3 py-2 text-xs text-zinc-400 truncate">
               {email ?? "—"}
             </div>
+            <Link
+              to="/settings/account"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-zinc-200 hover:bg-white/5"
+            >
+              <Settings className="h-3.5 w-3.5" /> Account Settings
+            </Link>
             <Link
               to="/settings/api-key"
               onClick={() => setOpen(false)}
