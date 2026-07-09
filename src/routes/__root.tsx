@@ -111,11 +111,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const authHashRedirectScript = `
+    (function () {
+      var hash = window.location.hash || "";
+      var isAuthHash = hash.indexOf("access_token=") !== -1 && hash.indexOf("type=signup") !== -1;
+      if (isAuthHash && window.location.hostname !== "stackshield.org") {
+        window.location.replace("https://stackshield.org/login" + hash);
+      }
+    })();
+  `;
 
   return (
     <html lang="en">
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: authHashRedirectScript }} />
       </head>
       <body>
         {children}
