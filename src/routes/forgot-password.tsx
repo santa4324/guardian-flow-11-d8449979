@@ -19,8 +19,7 @@ function ForgotPage() {
     e.preventDefault();
     setError(null);
     setBusy(true);
-    const redirectTo =
-      typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+    const redirectTo = "https://stackshield.org/login";
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     setBusy(false);
     if (error) return setError(error.message);
