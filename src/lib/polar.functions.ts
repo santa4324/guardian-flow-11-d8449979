@@ -11,12 +11,13 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
       .object({
         plan: z.enum(["starter", "pro"]),
         origin: z.string().url(),
+        productId: z.string().uuid().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { polarProductIdFor, polarCreateCheckout, polarIsSandbox } = await import("./polar.server");
-    const productId = polarProductIdFor(data.plan);
+    const productId = data.productId ?? polarProductIdFor(data.plan);
     if (!productId) {
       return { ok: false as const, error: `Polar product for "${data.plan}" is not configured.` };
     }
