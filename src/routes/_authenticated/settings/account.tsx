@@ -145,7 +145,7 @@ function AccountSettingsPage() {
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut({ scope: "global" });
-    navigate({ to: "/login", replace: true });
+    navigate({ to: "/", replace: true });
   }
 
   async function onDelete() {
