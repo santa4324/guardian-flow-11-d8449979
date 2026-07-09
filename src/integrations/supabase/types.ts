@@ -94,28 +94,34 @@ export type Database = {
           connected_projects_count: number
           created_at: string
           email: string | null
+          full_name: string | null
           id: string
           plan: string
           report_brand_name: string | null
           report_logo_url: string | null
+          username: string | null
         }
         Insert: {
           connected_projects_count?: number
           created_at?: string
           email?: string | null
+          full_name?: string | null
           id: string
           plan?: string
           report_brand_name?: string | null
           report_logo_url?: string | null
+          username?: string | null
         }
         Update: {
           connected_projects_count?: number
           created_at?: string
           email?: string | null
+          full_name?: string | null
           id?: string
           plan?: string
           report_brand_name?: string | null
           report_logo_url?: string | null
+          username?: string | null
         }
         Relationships: []
       }
