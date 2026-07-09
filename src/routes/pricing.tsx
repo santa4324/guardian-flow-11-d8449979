@@ -145,7 +145,7 @@ function PricingPage() {
         return;
       }
       const res: any = await startCheckout({
-        data: { plan, origin: window.location.origin },
+        data: { plan, origin: window.location.origin, productId: LIVE_POLAR_PRODUCT_IDS[plan] },
       });
       if (!res?.ok) {
         setError(res?.error ?? "Could not start checkout.");
