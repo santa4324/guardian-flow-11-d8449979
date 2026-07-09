@@ -18,7 +18,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "StackShield"
+const SITE_NAME = "guardian-flow-11"
 const ROOT_DOMAIN = "stackshield.org"
 
 // Sample data for preview mode ONLY (not used in actual email sending).
