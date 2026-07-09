@@ -1,0 +1,19 @@
+# StackShield
+
+> Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping.
+
+StackShield is a safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. It scans your connected projects for common pre-launch security issues and proposes fixes that require your explicit approval before anything changes.
+
+## Pages
+
+- [Home](/): Product overview and how StackShield works.
+- [About](/about): Our mission and the team behind StackShield.
+- [Pricing](/pricing): Free, Starter, Pro, and Team plans.
+- [Contact](/contact): Reach the StackShield team.
+
+## Optional
+
+- [Terms of Service](/terms): Terms governing use of StackShield.
+- [Privacy Policy](/privacy): How we handle your data and BYOK keys.
+- [Cookie Policy](/cookies): How we use cookies.
+- [Refund Policy](/refund): Subscription cancellation and refunds.

@@ -26,9 +26,9 @@ export const Route = createFileRoute("/")({
   head: ({ loaderData }) => ({
     meta: [
       { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { name: "description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
+      { name: "description", content: "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping." },
       { property: "og:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { property: "og:description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
+      { property: "og:description", content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship. Connect Supabase, GitHub, or Vercel." },
       { property: "og:url", content: `${loaderData?.origin ?? ""}/` },
       { property: "og:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
       { property: "og:image:width", content: "1383" },
@@ -39,6 +39,28 @@ export const Route = createFileRoute("/")({
       { name: "twitter:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
     ],
     links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/` }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "StackShield",
+          url: `${loaderData?.origin ?? ""}/`,
+          logo: `${loaderData?.origin ?? ""}${logoAsset.url}`,
+          contactPoint: [{ "@type": "ContactPoint", email: "contact@stackshield.org", contactType: "customer support" }],
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "StackShield",
+          url: `${loaderData?.origin ?? ""}/`,
+        }),
+      },
+    ],
   }),
   loader: async () => {
     const origin = await getRequestOrigin();

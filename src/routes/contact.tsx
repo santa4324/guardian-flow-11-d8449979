@@ -3,7 +3,16 @@ import { ShieldCheck, Mail } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({ meta: [{ title: "Contact — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Contact — StackShield" },
+      { name: "description", content: "Get in touch with StackShield for questions, security reports, or feedback about our pre-launch security scanner." },
+      { property: "og:title", content: "Contact — StackShield" },
+      { property: "og:description", content: "Reach the StackShield team for questions, security reports, or product feedback." },
+      { property: "og:url", content: "https://stackshield.org/contact" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/contact" }],
+  }),
   component: ContactPage,
 });
 

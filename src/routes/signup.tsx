@@ -5,7 +5,16 @@ import { ShieldCheck, CheckCircle2 } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
 export const Route = createFileRoute("/signup")({
-  head: () => ({ meta: [{ title: "Create account — StackShield" }] }),
+  head: () => ({
+    meta: [
+      { title: "Create account — StackShield" },
+      { name: "description", content: "Create a StackShield account to run pre-launch security scans on your Supabase, GitHub, and Vercel projects." },
+      { property: "og:title", content: "Create account — StackShield" },
+      { property: "og:description", content: "Sign up for StackShield to scan your vibe-coded apps before you ship." },
+      { property: "og:url", content: "https://stackshield.org/signup" },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/signup" }],
+  }),
   beforeLoad: async () => {
     const { data } = await supabase.auth.getSession();
     if (data.session) throw redirect({ to: "/scan" });
