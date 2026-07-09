@@ -90,7 +90,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@StackShield" },
       { name: "twitter:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { name: "twitter:description", content: "StackShield is a pre-launch safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. Connect Supabase, GitHub, or Vercel and catch the basics — leaked keys, broken RLS, open CORS — before you go live." },
+      { name: "twitter:description", content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship." },
       { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/bd411dcc-86d5-4757-bd07-a6abce198292/id-preview-efcb8b3e--3fdb9af3-207a-4774-9372-fbabcf812f86.lovable.app-1783589813940.png" },
       { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/bd411dcc-86d5-4757-bd07-a6abce198292/id-preview-efcb8b3e--3fdb9af3-207a-4774-9372-fbabcf812f86.lovable.app-1783589813940.png" },
     ],
