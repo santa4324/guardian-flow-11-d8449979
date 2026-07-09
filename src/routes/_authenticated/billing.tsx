@@ -93,8 +93,7 @@ function BillingPage() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
         <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Current plan and subscription. Payments are currently a placeholder — PayPal/Stripe
-          checkout will be wired in here later.
+          Current plan and subscription. Payments are processed by Polar (sandbox mode for testing).
         </p>
 
         {(() => {
@@ -121,7 +120,7 @@ function BillingPage() {
                 Taxes may apply and will be calculated at checkout based on your billing location.
               </p>
               {sub?.owner_comp ? (
-                <div className="mt-3 text-[11px] text-emerald-300">Complimentary owner plan — no PayPal subscription.</div>
+                <div className="mt-3 text-[11px] text-emerald-300">Complimentary owner plan — no active Polar subscription.</div>
               ) : currentPlan !== "free" && sub?.status === "active" ? (
                 <button
                   onClick={handleCancel}
