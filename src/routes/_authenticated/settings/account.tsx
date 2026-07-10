@@ -70,20 +70,46 @@ function AccountSettingsPage() {
   async function onSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     setProfileMsg(null);
+
+    const trimmedUsername = username.trim();
+    if (trimmedUsername && !/^[a-zA-Z0-9_.-]{3,32}$/.test(trimmedUsername)) {
+      setProfileMsg({
+        kind: "err",
+        text: "Username must be 3–32 characters using only letters, numbers, and . _ -",
+      });
+      return;
+    }
+    if (fullName.trim().length > 80) {
+      setProfileMsg({ kind: "err", text: "Full name must be 80 characters or fewer." });
+      return;
+    }
+    if (brand.trim().length > 80) {
+      setProfileMsg({ kind: "err", text: "Report brand name must be 80 characters or fewer." });
+      return;
+    }
+
     setSavingProfile(true);
-    const res = await save({
-      data: {
-        username: username || null,
-        full_name: fullName || null,
-        report_brand_name: brand || null,
-      },
-    });
-    setSavingProfile(false);
-    if (res.ok) {
-      setProfileMsg({ kind: "ok", text: "Profile updated." });
-      refresh();
-    } else {
-      setProfileMsg({ kind: "err", text: res.error });
+    try {
+      const res = await save({
+        data: {
+          username: trimmedUsername || null,
+          full_name: fullName.trim() || null,
+          report_brand_name: brand.trim() || null,
+        },
+      });
+      if (res.ok) {
+        setProfileMsg({ kind: "ok", text: "Profile updated." });
+        refresh();
+      } else {
+        setProfileMsg({ kind: "err", text: res.error });
+      }
+    } catch (err: any) {
+      setProfileMsg({
+        kind: "err",
+        text: err?.message || "Could not save profile. Please check your inputs and try again.",
+      });
+    } finally {
+      setSavingProfile(false);
     }
   }
 
