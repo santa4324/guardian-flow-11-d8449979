@@ -113,10 +113,17 @@ export async function polarCreatePortalSession(userId: string): Promise<{ url: s
   return { url: json.customer_portal_url };
 }
 
+// Schedules cancellation at the end of the current billing period so the user
+// retains access until then. Polar will emit `subscription.revoked` when the
+// period actually ends, and our webhook flips the plan to free at that point.
 export async function polarRevokeSubscription(subscriptionId: string): Promise<void> {
   const res = await fetch(`${polarBaseUrl()}/v1/subscriptions/${subscriptionId}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${polarAccessToken()}` },
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${polarAccessToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ cancel_at_period_end: true }),
   });
   if (!res.ok && res.status !== 404) {
     throw new Error(`Polar cancel error: ${res.status} ${await res.text()}`);
