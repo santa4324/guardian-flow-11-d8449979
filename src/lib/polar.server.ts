@@ -56,7 +56,11 @@ export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
 
 export function polarPlanKeyFromProductId(productId?: string | null): PolarPlanKey | undefined {
   if (!productId) return undefined;
-  const map: Record<string, PolarPlanKey> = {};
+  const map: Record<string, PolarPlanKey> = {
+    // TEST IDs — revert after testing
+    "98705db1-3546-493d-a4dd-751a78305356": "starter",
+    "37666540-df7b-4b9c-841a-e13cc8d8e264": "pro",
+  };
   if (process.env.POLAR_PRODUCT_STARTER) map[process.env.POLAR_PRODUCT_STARTER] = "starter";
   if (process.env.POLAR_PRODUCT_PRO) map[process.env.POLAR_PRODUCT_PRO] = "pro";
   if (process.env.POLAR_PRODUCT_STARTER_SANDBOX) map[process.env.POLAR_PRODUCT_STARTER_SANDBOX] = "starter";
