@@ -1598,6 +1598,20 @@ function ApplyView({
           });
           continue;
         }
+        if (d.optionId === "advisory") {
+          const optAdv = f.fixOptions.find((o) => o.id === "advisory");
+          pushLog({ kind: "info", source: "github", text: `${f.id} ${f.path} → manual review required (no automated fix)` });
+          out.push({
+            findingId: f.id,
+            source: "github",
+            target: `${f.path}${f.line ? `:${f.line}` : ""}`,
+            before: f.message ?? `${f.pattern}${f.match ? ` (${f.match})` : ""}`,
+            after: "No automated fix — manual change required",
+            status: "skipped",
+            detail: optAdv?.description ?? f.recommendation ?? "Manual change required.",
+          });
+          continue;
+        }
         pushLog({
           kind: "agent",
           source: "github",
