@@ -18,7 +18,11 @@ export type VercelFinding = {
   message: string;
   recommendation: string;
   fixOptions: VercelFixOption[];
+  // Preview-deployment findings carry a deployment id/URL in envId/envKey slots
+  // so the existing UI renders them without schema changes.
+  deploymentId?: string;
 };
+
 
 const Input = z.object({
   token: z.string().min(10),
