@@ -192,6 +192,16 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       };
     }
     try {
+      if (data.action === "delete_preview_deployment") {
+        const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
+        const r = await fetch(url, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
+        if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
+        return { ok: true as const };
+      }
+
       const base = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
 
       if (data.action === "delete_env") {
@@ -202,6 +212,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true as const };
       }
+
 
       // remove_preview_target — PATCH with reduced target list
       const newTargets = data.currentTargets.filter((t) => t !== "preview");
