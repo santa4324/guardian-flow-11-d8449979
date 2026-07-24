@@ -169,8 +169,9 @@ const ApplyInput = z.object({
   teamId: z.string().optional(),
   envId: z.string().min(1),
   currentTargets: z.array(z.string()),
-  action: z.enum(["delete_env", "remove_preview_target"]),
+  action: z.enum(["delete_env", "remove_preview_target", "delete_preview_deployment"]),
 });
+
 
 export const applyVercelFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
