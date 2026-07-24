@@ -1194,17 +1194,58 @@ function ConfirmView({
           </button>
           <button
             onClick={onProceed}
-            disabled={approvedCount === 0}
+            disabled={approvedCount === 0 || autofixBlocked || quotaExhausted || overQuota}
             className="group inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] hover:translate-y-[-1px] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
           >
             <ShieldCheck className="h-4 w-4" />
-            {approvedCount === 0
-              ? "Approve fixes to continue"
-              : `Apply ${approvedCount} approved fix${approvedCount > 1 ? "es" : ""}`}
+            {autofixBlocked
+              ? "AI auto-fix requires a paid plan"
+              : quotaExhausted
+                ? "Monthly AI auto-fix limit reached"
+                : approvedCount === 0
+                  ? "Approve fixes to continue"
+                  : `Apply ${approvedCount} approved fix${approvedCount > 1 ? "es" : ""}`}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
       </div>
+
+      {quota && (autofixBlocked || quotaExhausted || overQuota) && (
+        <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-300" />
+            <div>
+              <p className="font-semibold">
+                {autofixBlocked
+                  ? "AI auto-fix is not included in the Free plan."
+                  : quotaExhausted
+                    ? `You've used all ${quota.limit} AI auto-fixes this month (${quota.plan} plan).`
+                    : `Only ${quota.remaining} AI auto-fix${quota.remaining === 1 ? "" : "es"} left this month — you approved ${approvedCount}.`}
+              </p>
+              <p className="mt-1 text-amber-200/80">
+                {autofixBlocked
+                  ? "Scanning across Supabase, GitHub, and Vercel stays unlimited on Free. Upgrade to Starter (20/mo) or Pro (200/mo) to enable auto-fixes."
+                  : "Your monthly quota resets at the start of the next billing cycle, or you can upgrade for a higher cap."}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/pricing"
+            className="whitespace-nowrap rounded-md border border-amber-300/30 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-400/10"
+          >
+            {autofixBlocked ? "Upgrade to enable" : "View plans"}
+          </Link>
+        </div>
+      )}
+
+      {quota && !autofixBlocked && !quotaExhausted && (
+        <div className="mb-6 rounded-xl border border-border/60 bg-surface/40 px-4 py-2.5 text-xs text-muted-foreground">
+          AI auto-fixes this month: <strong className="text-foreground">{quota.used}</strong> /{" "}
+          {quota.limit} on <strong className="text-foreground capitalize">{quota.plan}</strong>.
+          Scanning stays unlimited on every plan.
+        </div>
+      )}
+
 
       {errorEntries.length > 0 && (
         <div className="mb-6 space-y-2">
