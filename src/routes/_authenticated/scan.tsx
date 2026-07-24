@@ -253,15 +253,24 @@ function StackShieldApp() {
     for (const f of scanResult?.vercel?.findings ?? []) {
       const d = decisions[f.id];
       if (d?.kind !== "apply") continue;
+      const opt = f.fixOptions.find((o) => o.id === d.optionId);
       count++;
+      const labelMap: Record<string, string> = {
+        delete_env: `env ${f.envKey} · Delete env var`,
+        remove_preview_target: `env ${f.envKey} · Remove preview target`,
+        delete_preview_deployment: `deployment ${f.envKey} · Delete preview deployment`,
+        advisory: `${f.envKey} · Manual fix (no API action)`,
+      };
       if (count === 1) {
         firstSource = "vercel";
         firstTarget = f.envKey;
-        firstStrategy = d.optionId;
+        firstStrategy = opt?.label ?? d.optionId;
       }
-      lines.push(
-        `# Vercel · env ${f.envKey} · ${d.optionId === "remove_preview" ? "Remove preview target" : "Delete env var"}`,
-      );
+      lines.push(`# Vercel · ${labelMap[d.optionId] ?? d.optionId}`);
+      if (d.optionId === "advisory") {
+        lines.push("No automated fix — manual change required.");
+        if (opt?.description) lines.push(opt.description);
+      }
       lines.push("");
     }
 
