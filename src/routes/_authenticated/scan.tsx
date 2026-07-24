@@ -1130,12 +1130,20 @@ function ConfirmView({
   scanResult,
   decisions,
   setDecisions,
+  quota,
   onCancel,
   onProceed,
 }: {
   scanResult: ScanResult;
   decisions: Decisions;
   setDecisions: React.Dispatch<React.SetStateAction<Decisions>>;
+  quota: {
+    plan: string;
+    limit: number;
+    used: number;
+    remaining: number;
+    allowed: boolean;
+  } | null;
   onCancel: () => void;
   onProceed: () => void;
 }) {
@@ -1146,8 +1154,12 @@ function ConfirmView({
   const errorEntries = Object.entries(scanResult.errors);
 
   const approvedCount = Object.values(decisions).filter((d) => d.kind === "apply").length;
+  const autofixBlocked = quota ? !quota.allowed : false; // Free plan: AI auto-fix disabled
+  const quotaExhausted = quota ? quota.allowed && quota.remaining <= 0 : false;
+  const overQuota = quota ? approvedCount > quota.remaining : false;
 
   const setDecision = (id: string, optionId: string | "skip") => {
+    if (optionId !== "skip" && (autofixBlocked || quotaExhausted)) return;
     setDecisions((p) => ({
       ...p,
       [id]: optionId === "skip" ? { kind: "skip" } : { kind: "apply", optionId },
