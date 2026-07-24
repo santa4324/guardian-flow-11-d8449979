@@ -1596,7 +1596,7 @@ function ApplyView({
             repo: creds.github.repo,
             path: f.path,
             line: f.line,
-            action: d.optionId as "redact_line" | "delete_file",
+            action: d.optionId as "redact_line" | "delete_file" | "enable_branch_protection" | "advisory",
           },
         });
         if (res.ok) {
