@@ -1,8 +1,25 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "crypto";
 
-export type AiProvider = "openrouter" | "ollama" | "nvidia";
+/**
+ * Bring-your-own-key storage for AI providers.
+ *
+ * Only Ollama Cloud is supported. The key is:
+ *   - encrypted at rest with AES-256-GCM using BYOK_ENCRYPTION_KEY only
+ *     (no fallback to any other secret — fail loudly if unset)
+ *   - only ever held in memory for the duration of a single provider call
+ *   - never logged (all catch blocks scrub error messages of key material)
+ *   - never returned to the browser in any response payload
+ */
+
+export type AiProvider = "ollama";
 
 export type ModelOption = {
   id: string;
@@ -11,37 +28,63 @@ export type ModelOption = {
   context?: number;
 };
 
-const PROVIDERS: AiProvider[] = ["openrouter", "ollama", "nvidia"];
+const PROVIDERS: AiProvider[] = ["ollama"];
 
-function simpleEncrypt(plain: string, key: string): Uint8Array {
-  const out = new Uint8Array(plain.length);
-  for (let i = 0; i < plain.length; i++) {
-    out[i] = plain.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+/* --- AES-256-GCM ---------------------------------------------------------- */
+
+function getEncryptionKey(): Buffer {
+  const secret = process.env.BYOK_ENCRYPTION_KEY;
+  if (!secret || secret.length < 16) {
+    throw new Error("BYOK_ENCRYPTION_KEY is not configured");
   }
-  return out;
+  // Derive a fixed 32-byte key deterministically from the configured secret.
+  return createHash("sha256").update(secret, "utf8").digest();
 }
 
-function simpleDecrypt(blob: string, key: string): string {
-  const bytes = Buffer.from(blob, "base64");
-  let out = "";
-  for (let i = 0; i < bytes.length; i++) {
-    out += String.fromCharCode(bytes[i] ^ key.charCodeAt(i % key.length));
-  }
-  return out;
+function encryptKey(plain: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(), iv);
+  const ct = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  // Envelope: v1 | iv(12) | tag(16) | ciphertext
+  return "v1:" + Buffer.concat([iv, tag, ct]).toString("base64");
 }
 
-/* --- Provider endpoints ------------------------------------------------- */
-
-function modelsEndpoint(p: AiProvider): string {
-  switch (p) {
-    case "openrouter":
-      return "https://openrouter.ai/api/v1/models";
-    case "ollama":
-      // Ollama Cloud exposes an OpenAI-compatible API at ollama.com/v1
-      return "https://ollama.com/v1/models";
-    case "nvidia":
-      return "https://integrate.api.nvidia.com/v1/models";
+function decryptKey(blob: string): string {
+  if (!blob || !blob.startsWith("v1:")) {
+    throw new Error("Stored key uses an unsupported format. Reconnect required.");
   }
+  const buf = Buffer.from(blob.slice(3), "base64");
+  const iv = buf.subarray(0, 12);
+  const tag = buf.subarray(12, 28);
+  const ct = buf.subarray(28);
+  const decipher = createDecipheriv("aes-256-gcm", getEncryptionKey(), iv);
+  decipher.setAuthTag(tag);
+  const out = Buffer.concat([decipher.update(ct), decipher.final()]);
+  return out.toString("utf8");
+}
+
+/* --- Error scrubbing ------------------------------------------------------ */
+
+// Never let a raw provider key or ciphertext leak into an error string that
+// might reach logs or the client. Any catch that touches the key must funnel
+// through this helper.
+function safeError(e: unknown, fallback: string, sensitive: string[] = []): string {
+  const raw = (e as any)?.message ?? String(e ?? "");
+  let msg = typeof raw === "string" ? raw : fallback;
+  for (const s of sensitive) {
+    if (s && msg.includes(s)) msg = msg.split(s).join("***");
+  }
+  // Belt & braces: strip anything that looks like a bearer token.
+  msg = msg.replace(/Bearer\s+[A-Za-z0-9._\-+/=]+/gi, "Bearer ***");
+  return msg || fallback;
+}
+
+/* --- Provider endpoints --------------------------------------------------- */
+
+function modelsEndpoint(_p: AiProvider): string {
+  // Ollama Cloud exposes an OpenAI-compatible API at ollama.com/v1.
+  return "https://ollama.com/v1/models";
 }
 
 async function fetchModels(provider: AiProvider, key: string): Promise<ModelOption[]> {
@@ -58,13 +101,21 @@ async function fetchModels(provider: AiProvider, key: string): Promise<ModelOpti
     if (e?.name === "AbortError") {
       throw new Error("Provider took too long to respond (15s). Try again in a moment.");
     }
-    throw new Error(`Could not reach provider: ${e?.message || "network error"}`);
+    // Scrub any accidental key inclusion in the network error message.
+    throw new Error(`Could not reach provider: ${safeError(e, "network error", [key])}`);
   }
   clearTimeout(timer);
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
+    let text = "";
+    try {
+      text = await res.text();
+    } catch {
+      text = "";
+    }
+    // Scrub the key before surfacing any provider body.
+    const scrubbed = text.split(key).join("***").slice(0, 200);
     throw new Error(
-      `Provider returned ${res.status}. ${text.slice(0, 200) || "Check that the API key is valid."}`,
+      `Provider returned ${res.status}. ${scrubbed || "Check that the API key is valid."}`,
     );
   }
   const json: any = await res.json().catch(() => ({}));
@@ -74,20 +125,10 @@ async function fetchModels(provider: AiProvider, key: string): Promise<ModelOpti
     .map((m): ModelOption | null => {
       const id: string = m.id ?? m.name ?? "";
       if (!id) return null;
-      let tier: ModelOption["tier"];
-      if (provider === "openrouter") {
-        const prompt = parseFloat(m.pricing?.prompt ?? "0");
-        const completion = parseFloat(m.pricing?.completion ?? "0");
-        tier = prompt === 0 && completion === 0 ? "free" : "paid";
-      } else if (provider === "ollama") {
-        tier = "cloud";
-      } else {
-        tier = "free";
-      }
       return {
         id,
         name: m.name ?? id,
-        tier,
+        tier: "cloud" as const,
         context: m.context_length ?? m.context_window ?? undefined,
       };
     })
@@ -95,21 +136,22 @@ async function fetchModels(provider: AiProvider, key: string): Promise<ModelOpti
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/* --- Server functions --------------------------------------------------- */
+/* --- Server functions ----------------------------------------------------- */
 
 export const validateAndListModels = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
     z
       .object({
-        provider: z.enum(["openrouter", "ollama", "nvidia"]),
+        provider: z.enum(["ollama"]),
         key: z.string().min(8).max(512),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    const key = data.key.trim();
     try {
-      const models = await fetchModels(data.provider, data.key.trim());
+      const models = await fetchModels(data.provider, key);
       if (!models.length) {
         return { ok: false as const, error: "No models returned by provider." };
       }
@@ -117,9 +159,7 @@ export const validateAndListModels = createServerFn({ method: "POST" })
     } catch (e: any) {
       return {
         ok: false as const,
-        error:
-          e?.message ||
-          "This key couldn't be validated. Please check it and try again.",
+        error: safeError(e, "This key couldn't be validated. Please check it and try again.", [key]),
       };
     }
   });
@@ -129,7 +169,7 @@ export const saveApiKey = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z
       .object({
-        provider: z.enum(["openrouter", "ollama", "nvidia"]),
+        provider: z.enum(["ollama"]),
         key: z.string().min(8).max(512),
         model: z.string().min(1).max(200),
       })
@@ -137,12 +177,11 @@ export const saveApiKey = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const key = data.key.trim();
-    const encKey =
-      process.env.BYOK_ENCRYPTION_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_PUBLISHABLE_KEY;
-    if (!encKey) return { ok: false as const, error: "Encryption key not configured." };
-
+    try {
+      getEncryptionKey();
+    } catch (e: any) {
+      return { ok: false as const, error: e?.message ?? "Encryption key not configured." };
+    }
 
     // Re-validate the key against the provider before persisting.
     try {
@@ -150,12 +189,17 @@ export const saveApiKey = createServerFn({ method: "POST" })
     } catch (e: any) {
       return {
         ok: false as const,
-        error: e?.message || "This key couldn't be validated. Please check it and try again.",
+        error: safeError(e, "This key couldn't be validated. Please check it and try again.", [key]),
       };
     }
 
     const last4 = key.slice(-4);
-    const blob = Buffer.from(simpleEncrypt(key, encKey)).toString("base64");
+    let blob: string;
+    try {
+      blob = encryptKey(key);
+    } catch (e: any) {
+      return { ok: false as const, error: safeError(e, "Failed to secure the key.", [key]) };
+    }
 
     const { error } = await context.supabase.from("api_keys").upsert({
       user_id: context.userId,
@@ -189,21 +233,26 @@ export const listMyModels = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!data) return { ok: false as const, error: "No provider connected." };
-    const encKey =
-      process.env.BYOK_ENCRYPTION_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_PUBLISHABLE_KEY;
-    if (!encKey) return { ok: false as const, error: "Encryption key not configured." };
-
     if (!PROVIDERS.includes(data.provider as AiProvider)) {
       return { ok: false as const, error: "Stored provider is no longer supported. Reconnect." };
     }
+    let key = "";
     try {
-      const key = simpleDecrypt(data.key_encrypted as unknown as string, encKey);
+      key = decryptKey(data.key_encrypted as unknown as string);
+    } catch (e: any) {
+      return {
+        ok: false as const,
+        error: "Your stored key needs to be reconnected. Please re-enter it.",
+      };
+    }
+    try {
       const models = await fetchModels(data.provider as AiProvider, key);
       return { ok: true as const, provider: data.provider as AiProvider, models };
     } catch (e: any) {
-      return { ok: false as const, error: e?.message || "Failed to list models." };
+      return { ok: false as const, error: safeError(e, "Failed to list models.", [key]) };
+    } finally {
+      // Best-effort: drop reference to the plaintext key.
+      key = "";
     }
   });
 

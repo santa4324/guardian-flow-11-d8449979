@@ -110,7 +110,7 @@ export const TIERS = [
 ];
 
 const BYOK_NOTE =
-  "All paid plans require your own AI provider API key (OpenRouter, Ollama Cloud, or NVIDIA NIM). StackShield does not include AI usage costs in any plan.";
+  "All paid plans require your own Ollama Cloud API key. StackShield does not include AI usage costs in any plan.";
 
 const TAX_NOTE =
   "Prices shown in USD. Taxes may apply and will be calculated at checkout based on your billing location.";
