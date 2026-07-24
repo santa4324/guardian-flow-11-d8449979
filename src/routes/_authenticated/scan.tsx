@@ -1537,6 +1537,19 @@ function ApplyView({
         }
         const opt = f.fixOptions.find((o) => o.id === d.optionId);
         if (!opt || !creds.supabase) continue;
+        if (d.optionId === "advisory") {
+          pushLog({ kind: "info", source: "supabase", text: `${f.id} ${f.schema}.${f.table} → manual review required (no automated fix)` });
+          out.push({
+            findingId: f.id,
+            source: "supabase",
+            target: `${f.schema}.${f.table}`,
+            before: f.message,
+            after: "No automated fix — manual change required",
+            status: "skipped",
+            detail: opt.description,
+          });
+          continue;
+        }
         pushLog({
           kind: "agent",
           source: "supabase",
