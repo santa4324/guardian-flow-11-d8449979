@@ -105,8 +105,59 @@ export const scanVercel = createServerFn({ method: "POST" })
       }
     }
 
-    return { findings, scannedEnvs: envs.length, projectId: data.projectId };
+    // Stale, publicly-reachable preview deployments.
+    // Vercel Deployments API: state=READY & target=preview, sorted newest-first.
+    const STALE_DAYS = 14;
+    const cutoff = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+    let scannedPreviews = 0;
+    try {
+      const depUrl =
+        `https://api.vercel.com/v6/deployments?limit=100&state=READY&target=preview` +
+        `&projectId=${encodeURIComponent(data.projectId)}` +
+        (data.teamId ? `&teamId=${encodeURIComponent(data.teamId)}` : "");
+      const dr = await fetch(depUrl, { headers: { Authorization: `Bearer ${data.token}` } });
+      if (dr.ok) {
+        const body: any = await dr.json();
+        const deps: any[] = body.deployments ?? [];
+        scannedPreviews = deps.length;
+        for (const d of deps) {
+          const createdAt: number = d.created ?? d.createdAt ?? 0;
+          if (!createdAt || createdAt > cutoff) continue;
+          // Deployments without publicSource / with password aren't world-open.
+          if (d.public === false) continue;
+          idx++;
+          const ageDays = Math.floor((Date.now() - createdAt) / (24 * 60 * 60 * 1000));
+          findings.push({
+            id: `VRC-${String(idx).padStart(3, "0")}`,
+            severity: "medium",
+            envKey: d.url ?? d.name ?? d.uid,
+            envId: d.uid,
+            targets: ["preview"],
+            deploymentId: d.uid,
+            message: `Preview deployment ${d.url ?? d.uid} is ${ageDays} days old and still publicly reachable.`,
+            recommendation: `Delete stale previews or protect the project with Vercel deployment protection. Old previews can leak features/data and index in search engines.`,
+            fixOptions: [
+              {
+                id: "delete_preview_deployment",
+                label: "Delete deployment",
+                description: `Permanently removes preview ${d.url ?? d.uid}. Production is unaffected.`,
+              },
+            ],
+          });
+        }
+      }
+    } catch {
+      // If deployments endpoint fails (token scope, team), skip silently.
+    }
+
+    return {
+      findings,
+      scannedEnvs: envs.length,
+      scannedPreviews,
+      projectId: data.projectId,
+    };
   });
+
 
 /* ------------------------------------------------------------------ */
 /*  Auto-fix                                                           */
