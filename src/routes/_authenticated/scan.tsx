@@ -316,6 +316,7 @@ function StackShieldApp() {
                 scanResult={scanResult}
                 decisions={decisions}
                 setDecisions={setDecisions}
+                quota={quota}
                 onCancel={() => setStep("connect")}
                 onProceed={handleConfirmProceed}
               />
@@ -331,6 +332,7 @@ function StackShieldApp() {
                 pushLog={pushLog}
                 onDone={(results) => {
                   setApplyResults(results);
+                  refreshQuota();
                   setStep("receipt");
                 }}
               />
