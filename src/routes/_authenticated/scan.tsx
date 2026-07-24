@@ -1350,8 +1350,8 @@ function ConfirmView({
                       Pattern: {f.pattern} · Match (redacted): {f.match}
                     </p>
                     <p className="mt-2 text-[11px] text-muted-foreground">
-                      Auto-fix commits to the default branch on your behalf. You must still
-                      rotate the credential at the provider — StackShield cannot do that for you.
+                      Auto-fix opens a pull request on your default branch — StackShield never
+                      pushes directly. You must still rotate the credential at the provider.
                     </p>
                   </div>
                   <div className="space-y-2">
