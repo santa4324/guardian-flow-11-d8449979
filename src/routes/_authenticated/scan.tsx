@@ -1537,6 +1537,19 @@ function ApplyView({
         }
         const opt = f.fixOptions.find((o) => o.id === d.optionId);
         if (!opt || !creds.supabase) continue;
+        if (d.optionId === "advisory") {
+          pushLog({ kind: "info", source: "supabase", text: `${f.id} ${f.schema}.${f.table} → manual review required (no automated fix)` });
+          out.push({
+            findingId: f.id,
+            source: "supabase",
+            target: `${f.schema}.${f.table}`,
+            before: f.message,
+            after: "No automated fix — manual change required",
+            status: "skipped",
+            detail: opt.description,
+          });
+          continue;
+        }
         pushLog({
           kind: "agent",
           source: "supabase",
@@ -1582,6 +1595,20 @@ function ApplyView({
             after: "skipped",
             status: "skipped",
             detail: d?.kind === "skip" ? "User skipped this finding." : "Not approved.",
+          });
+          continue;
+        }
+        if (d.optionId === "advisory") {
+          const optAdv = f.fixOptions.find((o) => o.id === "advisory");
+          pushLog({ kind: "info", source: "github", text: `${f.id} ${f.path} → manual review required (no automated fix)` });
+          out.push({
+            findingId: f.id,
+            source: "github",
+            target: `${f.path}${f.line ? `:${f.line}` : ""}`,
+            before: f.message ?? `${f.pattern}${f.match ? ` (${f.match})` : ""}`,
+            after: "No automated fix — manual change required",
+            status: "skipped",
+            detail: optAdv?.description ?? "Manual change required.",
           });
           continue;
         }
@@ -1648,6 +1675,20 @@ function ApplyView({
           });
           continue;
         }
+        if (d.optionId === "advisory") {
+          const optAdv = f.fixOptions.find((o) => o.id === "advisory");
+          pushLog({ kind: "info", source: "vercel", text: `${f.id} ${f.envKey} → manual review required (no automated fix)` });
+          out.push({
+            findingId: f.id,
+            source: "vercel",
+            target: f.envKey,
+            before: f.message,
+            after: "No automated fix — manual change required",
+            status: "skipped",
+            detail: optAdv?.description ?? f.recommendation,
+          });
+          continue;
+        }
         pushLog({
           kind: "agent",
           source: "vercel",
@@ -1660,7 +1701,7 @@ function ApplyView({
             teamId: creds.vercel.teamId || undefined,
             envId: f.envId,
             currentTargets: f.targets,
-            action: d.optionId as "delete_env" | "remove_preview_target",
+            action: d.optionId as "delete_env" | "remove_preview_target" | "delete_preview_deployment" | "advisory",
           },
         });
         if (res.ok) {
