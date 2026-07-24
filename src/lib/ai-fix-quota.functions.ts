@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-const OWNER_EMAIL = "uniquedecor208@gmail.com";
+import { isAdmin } from "./roles";
 
 export type Plan = "free" | "starter" | "pro" | "team";
 
@@ -21,10 +20,9 @@ function firstOfMonthISO(d = new Date()): string {
 export async function resolvePlan(
   supabase: any,
   userId: string,
-  claims: any,
+  _claims: any,
 ): Promise<Plan> {
-  const email = (claims?.email ?? "").toLowerCase?.() ?? "";
-  if (email === OWNER_EMAIL) return "pro";
+  if (await isAdmin(supabase, userId)) return "pro";
   const { data } = await supabase
     .from("subscriptions")
     .select("plan,status,current_period_end")

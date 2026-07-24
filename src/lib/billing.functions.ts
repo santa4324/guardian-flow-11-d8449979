@@ -1,20 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-
-const OWNER_EMAIL = "uniquedecor208@gmail.com";
+import { isAdmin } from "./roles";
 
 // Owner-only plan switcher. Regular users cannot change plans here — they must
-// go through real checkout / cancellation. Only the owner account can freely
-// switch plans for testing.
+// go through real checkout / cancellation. Only admin accounts (per
+// public.user_roles) can freely switch plans for testing.
 export const mockUpgrade = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
     z.object({ plan: z.enum(["free", "starter", "pro", "team"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const callerEmail = (context.claims as any)?.email?.toLowerCase?.() ?? "";
-    if (callerEmail !== OWNER_EMAIL) {
+    if (!(await isAdmin(context.supabase, context.userId))) {
       return { ok: false as const, error: "Only the owner account can switch plans directly. Please upgrade or downgrade through checkout." };
     }
     const periodEnd = new Date();
@@ -35,15 +33,13 @@ export const mockUpgrade = createServerFn({ method: "POST" })
 export const isOwnerAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const email = (context.claims as any)?.email?.toLowerCase?.() ?? "";
-    return { isOwner: email === OWNER_EMAIL };
+    return { isOwner: await isAdmin(context.supabase, context.userId) };
   });
 
 export const getMySubscription = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const email = (context.claims as any)?.email?.toLowerCase?.() ?? "";
-    if (email === OWNER_EMAIL) {
+    if (await isAdmin(context.supabase, context.userId)) {
       return {
         plan: "pro",
         status: "active",
