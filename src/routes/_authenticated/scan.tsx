@@ -146,6 +146,15 @@ function StackShieldApp() {
   const getKeyStatus = useServerFn(getApiKeyStatus);
   const registerProject = useServerFn(registerConnectedProject);
   const [hasApiKey, setHasApiKey] = useState<boolean | null>(null);
+  const getQuota = useServerFn(getAiFixQuota);
+  const [quota, setQuota] = useState<{
+    plan: string;
+    limit: number;
+    used: number;
+    remaining: number;
+    allowed: boolean;
+  } | null>(null);
+  const refreshQuota = () => getQuota({}).then(setQuota).catch(() => setQuota(null));
   const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; plan: string; limit: number }>(
     { open: false, plan: "free", limit: 1 },
   );
@@ -157,6 +166,7 @@ function StackShieldApp() {
 
   useEffect(() => {
     getKeyStatus({}).then((s) => setHasApiKey(s.connected)).catch(() => setHasApiKey(false));
+    refreshQuota();
   }, []);
 
   const sources = useMemo(
