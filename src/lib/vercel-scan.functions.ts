@@ -3,7 +3,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 export type VercelFixOption = {
-  id: "delete_env" | "remove_preview_target" | "delete_preview_deployment";
+  id:
+    | "delete_env"
+    | "remove_preview_target"
+    | "delete_preview_deployment"
+    | "advisory";
   label: string;
   description: string;
 };
