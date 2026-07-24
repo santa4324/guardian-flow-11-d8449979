@@ -154,6 +154,93 @@ export const scanVercel = createServerFn({ method: "POST" })
       // If deployments endpoint fails (token scope, team), skip silently.
     }
 
+    // -------- Response-header audit on production URL --------
+    // Fetches the production alias and inspects response headers for
+    // wildcard CORS and missing hardening headers. This is real, live
+    // inspection — no vercel.json parsing required.
+    let headerAuditUrl: string | null = null;
+    try {
+      const projUrl = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}${teamQs(data.teamId)}`;
+      const pr = await fetch(projUrl, {
+        headers: { Authorization: `Bearer ${data.token}` },
+      });
+      if (pr.ok) {
+        const proj: any = await pr.json();
+        const alias: string | undefined =
+          proj?.alias?.find?.((a: any) => a?.domain)?.domain ??
+          proj?.targets?.production?.alias?.[0] ??
+          proj?.targets?.production?.url;
+        if (alias) headerAuditUrl = `https://${alias.replace(/^https?:\/\//, "")}`;
+      }
+    } catch {
+      // ignore — project lookup optional
+    }
+
+    if (headerAuditUrl) {
+      try {
+        const hr = await fetch(headerAuditUrl, {
+          method: "GET",
+          headers: { "User-Agent": "stackshield-scanner", Accept: "*/*" },
+          redirect: "follow",
+        });
+        const h = hr.headers;
+        const cors = h.get("access-control-allow-origin");
+        const csp = h.get("content-security-policy");
+        const rp = h.get("referrer-policy");
+        const sts = h.get("strict-transport-security");
+        const xfo = h.get("x-frame-options");
+        const xcto = h.get("x-content-type-options");
+
+        if (cors === "*") {
+          idx++;
+          findings.push({
+            id: `VRC-${String(idx).padStart(3, "0")}`,
+            severity: "high",
+            envKey: "Access-Control-Allow-Origin",
+            envId: `headers:${headerAuditUrl}`,
+            targets: ["production"],
+            message: `Production response returns Access-Control-Allow-Origin: * — any origin can read authenticated responses in the browser.`,
+            recommendation: `Set a specific allowed origin (or list) in vercel.json headers or your framework's CORS config, then redeploy.`,
+            fixOptions: [
+              {
+                id: "advisory",
+                label: "Manual fix (vercel.json)",
+                description: `Edit vercel.json:\n{\n  "headers": [{\n    "source": "/(.*)",\n    "headers": [{ "key": "Access-Control-Allow-Origin", "value": "https://your-domain.com" }]\n  }]\n}\nThen redeploy.`,
+              },
+            ],
+          });
+        }
+
+        const missing: string[] = [];
+        if (!csp) missing.push("Content-Security-Policy");
+        if (!sts) missing.push("Strict-Transport-Security");
+        if (!rp) missing.push("Referrer-Policy");
+        if (!xfo) missing.push("X-Frame-Options");
+        if (!xcto) missing.push("X-Content-Type-Options");
+        if (missing.length > 0) {
+          idx++;
+          findings.push({
+            id: `VRC-${String(idx).padStart(3, "0")}`,
+            severity: missing.includes("Content-Security-Policy") ? "high" : "medium",
+            envKey: "Security headers",
+            envId: `headers:${headerAuditUrl}`,
+            targets: ["production"],
+            message: `Production is missing hardening header${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`,
+            recommendation: `Add these headers via vercel.json or your framework config. CSP is the highest impact — a strict policy blocks most XSS.`,
+            fixOptions: [
+              {
+                id: "advisory",
+                label: "Manual fix (vercel.json)",
+                description: `Add a headers block in vercel.json for /(.*) that sets: ${missing.join(", ")}. Start with a report-only CSP if you're unsure, then tighten.`,
+              },
+            ],
+          });
+        }
+      } catch {
+        // network / DNS — skip
+      }
+    }
+
     return {
       findings,
       scannedEnvs: envs.length,
