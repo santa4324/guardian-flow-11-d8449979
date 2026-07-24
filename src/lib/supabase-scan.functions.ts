@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 export type SupabaseFinding = {
@@ -204,11 +205,29 @@ const ApplyInput = z.object({
 });
 
 export const applySupabaseFix = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { reserveAiFix } = await import("./ai-fix-quota.functions");
+    const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
+    if (!gate.ok) {
+      return {
+        ok: false as const,
+        error:
+          gate.reason === "plan_free"
+            ? "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes."
+            : gate.reason === "limit_reached"
+              ? `You've reached your monthly AI auto-fix limit (${gate.limit}/mo on ${gate.plan}). Upgrade or wait for the next billing cycle.`
+              : gate.error ?? "AI auto-fix quota check failed.",
+        plan: gate.plan,
+        limit: gate.limit,
+        used: gate.used,
+        reason: gate.reason,
+      };
+    }
     try {
       await runSql(data.accessToken, data.projectRef, data.sql);
-      return { ok: true as const };
+      return { ok: true as const, plan: gate.plan, limit: gate.limit, used: gate.used, remaining: gate.remaining };
     } catch (e: any) {
       return { ok: false as const, error: String(e?.message ?? e) };
     }

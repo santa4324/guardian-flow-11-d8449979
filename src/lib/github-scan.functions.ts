@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 export type GithubFixOption = {
@@ -153,8 +154,23 @@ const ApplyInput = z.object({
 });
 
 export const applyGithubFix = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { reserveAiFix } = await import("./ai-fix-quota.functions");
+    const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
+    if (!gate.ok) {
+      return {
+        ok: false as const,
+        error:
+          gate.reason === "plan_free"
+            ? "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes."
+            : gate.reason === "limit_reached"
+              ? `You've reached your monthly AI auto-fix limit (${gate.limit}/mo on ${gate.plan}). Upgrade or wait for the next billing cycle.`
+              : gate.error ?? "AI auto-fix quota check failed.",
+        reason: gate.reason,
+      };
+    }
     const [owner, repo] = data.repo.split("/");
     try {
       // Look up file SHA + branch
