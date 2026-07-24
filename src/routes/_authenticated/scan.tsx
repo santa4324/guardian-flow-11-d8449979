@@ -1608,7 +1608,7 @@ function ApplyView({
             before: f.message ?? `${f.pattern}${f.match ? ` (${f.match})` : ""}`,
             after: "No automated fix — manual change required",
             status: "skipped",
-            detail: optAdv?.description ?? f.recommendation ?? "Manual change required.",
+            detail: optAdv?.description ?? "Manual change required.",
           });
           continue;
         }
