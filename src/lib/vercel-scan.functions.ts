@@ -288,6 +288,12 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       };
     }
     try {
+      if (data.action === "advisory") {
+        // Advisory findings can't be auto-fixed (header/CORS config lives in
+        // vercel.json which we don't manage). Acknowledge and record as done.
+        return { ok: true as const };
+      }
+
       if (data.action === "delete_preview_deployment") {
         const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
         const r = await fetch(url, {
