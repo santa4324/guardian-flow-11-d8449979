@@ -1350,8 +1350,8 @@ function ConfirmView({
                       Pattern: {f.pattern} · Match (redacted): {f.match}
                     </p>
                     <p className="mt-2 text-[11px] text-muted-foreground">
-                      Auto-fix commits to the default branch on your behalf. You must still
-                      rotate the credential at the provider — StackShield cannot do that for you.
+                      Auto-fix opens a pull request on your default branch — StackShield never
+                      pushes directly. You must still rotate the credential at the provider.
                     </p>
                   </div>
                   <div className="space-y-2">
@@ -1596,21 +1596,28 @@ function ApplyView({
             repo: creds.github.repo,
             path: f.path,
             line: f.line,
-            action: d.optionId as "redact_line" | "delete_file",
+            action: d.optionId as "redact_line" | "delete_file" | "enable_branch_protection" | "advisory",
           },
         });
         if (res.ok) {
           const after =
-            d.optionId === "delete_file" ? "file deleted" : "line redacted & committed";
+            d.optionId === "delete_file"
+              ? "PR opened: delete file"
+              : d.optionId === "redact_line"
+                ? "PR opened: redact line"
+                : d.optionId === "enable_branch_protection"
+                  ? "branch protection enabled"
+                  : "acknowledged";
           pushLog({ kind: "fix", source: "github", text: `${f.id} ${f.path} → ${after}` });
+          const prBit = (res as any).prUrl ? ` · ${(res as any).prUrl}` : "";
           out.push({
             findingId: f.id,
             source: "github",
-            target: `${f.path}:${f.line}`,
+            target: `${f.path}${f.line ? `:${f.line}` : ""}`,
             before: `${f.pattern} (${f.match})`,
             after,
             status: "applied",
-            detail: `Commit on ${res.branch}${res.commit ? ` · ${String(res.commit).slice(0, 7)}` : ""}. Rotate the credential at the provider now.`,
+            detail: `${(res as any).prUrl ? "Pull request opened" : "Change applied"} on ${res.branch}${prBit}. Rotate any exposed credential at the provider now.`,
           });
         } else {
           pushLog({ kind: "error", source: "github", text: `${f.id} failed: ${res.error}` });
