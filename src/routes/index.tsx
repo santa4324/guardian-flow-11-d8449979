@@ -393,7 +393,7 @@ function FixCatalog() {
       items: [
         "Wildcard CORS in vercel.json",
         "Missing CSP / strict-origin headers",
-        "Plaintext env vars",
+        "Secrets exposed to the client bundle",
         "Stale exposed preview deployments",
       ],
     },
