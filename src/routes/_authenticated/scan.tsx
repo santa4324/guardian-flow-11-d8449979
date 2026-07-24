@@ -33,6 +33,8 @@ import { scanGithub, applyGithubFix, type GithubFinding } from "@/lib/github-sca
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
+import { getAiFixQuota } from "@/lib/ai-fix-quota.functions";
+import { Link } from "@tanstack/react-router";
 import { UserMenu } from "@/components/sentinel/UserMenu";
 import { AiDisclaimerBanner } from "@/components/sentinel/AiDisclaimerBanner";
 import { FixConfirmDialog, type FixConfirmDetails } from "@/components/sentinel/FixConfirmDialog";
