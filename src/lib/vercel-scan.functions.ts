@@ -3,10 +3,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 export type VercelFixOption = {
-  id: "delete_env" | "remove_preview_target";
+  id: "delete_env" | "remove_preview_target" | "delete_preview_deployment";
   label: string;
   description: string;
 };
+
 
 export type VercelFinding = {
   id: string;
@@ -17,7 +18,11 @@ export type VercelFinding = {
   message: string;
   recommendation: string;
   fixOptions: VercelFixOption[];
+  // Preview-deployment findings carry a deployment id/URL in envId/envKey slots
+  // so the existing UI renders them without schema changes.
+  deploymentId?: string;
 };
+
 
 const Input = z.object({
   token: z.string().min(10),
@@ -100,8 +105,59 @@ export const scanVercel = createServerFn({ method: "POST" })
       }
     }
 
-    return { findings, scannedEnvs: envs.length, projectId: data.projectId };
+    // Stale, publicly-reachable preview deployments.
+    // Vercel Deployments API: state=READY & target=preview, sorted newest-first.
+    const STALE_DAYS = 14;
+    const cutoff = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+    let scannedPreviews = 0;
+    try {
+      const depUrl =
+        `https://api.vercel.com/v6/deployments?limit=100&state=READY&target=preview` +
+        `&projectId=${encodeURIComponent(data.projectId)}` +
+        (data.teamId ? `&teamId=${encodeURIComponent(data.teamId)}` : "");
+      const dr = await fetch(depUrl, { headers: { Authorization: `Bearer ${data.token}` } });
+      if (dr.ok) {
+        const body: any = await dr.json();
+        const deps: any[] = body.deployments ?? [];
+        scannedPreviews = deps.length;
+        for (const d of deps) {
+          const createdAt: number = d.created ?? d.createdAt ?? 0;
+          if (!createdAt || createdAt > cutoff) continue;
+          // Deployments without publicSource / with password aren't world-open.
+          if (d.public === false) continue;
+          idx++;
+          const ageDays = Math.floor((Date.now() - createdAt) / (24 * 60 * 60 * 1000));
+          findings.push({
+            id: `VRC-${String(idx).padStart(3, "0")}`,
+            severity: "medium",
+            envKey: d.url ?? d.name ?? d.uid,
+            envId: d.uid,
+            targets: ["preview"],
+            deploymentId: d.uid,
+            message: `Preview deployment ${d.url ?? d.uid} is ${ageDays} days old and still publicly reachable.`,
+            recommendation: `Delete stale previews or protect the project with Vercel deployment protection. Old previews can leak features/data and index in search engines.`,
+            fixOptions: [
+              {
+                id: "delete_preview_deployment",
+                label: "Delete deployment",
+                description: `Permanently removes preview ${d.url ?? d.uid}. Production is unaffected.`,
+              },
+            ],
+          });
+        }
+      }
+    } catch {
+      // If deployments endpoint fails (token scope, team), skip silently.
+    }
+
+    return {
+      findings,
+      scannedEnvs: envs.length,
+      scannedPreviews,
+      projectId: data.projectId,
+    };
   });
+
 
 /* ------------------------------------------------------------------ */
 /*  Auto-fix                                                           */
@@ -113,8 +169,9 @@ const ApplyInput = z.object({
   teamId: z.string().optional(),
   envId: z.string().min(1),
   currentTargets: z.array(z.string()),
-  action: z.enum(["delete_env", "remove_preview_target"]),
+  action: z.enum(["delete_env", "remove_preview_target", "delete_preview_deployment"]),
 });
+
 
 export const applyVercelFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -135,6 +192,16 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       };
     }
     try {
+      if (data.action === "delete_preview_deployment") {
+        const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
+        const r = await fetch(url, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
+        if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
+        return { ok: true as const };
+      }
+
       const base = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
 
       if (data.action === "delete_env") {
@@ -145,6 +212,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true as const };
       }
+
 
       // remove_preview_target — PATCH with reduced target list
       const newTargets = data.currentTargets.filter((t) => t !== "preview");
