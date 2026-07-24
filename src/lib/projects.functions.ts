@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { isAdmin } from "./roles";
 
 export type Plan = "free" | "starter" | "pro" | "team";
 
@@ -13,11 +14,8 @@ export const PLAN_PROJECT_LIMIT: Record<Plan, number> = {
   team: Number.POSITIVE_INFINITY,
 };
 
-const OWNER_EMAIL = "uniquedecor208@gmail.com";
-
-async function getPlan(supabase: any, userId: string, claims?: any): Promise<Plan> {
-  const email = claims?.email?.toLowerCase?.() ?? "";
-  if (email === OWNER_EMAIL) return "pro";
+async function getPlan(supabase: any, userId: string, _claims?: any): Promise<Plan> {
+  if (await isAdmin(supabase, userId)) return "pro";
   const { data } = await supabase.from("subscriptions").select("plan,status").eq("user_id", userId).maybeSingle();
   if (data?.status === "active") return (data.plan as Plan) ?? "free";
   return "free";

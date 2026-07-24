@@ -30,12 +30,8 @@ export function UserMenu() {
   }
 
   const providerLabel =
-    info?.provider === "openrouter"
-      ? "OpenRouter"
-      : info?.provider === "ollama"
-        ? "Ollama"
-        : info?.provider === "nvidia"
-          ? "NVIDIA NIM"
+    info?.provider === "ollama"
+      ? "Ollama Cloud"
           : "—";
 
   return (

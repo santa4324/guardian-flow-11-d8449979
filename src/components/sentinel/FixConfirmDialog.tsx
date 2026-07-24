@@ -50,7 +50,7 @@ export function FixConfirmDialog({
             <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
               <p className="font-semibold">Connect an AI provider to enable fixes.</p>
               <p className="mt-1 text-amber-200/80">
-                Connect OpenRouter, Ollama, or NVIDIA NIM in Settings to enable fixes. You can use a
+                Connect Ollama Cloud in Settings to enable fixes. You can use a
                 free or paid model from any of them — StackShield never includes AI costs in any plan.
               </p>
               <Link

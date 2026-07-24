@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-
-const OWNER_EMAIL = "uniquedecor208@gmail.com";
+import { isAdmin } from "./roles";
 
 export const startPolarCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -67,8 +66,7 @@ export const syncPolarCheckout = createServerFn({ method: "POST" })
 export const openPolarPortal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const email = (context.claims as any)?.email?.toLowerCase?.() ?? "";
-    if (email === OWNER_EMAIL) {
+    if (await isAdmin(context.supabase, context.userId)) {
       return { ok: false as const, error: "Owner account has a complimentary plan." };
     }
     const { polarCreatePortalSession } = await import("./polar.server");

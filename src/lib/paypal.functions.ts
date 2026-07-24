@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-
-const OWNER_EMAIL = "uniquedecor208@gmail.com";
+import { isAdmin } from "./roles";
 
 export const startPaypalCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -72,8 +71,7 @@ export const syncPaypalSubscription = createServerFn({ method: "POST" })
 export const cancelMyPaypalSubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const email = (context.claims as any)?.email?.toLowerCase?.() ?? "";
-    if (email === OWNER_EMAIL) {
+    if (await isAdmin(context.supabase, context.userId)) {
       return { ok: false as const, error: "Owner account has a complimentary plan and no PayPal subscription." };
     }
     const { data: row } = await context.supabase

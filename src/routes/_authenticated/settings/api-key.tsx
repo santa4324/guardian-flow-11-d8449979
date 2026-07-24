@@ -28,23 +28,10 @@ export const Route = createFileRoute("/_authenticated/settings/api-key")({
 
 const PROVIDERS: { id: AiProvider; label: string; help: string; getUrl: string }[] = [
   {
-    id: "openrouter",
-    label: "OpenRouter",
-    help: "Paste your OpenRouter API key. Get one at openrouter.ai.",
-    getUrl: "https://openrouter.ai/keys",
-  },
-  {
     id: "ollama",
-    label: "Ollama (Ollama Cloud)",
-    help: "Paste your Ollama Cloud API key. Get one at ollama.com.",
+    label: "Ollama Cloud",
+    help: "Paste your Ollama Cloud API key. Get one at ollama.com — free and sufficient for security fix generation.",
     getUrl: "https://ollama.com/settings/keys",
-  },
-  {
-    id: "nvidia",
-    label: "NVIDIA NIM",
-    help:
-      "Paste your NVIDIA API key. Get one at build.nvidia.com — free tier available, but rate-limited (~40 req/min) with no uptime guarantee, so fixes may occasionally fail or be slow on the free tier.",
-    getUrl: "https://build.nvidia.com/",
   },
 ];
 
@@ -74,7 +61,7 @@ function ApiKeyPage() {
   const listMine = useServerFn(listMyModels);
 
   const [status, setStatus] = useState<any>(null);
-  const [provider, setProvider] = useState<AiProvider>("openrouter");
+  const [provider, setProvider] = useState<AiProvider>("ollama");
   const [key, setKey] = useState("");
   const [models, setModels] = useState<ModelOption[] | null>(null);
   const [selectedModel, setSelectedModel] = useState<string>("");
