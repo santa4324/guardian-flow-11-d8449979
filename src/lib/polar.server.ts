@@ -31,8 +31,8 @@ export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
       : "POLAR_PRODUCT_PRO";
   // Hardcoded live fallbacks so production checkout works even if env injection fails at build time.
   const LIVE_FALLBACK: Record<PolarPlanKey, string> = {
-    starter: "98705db1-3546-493d-a4dd-751a78305356", // TEST ID — revert to 2f015e18-a024-4561-8293-77c8acb4cd95
-    pro: "37666540-df7b-4b9c-841a-e13cc8d8e264",     // TEST ID — revert to 93dc6139-1c7f-448f-8307-61e7756504fe
+    starter: "2f015e18-a024-4561-8293-77c8acb4cd95",
+    pro: "93dc6139-1c7f-448f-8307-61e7756504fe",
   };
   const raw = process.env[envName];
   let trimmed = typeof raw === "string" ? raw.trim() : undefined;
@@ -57,9 +57,8 @@ export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
 export function polarPlanKeyFromProductId(productId?: string | null): PolarPlanKey | undefined {
   if (!productId) return undefined;
   const map: Record<string, PolarPlanKey> = {
-    // TEST IDs — revert after testing
-    "98705db1-3546-493d-a4dd-751a78305356": "starter",
-    "37666540-df7b-4b9c-841a-e13cc8d8e264": "pro",
+    "2f015e18-a024-4561-8293-77c8acb4cd95": "starter",
+    "93dc6139-1c7f-448f-8307-61e7756504fe": "pro",
   };
   if (process.env.POLAR_PRODUCT_STARTER) map[process.env.POLAR_PRODUCT_STARTER] = "starter";
   if (process.env.POLAR_PRODUCT_PRO) map[process.env.POLAR_PRODUCT_PRO] = "pro";
@@ -132,4 +131,25 @@ export async function polarRevokeSubscription(subscriptionId: string): Promise<v
   if (!res.ok && res.status !== 404) {
     throw new Error(`Polar cancel error: ${res.status} ${await res.text()}`);
   }
+}
+
+// Updates an existing Polar subscription to a different product (plan change).
+// proration_behavior=invoice charges the prorated difference immediately, and
+// the plan change takes effect right away rather than at the next period.
+export async function polarUpdateSubscriptionProduct(
+  subscriptionId: string,
+  productId: string,
+): Promise<any> {
+  const res = await fetch(`${polarBaseUrl()}/v1/subscriptions/${subscriptionId}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${polarAccessToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ product_id: productId, proration_behavior: "invoice" }),
+  });
+  if (!res.ok) {
+    throw new Error(`Polar update subscription error: ${res.status} ${await res.text()}`);
+  }
+  return res.json();
 }

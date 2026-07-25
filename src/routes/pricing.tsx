@@ -118,11 +118,8 @@ const TAX_NOTE =
 // Client-side hardcoded live Polar Product IDs. Passed to the server function so
 // checkout works even if server env injection fails at build time.
 const LIVE_POLAR_PRODUCT_IDS: Record<"starter" | "pro", string> = {
-  // TEST IDs — revert after testing:
-  //   starter: "2f015e18-a024-4561-8293-77c8acb4cd95",
-  //   pro:     "93dc6139-1c7f-448f-8307-61e7756504fe",
-  starter: "98705db1-3546-493d-a4dd-751a78305356",
-  pro: "37666540-df7b-4b9c-841a-e13cc8d8e264",
+  starter: "2f015e18-a024-4561-8293-77c8acb4cd95",
+  pro: "93dc6139-1c7f-448f-8307-61e7756504fe",
 };
 
 function PricingPage() {
@@ -160,6 +157,11 @@ function PricingPage() {
       if (!res?.ok) {
         setError(res?.error ?? "Could not start checkout.");
         setLoading(null);
+        return;
+      }
+      if (res.upgraded) {
+        // Existing subscription updated in place (prorated, invoiced immediately).
+        window.location.href = `/billing?polar=success&upgraded=1`;
         return;
       }
       window.location.href = res.url;

@@ -15,11 +15,43 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { polarProductIdFor, polarCreateCheckout, polarIsSandbox } = await import("./polar.server");
+    const { polarProductIdFor, polarCreateCheckout, polarIsSandbox, polarUpdateSubscriptionProduct } =
+      await import("./polar.server");
     const productId = data.productId ?? polarProductIdFor(data.plan);
     if (!productId) {
       return { ok: false as const, error: `Polar product for "${data.plan}" is not configured.` };
     }
+
+    // If the user already has an active Polar subscription, upgrade/downgrade it in place
+    // (prorated, invoiced immediately) rather than creating a duplicate checkout.
+    const { data: existing } = await context.supabase
+      .from("subscriptions")
+      .select("polar_subscription_id,status,plan,provider")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const existingSubId = (existing as any)?.polar_subscription_id as string | undefined;
+    const existingStatus = String((existing as any)?.status ?? "").toLowerCase();
+    const existingPlan = String((existing as any)?.plan ?? "").toLowerCase();
+    if (
+      existingSubId &&
+      (existing as any)?.provider === "polar" &&
+      (existingStatus === "active" || existingStatus === "trialing") &&
+      existingPlan !== data.plan
+    ) {
+      try {
+        await polarUpdateSubscriptionProduct(existingSubId, productId);
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin
+          .from("subscriptions")
+          .update({ plan: data.plan })
+          .eq("user_id", context.userId);
+        await supabaseAdmin.from("profiles").update({ plan: data.plan }).eq("id", context.userId);
+        return { ok: true as const, upgraded: true, plan: data.plan };
+      } catch (e: any) {
+        return { ok: false as const, error: e?.message ?? "Failed to update subscription." };
+      }
+    }
+
     const email = (context.claims as any)?.email as string | undefined;
     try {
       const { id, url } = await polarCreateCheckout({

@@ -25,7 +25,7 @@ function TermsPage() {
       <p>
         StackShield provides AI-assisted vulnerability scanning and remediation for connected
         Supabase, GitHub, and Vercel projects, using the user's own connected AI provider API key
-        (Anthropic or OpenAI). StackShield does not include AI usage costs in any plan.
+        (Ollama Cloud). StackShield does not include AI usage costs in any plan.
       </p>
 
       <h2>2. User approval required for every fix</h2>
@@ -71,7 +71,7 @@ function TermsPage() {
 
       <h2>8. Subscriptions and billing</h2>
       <p>
-        Paid plans are billed through our payment processor (Stripe). Subscriptions renew
+        Paid plans are billed through our payment processor (Polar). Subscriptions renew
         automatically until cancelled. You may cancel at any time; cancellation takes effect at
         the end of the current billing period.
       </p>
@@ -90,7 +90,7 @@ function TermsPage() {
 
       <h2>11. Governing law</h2>
       <p>
-        These Terms are governed by the laws of <em>[jurisdiction]</em>.
+        These Terms are governed by the laws of the Republic of Kenya.
       </p>
     </LegalShell>
   );
