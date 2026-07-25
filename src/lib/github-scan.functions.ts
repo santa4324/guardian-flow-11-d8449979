@@ -441,10 +441,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
           },
         );
         if (!del.ok)
-          return {
-            ok: false as const,
-            error: `GitHub ${del.status}: ${await del.text()}`,
-          };
+          return await fail(`GitHub ${del.status}: ${await del.text()}`);
         commitSha = (await del.json()).commit?.sha ?? null;
       } else {
         // redact_line
