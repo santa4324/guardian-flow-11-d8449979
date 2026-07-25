@@ -449,10 +449,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         const lines = original.split("\n");
         const idx = data.line - 1;
         if (idx < 0 || idx >= lines.length) {
-          return {
-            ok: false as const,
-            error: "Line out of range — file changed since scan.",
-          };
+          return await fail("Line out of range — file changed since scan.");
         }
         lines[idx] = "// REDACTED_BY_STACKSHIELD — secret removed; rotate at provider";
         const newContent = lines.join("\n");
