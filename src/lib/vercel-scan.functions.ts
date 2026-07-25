@@ -273,7 +273,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { reserveAiFix } = await import("./ai-fix-quota.functions");
+    const { reserveAiFix, refundAiFix } = await import("./ai-fix-quota.functions");
     const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
     if (!gate.ok) {
       return {
@@ -287,57 +287,42 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         reason: gate.reason,
       };
     }
-    try {
+    const run = async (): Promise<{ ok: true } | { ok: false; error: string }> => {
       if (data.action === "advisory") {
-        // Advisory findings can't be auto-fixed (header/CORS config lives in
-        // vercel.json which we don't manage). Acknowledge and record as done.
-        return { ok: true as const };
+        return { ok: true };
       }
-
       if (data.action === "delete_preview_deployment") {
         const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
-        const r = await fetch(url, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${data.token}` },
-        });
-        if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
-        return { ok: true as const };
+        const r = await fetch(url, { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } });
+        if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
+        return { ok: true };
       }
-
       const base = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
-
       if (data.action === "delete_env") {
-        const r = await fetch(base, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${data.token}` },
-        });
-        if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
-        return { ok: true as const };
+        const r = await fetch(base, { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } });
+        if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
+        return { ok: true };
       }
-
-
-      // remove_preview_target — PATCH with reduced target list
       const newTargets = data.currentTargets.filter((t) => t !== "preview");
       if (newTargets.length === 0) {
-        // Vercel won't allow zero targets — fall back to delete
-        const r = await fetch(base, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${data.token}` },
-        });
-        if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
-        return { ok: true as const };
+        const r = await fetch(base, { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } });
+        if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
+        return { ok: true };
       }
       const r = await fetch(base, {
         method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${data.token}`,
-          "Content-Type": "application/json",
-        },
+        headers: { Authorization: `Bearer ${data.token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ target: newTargets }),
       });
-      if (!r.ok) return { ok: false as const, error: `Vercel ${r.status}: ${await r.text()}` };
-      return { ok: true as const };
+      if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
+      return { ok: true };
+    };
+    try {
+      const result = await run();
+      if (!result.ok) await refundAiFix(context.userId);
+      return result;
     } catch (e: any) {
+      await refundAiFix(context.userId);
       return { ok: false as const, error: String(e?.message ?? e) };
     }
   });
