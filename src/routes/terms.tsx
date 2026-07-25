@@ -25,7 +25,7 @@ function TermsPage() {
       <p>
         StackShield provides AI-assisted vulnerability scanning and remediation for connected
         Supabase, GitHub, and Vercel projects, using the user's own connected AI provider API key
-        (Anthropic or OpenAI). StackShield does not include AI usage costs in any plan.
+        (Ollama Cloud). StackShield does not include AI usage costs in any plan.
       </p>
 
       <h2>2. User approval required for every fix</h2>
