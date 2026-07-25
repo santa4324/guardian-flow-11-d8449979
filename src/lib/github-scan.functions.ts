@@ -344,6 +344,10 @@ export const applyGithubFix = createServerFn({ method: "POST" })
     }
 
     const [owner, repo] = data.repo.split("/");
+    const fail = async (error: string) => {
+      await refundAiFix(context.userId);
+      return { ok: false as const, error };
+    };
     try {
       const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
       const branch: string = repoInfo.default_branch ?? "main";
