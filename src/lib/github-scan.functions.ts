@@ -505,6 +505,6 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         prNumber: pr.number,
       };
     } catch (e: any) {
-      return { ok: false as const, error: String(e?.message ?? e) };
+      return await fail(String(e?.message ?? e));
     }
   });
