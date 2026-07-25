@@ -7,10 +7,10 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
     handlers: {
       POST: async ({ request }) => {
         const raw = await request.text();
-        const isSandbox = (process.env.POLAR_ENV ?? "sandbox").toLowerCase() !== "production";
-        const secret = isSandbox
-          ? (process.env.POLAR_WEBHOOK_SECRET_SANDBOX ?? process.env.POLAR_WEBHOOK_SECRET)
-          : process.env.POLAR_WEBHOOK_SECRET;
+        // Checkout is forced to Polar production (see polar.server.ts::polarIsSandbox).
+        // Verify webhooks with the production signing secret to match; fall back to the
+        // sandbox secret only if the production one isn't configured.
+        const secret = process.env.POLAR_WEBHOOK_SECRET ?? process.env.POLAR_WEBHOOK_SECRET_SANDBOX;
         if (!secret) {
           console.error("[polar-webhook] webhook secret not configured");
           return new Response("Server not configured", { status: 500 });
