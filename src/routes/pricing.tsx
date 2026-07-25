@@ -159,6 +159,11 @@ function PricingPage() {
         setLoading(null);
         return;
       }
+      if (res.upgraded) {
+        // Existing subscription updated in place (prorated, invoiced immediately).
+        window.location.href = `/billing?polar=success&upgraded=1`;
+        return;
+      }
       window.location.href = res.url;
     } catch (e: any) {
       setError(e?.message ?? "Checkout failed.");
