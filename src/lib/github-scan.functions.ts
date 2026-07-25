@@ -378,10 +378,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
           },
         );
         if (!putRes.ok)
-          return {
-            ok: false as const,
-            error: `GitHub ${putRes.status}: ${await putRes.text()}`,
-          };
+          return await fail(`GitHub ${putRes.status}: ${await putRes.text()}`);
         return {
           ok: true as const,
           branch,
