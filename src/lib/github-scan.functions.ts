@@ -468,10 +468,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
           },
         );
         if (!put.ok)
-          return {
-            ok: false as const,
-            error: `GitHub ${put.status}: ${await put.text()}`,
-          };
+          return await fail(`GitHub ${put.status}: ${await put.text()}`);
         commitSha = (await put.json()).commit?.sha ?? null;
       }
 
