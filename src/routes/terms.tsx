@@ -90,7 +90,7 @@ function TermsPage() {
 
       <h2>11. Governing law</h2>
       <p>
-        These Terms are governed by the laws of <em>[jurisdiction]</em>.
+        These Terms are governed by the laws of the Republic of Kenya.
       </p>
     </LegalShell>
   );
