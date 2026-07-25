@@ -133,3 +133,24 @@ export async function polarRevokeSubscription(subscriptionId: string): Promise<v
     throw new Error(`Polar cancel error: ${res.status} ${await res.text()}`);
   }
 }
+
+// Updates an existing Polar subscription to a different product (plan change).
+// proration_behavior=invoice charges the prorated difference immediately, and
+// the plan change takes effect right away rather than at the next period.
+export async function polarUpdateSubscriptionProduct(
+  subscriptionId: string,
+  productId: string,
+): Promise<any> {
+  const res = await fetch(`${polarBaseUrl()}/v1/subscriptions/${subscriptionId}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${polarAccessToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ product_id: productId, proration_behavior: "invoice" }),
+  });
+  if (!res.ok) {
+    throw new Error(`Polar update subscription error: ${res.status} ${await res.text()}`);
+  }
+  return res.json();
+}
