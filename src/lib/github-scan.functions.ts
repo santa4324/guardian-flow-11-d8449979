@@ -328,7 +328,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { reserveAiFix } = await import("./ai-fix-quota.functions");
+    const { reserveAiFix, refundAiFix } = await import("./ai-fix-quota.functions");
     const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
     if (!gate.ok) {
       return {
