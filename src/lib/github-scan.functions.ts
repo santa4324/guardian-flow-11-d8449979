@@ -419,10 +419,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         data.token,
       );
       if (!fileRes.ok) {
-        return {
-          ok: false as const,
-          error: `GitHub ${fileRes.status}: ${await fileRes.text()}`,
-        };
+        return await fail(`GitHub ${fileRes.status}: ${await fileRes.text()}`);
       }
       const file: any = await fileRes.json();
       const sha: string = file.sha;
