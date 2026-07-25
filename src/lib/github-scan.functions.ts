@@ -328,7 +328,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { reserveAiFix } = await import("./ai-fix-quota.functions");
+    const { reserveAiFix, refundAiFix } = await import("./ai-fix-quota.functions");
     const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
     if (!gate.ok) {
       return {
@@ -344,6 +344,10 @@ export const applyGithubFix = createServerFn({ method: "POST" })
     }
 
     const [owner, repo] = data.repo.split("/");
+    const fail = async (error: string) => {
+      await refundAiFix(context.userId);
+      return { ok: false as const, error };
+    };
     try {
       const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
       const branch: string = repoInfo.default_branch ?? "main";
@@ -374,10 +378,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
           },
         );
         if (!putRes.ok)
-          return {
-            ok: false as const,
-            error: `GitHub ${putRes.status}: ${await putRes.text()}`,
-          };
+          return await fail(`GitHub ${putRes.status}: ${await putRes.text()}`);
         return {
           ok: true as const,
           branch,
@@ -418,10 +419,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         data.token,
       );
       if (!fileRes.ok) {
-        return {
-          ok: false as const,
-          error: `GitHub ${fileRes.status}: ${await fileRes.text()}`,
-        };
+        return await fail(`GitHub ${fileRes.status}: ${await fileRes.text()}`);
       }
       const file: any = await fileRes.json();
       const sha: string = file.sha;
@@ -443,10 +441,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
           },
         );
         if (!del.ok)
-          return {
-            ok: false as const,
-            error: `GitHub ${del.status}: ${await del.text()}`,
-          };
+          return await fail(`GitHub ${del.status}: ${await del.text()}`);
         commitSha = (await del.json()).commit?.sha ?? null;
       } else {
         // redact_line
@@ -454,10 +449,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         const lines = original.split("\n");
         const idx = data.line - 1;
         if (idx < 0 || idx >= lines.length) {
-          return {
-            ok: false as const,
-            error: "Line out of range — file changed since scan.",
-          };
+          return await fail("Line out of range — file changed since scan.");
         }
         lines[idx] = "// REDACTED_BY_STACKSHIELD — secret removed; rotate at provider";
         const newContent = lines.join("\n");
@@ -476,10 +468,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
           },
         );
         if (!put.ok)
-          return {
-            ok: false as const,
-            error: `GitHub ${put.status}: ${await put.text()}`,
-          };
+          return await fail(`GitHub ${put.status}: ${await put.text()}`);
         commitSha = (await put.json()).commit?.sha ?? null;
       }
 
@@ -516,6 +505,6 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         prNumber: pr.number,
       };
     } catch (e: any) {
-      return { ok: false as const, error: String(e?.message ?? e) };
+      return await fail(String(e?.message ?? e));
     }
   });

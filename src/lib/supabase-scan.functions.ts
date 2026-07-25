@@ -427,7 +427,7 @@ export const applySupabaseFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { reserveAiFix } = await import("./ai-fix-quota.functions");
+    const { reserveAiFix, refundAiFix } = await import("./ai-fix-quota.functions");
     const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
     if (!gate.ok) {
       return {
@@ -448,6 +448,7 @@ export const applySupabaseFix = createServerFn({ method: "POST" })
       await runSql(data.accessToken, data.projectRef, data.sql);
       return { ok: true as const, plan: gate.plan, limit: gate.limit, used: gate.used, remaining: gate.remaining };
     } catch (e: any) {
+      await refundAiFix(context.userId);
       return { ok: false as const, error: friendlyPgError(String(e?.message ?? e)) };
     }
   });

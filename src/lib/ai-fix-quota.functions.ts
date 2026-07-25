@@ -87,6 +87,34 @@ export async function reserveAiFix(
   return { ok: true, plan, limit, used: nextCount, remaining: limit - nextCount };
 }
 
+/**
+ * Refund a previously reserved AI auto-fix slot. Call this when the downstream
+ * action (GitHub/Supabase/Vercel API) fails so the user's monthly cap is not
+ * consumed by attempts that never produced a successful fix. Best-effort:
+ * errors are swallowed and logged so the caller's real error surfaces.
+ */
+export async function refundAiFix(userId: string): Promise<void> {
+  try {
+    const period = firstOfMonthISO();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("ai_fix_usage")
+      .select("count")
+      .eq("user_id", userId)
+      .eq("period_start", period)
+      .maybeSingle();
+    const used = row?.count ?? 0;
+    if (used <= 0) return;
+    await supabaseAdmin
+      .from("ai_fix_usage")
+      .update({ count: used - 1, updated_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .eq("period_start", period);
+  } catch (e) {
+    console.warn("[ai-fix-quota] refund failed", e);
+  }
+}
+
 // Client-callable: current plan + monthly AI auto-fix quota status.
 export const getAiFixQuota = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
