@@ -71,7 +71,7 @@ function TermsPage() {
 
       <h2>8. Subscriptions and billing</h2>
       <p>
-        Paid plans are billed through our payment processor (Stripe). Subscriptions renew
+        Paid plans are billed through our payment processor (Polar). Subscriptions renew
         automatically until cancelled. You may cancel at any time; cancellation takes effect at
         the end of the current billing period.
       </p>
