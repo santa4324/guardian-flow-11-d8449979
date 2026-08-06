@@ -1,9 +1,21 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { reportAuthFailure } from "@/lib/auth-log";
-import { ShieldCheck, CheckCircle2 } from "lucide-react";
+import {
+  getSignupCapacity,
+  isSignupCapError,
+  joinWaitlist,
+} from "@/lib/signup.functions";
+import { ShieldCheck, CheckCircle2, Users } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+
+const capacityQuery = queryOptions({
+  queryKey: ["signup-capacity"],
+  queryFn: () => getSignupCapacity(),
+  staleTime: 30_000,
+});
 
 export const Route = createFileRoute("/signup")({
   head: () => ({
@@ -27,15 +39,19 @@ export const Route = createFileRoute("/signup")({
     const { data } = await supabase.auth.getSession();
     if (data.session) throw redirect({ to: "/scan" });
   },
+  loader: ({ context }) => context.queryClient.ensureQueryData(capacityQuery),
   component: SignupPage,
 });
 
 function SignupPage() {
+  const { data: capacity } = useSuspenseQuery(capacityQuery);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [capBlocked, setCapBlocked] = useState(false);
+  const isFull = capacity.full || capBlocked;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,6 +72,12 @@ function SignupPage() {
         status: error.status,
         email,
       });
+      // The database cap rejected the insert (someone reached the form before
+      // the cap closed, or bypassed the UI entirely).
+      if (isSignupCapError(error.message)) {
+        setCapBlocked(true);
+        return setError(null);
+      }
       return setError(error.message);
     }
     setSent(true);
@@ -70,7 +92,9 @@ function SignupPage() {
             <span className="text-sm font-semibold tracking-wide">STACKSHIELD</span>
           </Link>
 
-          {sent ? (
+          {isFull ? (
+            <WaitlistPanel cap={capacity.cap} initialEmail={email} />
+          ) : sent ? (
             <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-emerald-100">
               <CheckCircle2 className="h-5 w-5 text-emerald-400" />
               <h2 className="mt-2 text-base font-semibold">Check your email</h2>
@@ -163,5 +187,74 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="mb-1.5 block text-xs font-medium text-zinc-300">{label}</span>
       {children}
     </label>
+  );
+}
+
+function WaitlistPanel({ cap, initialEmail }: { cap: number; initialEmail: string }) {
+  const [email, setEmail] = useState(initialEmail);
+  const [busy, setBusy] = useState(false);
+  const [joined, setJoined] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const res = await joinWaitlist({ data: { email, source: "signup_page" } }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) return setError(res?.error ?? "Could not save your email. Please try again.");
+    setJoined(true);
+  }
+
+  if (joined) {
+    return (
+      <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-emerald-100">
+        <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+        <h2 className="mt-2 text-base font-semibold">You&apos;re on the list</h2>
+        <p className="mt-1 text-emerald-200/80">
+          We&apos;ll email <strong>{email}</strong> as soon as a spot opens up.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-5">
+      <Users className="h-5 w-5 text-amber-400" />
+      <h1 className="mt-2 text-xl font-semibold tracking-tight text-amber-50">Beta is full</h1>
+      <p className="mt-1 text-sm text-amber-200/80">
+        All {cap} beta spots are taken, so new accounts are closed for now. Leave your email and
+        we&apos;ll let you know the moment a spot opens.
+      </p>
+      <form onSubmit={onSubmit} className="mt-5 space-y-3">
+        <Field label="Email">
+          <input
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        {error && (
+          <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            {error}
+          </div>
+        )}
+        <button
+          disabled={busy}
+          className="w-full rounded-md bg-amber-400 px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-300 disabled:opacity-60"
+        >
+          {busy ? "Adding you…" : "Join the waitlist"}
+        </button>
+      </form>
+      <div className="mt-4 text-center text-xs text-amber-200/70">
+        Already have an account?{" "}
+        <Link to="/login" className="text-amber-100 hover:underline">
+          Sign in
+        </Link>
+      </div>
+    </div>
   );
 }
