@@ -165,7 +165,9 @@ export const validateAndListModels = createServerFn({ method: "POST" })
       const mins = Math.ceil(lock.retryAfterSeconds / 60);
       return {
         ok: false as const,
-        error: `Too many failed key validations. Validation is paused for ${mins} more minute${mins === 1 ? "" : "s"}.`,
+        error:
+          lock.error ??
+          `Too many failed key validations. Validation is paused for ${mins} more minute${mins === 1 ? "" : "s"}.`,
       };
     }
 
