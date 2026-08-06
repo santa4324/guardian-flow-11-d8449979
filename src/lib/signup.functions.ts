@@ -15,6 +15,13 @@ import { logInfo, logWarn } from "./observability";
  */
 export const SIGNUP_USER_CAP = 100;
 
+/**
+ * Fixed UTC cutoff: only accounts created at/after this instant count toward the
+ * cap, so pre-existing test/admin accounts don't consume beta spots.
+ * MUST stay identical to the constant inside `public.handle_new_user()`.
+ */
+export const SIGNUP_CAP_CUTOFF = "2026-08-06T11:43:00Z";
+
 /** Raised by the DB trigger; surfaced to the client as a Postgres error string. */
 export const CAP_ERROR_MARKER = "signup_cap_reached";
 
