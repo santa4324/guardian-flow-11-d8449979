@@ -148,21 +148,44 @@ export const validateAndListModels = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const key = data.key.trim();
+    const {
+      checkLockout,
+      recordFailure,
+      clearFailures,
+      BYOK_MAX_FAILURES,
+      BYOK_LOCKOUT_SECONDS,
+    } = await import("./rate-limit.server");
+    const BUCKET = "byok:validate";
+
+    // Soft lockout: 10 minutes after 5 consecutive failed validations.
+    const lock = await checkLockout(context.userId, BUCKET);
+    if (lock.locked) {
+      const mins = Math.ceil(lock.retryAfterSeconds / 60);
+      return {
+        ok: false as const,
+        error: `Too many failed key validations. Validation is paused for ${mins} more minute${mins === 1 ? "" : "s"}.`,
+      };
+    }
+
     try {
       const models = await fetchModels(data.provider, key);
       if (!models.length) {
+        await recordFailure(context.userId, BUCKET, BYOK_MAX_FAILURES, BYOK_LOCKOUT_SECONDS);
         return { ok: false as const, error: "No models returned by provider." };
       }
+      await clearFailures(context.userId, BUCKET);
       return { ok: true as const, models };
     } catch (e: any) {
+      await recordFailure(context.userId, BUCKET, BYOK_MAX_FAILURES, BYOK_LOCKOUT_SECONDS);
       return {
         ok: false as const,
         error: safeError(e, "This key couldn't be validated. Please check it and try again.", [key]),
       };
     }
   });
+
 
 export const saveApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
