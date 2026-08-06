@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -65,6 +66,13 @@ function LoginPage() {
     });
     if (signInError || !data.session) {
       setBusy(false);
+      reportAuthFailure({
+        step: "sign_in",
+        message: signInError?.message ?? "No session returned from signInWithPassword",
+        code: (signInError as { code?: string } | null)?.code,
+        status: signInError?.status,
+        email: submittedEmail,
+      });
       setError(
         signInError?.message.toLowerCase().includes("confirm")
           ? "Please confirm your email first — check your inbox for the verification link."

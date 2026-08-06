@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -73,6 +74,12 @@ function ResetPasswordPage() {
     const { error: updateError } = await supabase.auth.updateUser({ password });
     if (updateError) {
       setBusy(false);
+      reportAuthFailure({
+        step: "password_reset_complete",
+        message: updateError.message,
+        code: (updateError as { code?: string }).code,
+        status: updateError.status,
+      });
       return setError(updateError.message);
     }
     // Drop the recovery session so the user must sign in with the new password.

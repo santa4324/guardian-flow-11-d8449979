@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -31,7 +32,16 @@ function ForgotPage() {
     const redirectTo = "https://stackshield.org/reset-password";
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     setBusy(false);
-    if (error) return setError(error.message);
+    if (error) {
+      reportAuthFailure({
+        step: "password_reset_request",
+        message: error.message,
+        code: (error as { code?: string }).code,
+        status: error.status,
+        email,
+      });
+      return setError(error.message);
+    }
     setSent(true);
   }
 
