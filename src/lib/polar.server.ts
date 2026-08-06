@@ -153,3 +153,16 @@ export async function polarUpdateSubscriptionProduct(
   }
   return res.json();
 }
+
+// Revokes a subscription immediately (no access until period end, no further
+// invoices). Used on account deletion, where the user loses login access and
+// must not keep being billed. 404 is treated as already-gone.
+export async function polarRevokeSubscriptionNow(subscriptionId: string): Promise<void> {
+  const res = await fetch(`${polarBaseUrl()}/v1/subscriptions/${subscriptionId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${polarAccessToken()}` },
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Polar revoke error: ${res.status} ${await res.text()}`);
+  }
+}
