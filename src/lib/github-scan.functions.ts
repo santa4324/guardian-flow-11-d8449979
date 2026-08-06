@@ -330,27 +330,13 @@ export const applyGithubFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { reserveAiFix, refundAiFix } = await import("./ai-fix-quota.functions");
-    const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
-    if (!gate.ok) {
-      return {
-        ok: false as const,
-        error:
-          gate.reason === "plan_free"
-            ? "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes."
-            : gate.reason === "limit_reached"
-              ? `You've reached your monthly AI auto-fix limit (${gate.limit}/mo on ${gate.plan}). Upgrade or wait for the next billing cycle.`
-              : (gate.error ?? "AI auto-fix quota check failed."),
-        reason: gate.reason,
-      };
-    }
+    const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
 
     const [owner, repo] = data.repo.split("/");
-    const fail = async (error: string) => {
-      await refundAiFix(context.userId);
-      return { ok: false as const, error };
-    };
-    try {
+    // No refund here: runWithAiFix refunds on any failure result, throw or timeout.
+    const fail = async (error: string) => ({ ok: false as const, error });
+    const run = async (): Promise<ApplyGithubFixResult> => {
+      try {
       const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
       const branch: string = repoInfo.default_branch ?? "main";
 
