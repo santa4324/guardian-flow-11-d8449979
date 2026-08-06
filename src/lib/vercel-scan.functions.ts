@@ -43,8 +43,16 @@ function teamQs(teamId?: string) {
 }
 
 export const scanVercel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => Input.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // Per-user rate limit: 20 scans/hour.
+    const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } = await import(
+      "./rate-limit.server"
+    );
+    const rl = await checkRateLimit(context.userId, "scan:vercel", SCAN_LIMIT, SCAN_WINDOW_SECONDS);
+    if (!rl.ok) throw new Error(scanLimitMessage(rl.retryAfterSeconds));
+
     const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${teamQs(data.teamId)}`;
     const r = await fetch(url, {
       headers: { Authorization: `Bearer ${data.token}` },

@@ -142,8 +142,21 @@ function referencesRoleCheck(text: string | null | undefined): boolean {
 // ------- Scan -------
 
 export const scanSupabase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => ConnInput.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // Per-user rate limit: 20 scans/hour.
+    const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } = await import(
+      "./rate-limit.server"
+    );
+    const rl = await checkRateLimit(
+      context.userId,
+      "scan:supabase",
+      SCAN_LIMIT,
+      SCAN_WINDOW_SECONDS,
+    );
+    if (!rl.ok) throw new Error(scanLimitMessage(rl.retryAfterSeconds));
+
     // Tables + RLS state
     const tables = await runSql<{
       schemaname: string;
