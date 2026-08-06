@@ -2,7 +2,7 @@
  * StackShield load test — signup, login, scan trigger.
  *
  * Run:
- *   BASE_URL=https://staging.example.org \
+ *   BASE_URL=https://project--<project-id>-dev.lovable.app \
  *   SUPABASE_URL=https://<ref>.supabase.co \
  *   SUPABASE_ANON_KEY=<anon key> \
  *   LOADTEST_SECRET=<same value as the deployment env var> \
@@ -15,6 +15,14 @@
  *  - Signup is exercised against the real auth endpoint. On staging that will
  *    create accounts and consume the 100-account beta cap; set
  *    SIGNUP_ENABLED=0 to skip it, or reset the staging cutoff first.
+ *  - Page routes (/pricing) are only reachable on a deployment without the
+ *    Lovable preview auth gate. On a gated preview URL they answer 302/403, so
+ *    they are reported as "gated" and skipped instead of counted as failures.
+ *    Set PAGES_ENABLED=0 to skip them entirely.
+ *  - Auth endpoints are IP rate limited by the auth service (~30 requests per
+ *    5 minutes for token/signup). Each VU therefore logs in AT MOST ONCE and
+ *    reuses the token; HTTP 429 is tracked separately (auth_rate_limited) and
+ *    is NOT counted as a login/signup failure.
  */
 import http from "k6/http";
 import { check, group, sleep } from "k6";
@@ -28,12 +36,20 @@ const LOADTEST_SECRET = __ENV.LOADTEST_SECRET || "";
 const LOGIN_EMAIL = __ENV.LOGIN_EMAIL || "";
 const LOGIN_PASSWORD = __ENV.LOGIN_PASSWORD || "";
 const SIGNUP_ENABLED = (__ENV.SIGNUP_ENABLED || "1") === "1";
+const PAGES_ENABLED = (__ENV.PAGES_ENABLED || "1") === "1";
 
 const signupFail = new Rate("signup_failed");
 const loginFail = new Rate("login_failed");
 const scanFail = new Rate("scan_failed");
+const authRateLimited = new Counter("auth_rate_limited");
+const pagesGated = new Counter("pages_gated");
 const scanCapReached = new Counter("signup_cap_reached");
 const scanProviderMs = new Trend("scan_provider_ms", true);
+
+/** Per-VU cached session so we hit the auth endpoint once, not every iteration. */
+let vuToken = "";
+let vuLoginDone = false;
+
 
 export const options = {
   scenarios: {
