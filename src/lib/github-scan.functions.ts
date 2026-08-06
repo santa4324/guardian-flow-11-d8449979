@@ -326,6 +326,17 @@ async function openPr(opts: {
   return { number: pr.number as number, url: pr.html_url as string };
 }
 
+type ApplyGithubFixResult =
+  | {
+      ok: true;
+      branch: string;
+      sha: string | null;
+      commit: string | null;
+      prUrl: string | null;
+      prNumber?: number;
+    }
+  | { ok: false; error: string; reason?: string };
+
 export const applyGithubFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))

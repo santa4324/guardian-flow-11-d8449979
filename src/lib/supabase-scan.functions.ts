@@ -431,6 +431,17 @@ function friendlyPgError(raw: string): string {
   return raw;
 }
 
+type ApplySupabaseFixResult =
+  | { ok: true; plan: string; limit: number; used: number; remaining: number }
+  | {
+      ok: false;
+      error: string;
+      plan?: string;
+      limit?: number;
+      used?: number;
+      reason?: string;
+    };
+
 export const applySupabaseFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
