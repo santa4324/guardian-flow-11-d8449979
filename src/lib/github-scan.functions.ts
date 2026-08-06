@@ -489,7 +489,15 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         prUrl: pr.url,
         prNumber: pr.number,
       };
-    } catch (e: any) {
-      return await fail(String(e?.message ?? e));
-    }
+      } catch (e: any) {
+        return await fail(String(e?.message ?? e));
+      }
+    };
+
+    return runWithAiFix<ApplyGithubFixResult>(context, "fix.github", {
+      onDenied: (d) => ({ ok: false as const, error: aiFixDeniedMessage(d), reason: d.reason }),
+      onError: (e: any) => ({ ok: false as const, error: String(e?.message ?? e) }),
+      isFailure: (r) => !r.ok,
+      run: () => run(),
+    });
   });
