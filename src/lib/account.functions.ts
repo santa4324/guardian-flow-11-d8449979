@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { logError, logInfo } from "./observability";
 
 const usernameRe = /^[a-zA-Z0-9_.-]{3,32}$/;
 
