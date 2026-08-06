@@ -17,7 +17,9 @@ export const mockUpgrade = createServerFn({ method: "POST" })
     }
     const periodEnd = new Date();
     periodEnd.setMonth(periodEnd.getMonth() + 1);
-    const { error } = await context.supabase
+    // Plan/status writes are service-role only (RLS blocks the user's own client).
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
       .from("subscriptions")
       .upsert({
         user_id: context.userId,
@@ -26,7 +28,7 @@ export const mockUpgrade = createServerFn({ method: "POST" })
         current_period_end: periodEnd.toISOString(),
       });
     if (error) return { ok: false as const, error: error.message };
-    await context.supabase.from("profiles").update({ plan: data.plan }).eq("id", context.userId);
+    await supabaseAdmin.from("profiles").update({ plan: data.plan }).eq("id", context.userId);
     return { ok: true as const, plan: data.plan, current_period_end: periodEnd.toISOString() };
   });
 
