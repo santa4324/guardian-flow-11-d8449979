@@ -62,7 +62,60 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
   )
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Cancel billing FIRST. Once the auth user is gone we lose the mapping to
+    // the Polar subscription, so a failure here must block deletion rather than
+    // leave an un-cancellable subscription billing a user who can't log in.
+    const { data: sub, error: subError } = await supabaseAdmin
+      .from("subscriptions")
+      .select("polar_subscription_id, status")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+
+    if (subError) {
+      logError(
+        { event: "account.delete.billing_lookup_failed", endpoint: "deleteMyAccount", userId: context.userId },
+        subError,
+      );
+      return {
+        ok: false as const,
+        error:
+          "We couldn't verify your billing status, so your account was not deleted. Please try again shortly.",
+      };
+    }
+
+    const polarSubscriptionId = sub?.polar_subscription_id ?? null;
+    if (polarSubscriptionId && sub?.status !== "canceled" && sub?.status !== "revoked") {
+      try {
+        const { polarRevokeSubscriptionNow } = await import("./polar.server");
+        await polarRevokeSubscriptionNow(polarSubscriptionId);
+        logInfo({
+          event: "account.delete.subscription_revoked",
+          endpoint: "deleteMyAccount",
+          userId: context.userId,
+        });
+      } catch (error) {
+        logError(
+          { event: "account.delete.subscription_revoke_failed", endpoint: "deleteMyAccount", userId: context.userId },
+          error,
+        );
+        return {
+          ok: false as const,
+          error:
+            "We couldn't cancel your active subscription, so your account was not deleted (you would have kept being billed). Please cancel under Billing or contact contact@stackshield.org, then try again.",
+        };
+      }
+    }
+
     const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
-    if (error) return { ok: false as const, error: error.message };
+    if (error) {
+      logError(
+        { event: "account.delete.failed", endpoint: "deleteMyAccount", userId: context.userId },
+        error,
+      );
+      return { ok: false as const, error: error.message };
+    }
+    logInfo({ event: "account.delete.success", endpoint: "deleteMyAccount", userId: context.userId });
     return { ok: true as const };
   });
+
