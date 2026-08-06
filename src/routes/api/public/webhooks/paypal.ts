@@ -28,6 +28,22 @@ export const Route = createFileRoute("/api/public/webhooks/paypal")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+        // Idempotency: PayPal retries deliveries with the same event id.
+        const paypalEventId: string | undefined = event?.id;
+        if (paypalEventId) {
+          const { error: dupError } = await supabaseAdmin
+            .from("webhook_events")
+            .insert({ provider: "paypal", event_id: paypalEventId, event_type: type });
+          if (dupError) {
+            if ((dupError as any).code === "23505") {
+              console.log("[paypal-webhook] duplicate delivery ignored", paypalEventId, type);
+              return new Response("ok (duplicate)");
+            }
+            console.error("[paypal-webhook] idempotency insert failed", dupError);
+            return new Response("Idempotency store unavailable", { status: 500 });
+          }
+        }
+
         // Resolve user_id: prefer custom_id, fall back to lookup by paypal subscription id
         let effectiveUserId = userId;
         if (!effectiveUserId) {

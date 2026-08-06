@@ -49,6 +49,24 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         const type: string = event?.type ?? "";
         const data: any = event?.data ?? {};
 
+        // Idempotency: Polar retries deliveries. `webhook-id` is stable across retries of
+        // the same event, so a unique insert makes replays a no-op.
+        {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { error: dupError } = await supabaseAdmin
+            .from("webhook_events")
+            .insert({ provider: "polar", event_id: webhookId, event_type: type });
+          if (dupError) {
+            if ((dupError as any).code === "23505") {
+              console.log("[polar-webhook] duplicate delivery ignored", webhookId, type);
+              return new Response("ok (duplicate)");
+            }
+            console.error("[polar-webhook] idempotency insert failed", dupError);
+            // Fail closed: without a dedupe record we could double-apply on retry.
+            return new Response("Idempotency store unavailable", { status: 500 });
+          }
+        }
+
         // Map Polar product id -> internal plan key. Users set these env vars
         // to the product IDs they created in Polar for each tier.
         const productPlanMap: Record<string, "starter" | "pro"> = {};
