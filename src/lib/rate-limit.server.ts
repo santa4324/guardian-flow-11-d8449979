@@ -14,7 +14,11 @@
 
 export type RateResult =
   | { ok: true; remaining: number }
-  | { ok: false; retryAfterSeconds: number; limit: number };
+  | { ok: false; retryAfterSeconds: number; limit: number; error?: string };
+
+/** Message used when the limiter itself is unavailable — we fail closed. */
+export const RATE_LIMITER_UNAVAILABLE =
+  "Rate limiting is temporarily unavailable, so this request was blocked. Please try again in a minute.";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
