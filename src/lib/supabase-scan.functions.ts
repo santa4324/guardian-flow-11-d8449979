@@ -241,8 +241,7 @@ export const scanSupabase = createServerFn({ method: "POST" })
     let idx = 0;
     const nextId = () => `SB-${String(++idx).padStart(3, "0")}`;
 
-    // 1),
-  ) RLS state
+    // 1) RLS state
     for (const t of tables) {
       const fq = `${t.schemaname}.${t.tablename}`;
       const policyCount = policyCountByTable.get(fq) ?? 0;
@@ -367,7 +366,8 @@ export const scanSupabase = createServerFn({ method: "POST" })
     }
 
     return { findings, scannedTables: tables.length };
-  });
+    }),
+  );
 
 function buildFixOptions(
   table: string,

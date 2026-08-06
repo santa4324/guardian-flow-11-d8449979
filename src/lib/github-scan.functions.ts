@@ -108,8 +108,7 @@ export const scanGithub = createServerFn({ method: "POST" })
     let idx = 0;
     const nextId = () => `SEC-${String(++idx).padStart(3, "0")}`;
 
-    // -------- 1),
-  ) Committed .env files --------
+    // -------- 1) Committed .env files --------
     const envFiles = (tree.tree as any[]).filter(
       (n) => n.type === "blob" && ENV_FILE_RE.test("/" + n.path),
     );
@@ -253,7 +252,8 @@ export const scanGithub = createServerFn({ method: "POST" })
       defaultBranch: branch,
       repo: data.repo,
     };
-  });
+    }),
+  );
 
 /* ------------------------------------------------------------------ */
 /*  Auto-fix — PR-based, never silent direct commits                   */
