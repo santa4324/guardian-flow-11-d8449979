@@ -1,7 +1,5 @@
 import { logAuthFailure } from "./observability.functions";
 
-type Step = Parameters<typeof logAuthFailure>[0] extends never ? string : string;
-
 /**
  * Fire-and-forget: report an auth-flow failure to the server log.
  * Never blocks or breaks the UI, never sends the password.
@@ -32,5 +30,3 @@ export function reportAuthFailure(input: {
     /* logging must never break auth */
   }
 }
-
-export type AuthStep = Step;
