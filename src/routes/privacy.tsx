@@ -44,10 +44,21 @@ function PrivacyPage() {
 
       <h2>Data retention and deletion</h2>
       <p>
-        You can delete your account and all associated data at any time by contacting{" "}
-        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>. We will remove
-        your account, encrypted tokens, scan history, and stored API keys within 30 days.
+        You can delete your account yourself at any time from{" "}
+        <strong>Settings → Account → Delete account</strong>. Deletion is immediate and
+        irreversible: your login, profile, connected projects, scan usage records, subscription
+        records, and your encrypted BYOK AI provider key are erased from our database in the same
+        operation. We keep no separate copy of your BYOK key, so it cannot be recovered afterwards.
       </p>
+      <p>
+        Deleting your account does <strong>not</strong> automatically cancel a paid subscription
+        with our payment provider — cancel it under <strong>Billing</strong> first. Payment records
+        held by our payment provider, and operational logs (which contain identifiers such as user
+        IDs and timestamps, never your keys or tokens), may persist for up to 90 days for security
+        and accounting purposes. If you would prefer us to handle the deletion for you, email{" "}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
+      </p>
+
 
       <h2>Cookies</h2>
       <p>
