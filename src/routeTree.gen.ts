@@ -26,6 +26,7 @@ import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedSettingsApiKeyRouteImport } from './routes/_authenticated/settings/api-key'
+import { Route as ApiPublicLoadtestScanRouteImport } from './routes/api/public/loadtest/scan'
 import { Route as ApiPublicWebhooksPolarRouteImport } from './routes/api/public/webhooks/polar'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -117,6 +118,11 @@ const AuthenticatedSettingsApiKeyRoute =
     path: '/settings/api-key',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicLoadtestScanRoute = ApiPublicLoadtestScanRouteImport.update({
+  id: '/api/public/loadtest/scan',
+  path: '/api/public/loadtest/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksPolarRoute = ApiPublicWebhooksPolarRouteImport.update({
   id: '/api/public/webhooks/polar',
   path: '/api/public/webhooks/polar',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/scan': typeof AuthenticatedScanRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
+  '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/scan': typeof AuthenticatedScanRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
+  '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/_authenticated/scan': typeof AuthenticatedScanRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
+  '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/settings/account'
     | '/settings/api-key'
+    | '/api/public/loadtest/scan'
     | '/api/public/webhooks/polar'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/settings/account'
     | '/settings/api-key'
+    | '/api/public/loadtest/scan'
     | '/api/public/webhooks/polar'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/_authenticated/scan'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/api-key'
+    | '/api/public/loadtest/scan'
     | '/api/public/webhooks/polar'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -291,6 +303,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
+  ApiPublicLoadtestScanRoute: typeof ApiPublicLoadtestScanRoute
   ApiPublicWebhooksPolarRoute: typeof ApiPublicWebhooksPolarRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -418,6 +431,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsApiKeyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/loadtest/scan': {
+      id: '/api/public/loadtest/scan'
+      path: '/api/public/loadtest/scan'
+      fullPath: '/api/public/loadtest/scan'
+      preLoaderRoute: typeof ApiPublicLoadtestScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/polar': {
       id: '/api/public/webhooks/polar'
       path: '/api/public/webhooks/polar'
@@ -480,6 +500,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
+  ApiPublicLoadtestScanRoute: ApiPublicLoadtestScanRoute,
   ApiPublicWebhooksPolarRoute: ApiPublicWebhooksPolarRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
@@ -488,13 +509,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
