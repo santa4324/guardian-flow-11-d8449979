@@ -44,10 +44,11 @@ export type SignupCapacity = {
 };
 
 /**
- * Public: how many accounts exist vs the cap.
+ * Public: how many accounts count against the cap.
  *
- * Counts rows in `public.profiles`, which gets exactly one row per auth user
- * via the `on_auth_user_created` trigger — the same count the DB cap uses.
+ * Counts rows in `public.profiles` created at/after SIGNUP_CAP_CUTOFF, which
+ * gets exactly one row per auth user via the `on_auth_user_created` trigger —
+ * the same filtered count the DB cap uses.
  * Read with the admin client because `profiles` is owner-scoped under RLS.
  */
 export const getSignupCapacity = createServerFn({ method: "GET" }).handler(
@@ -55,7 +56,8 @@ export const getSignupCapacity = createServerFn({ method: "GET" }).handler(
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { count, error } = await supabaseAdmin
       .from("profiles")
-      .select("id", { count: "exact", head: true });
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", SIGNUP_CAP_CUTOFF);
 
     if (error) {
       // Fail OPEN for the UI only: the database still rejects account #101, so
