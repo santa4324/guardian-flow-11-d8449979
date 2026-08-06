@@ -78,9 +78,20 @@ export const options = {
   },
 };
 
+/** Bumped whenever the script changes, so a run proves which version executed. */
+const SCRIPT_VERSION = "2026-08-06.2";
+
+export function setup() {
+  console.log(
+    `stackshield loadtest ${SCRIPT_VERSION} | base=${BASE_URL} pages=${PAGES_ENABLED} signup=${SIGNUP_ENABLED} login=${Boolean(LOGIN_EMAIL && LOGIN_PASSWORD)}`,
+  );
+  return {};
+}
+
 function authHeaders() {
   return { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}`, "Content-Type": "application/json" };
 }
+
 
 export default function () {
   if (PAGES_ENABLED) {
