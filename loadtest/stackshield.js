@@ -83,10 +83,19 @@ function authHeaders() {
 }
 
 export default function () {
-  group("public pages", () => {
-    const res = http.get(`${BASE_URL}/pricing`, { tags: { name: "pricing" } });
-    check(res, { "pricing 200": (r) => r.status === 200 });
-  });
+  if (PAGES_ENABLED) {
+    group("public pages", () => {
+      // redirects: "manual" — otherwise a preview auth gate (302 -> lovable.dev)
+      // makes us measure the login bridge instead of our own app.
+      const res = http.get(`${BASE_URL}/pricing`, {
+        tags: { name: "pricing" },
+        redirects: 0,
+      });
+      const gated = res.status === 302 || res.status === 401 || res.status === 403;
+      if (gated) pagesGated.add(1);
+      check(res, { "pricing 200 or gated": (r) => r.status === 200 || gated });
+    });
+  }
 
   if (SIGNUP_ENABLED && SUPABASE_URL && ANON_KEY) {
     group("signup", () => {
@@ -99,32 +108,45 @@ export default function () {
       // 200/201 = created; 4xx mentioning the cap is expected once the beta is full.
       const capped = res.status >= 400 && /signup_cap_reached|Database error saving new user/i.test(res.body || "");
       if (capped) scanCapReached.add(1);
-      const ok = res.status === 200 || res.status === 201 || capped;
+      // 429 = auth service IP rate limit, not an app failure.
+      const limited = res.status === 429;
+      if (limited) authRateLimited.add(1);
+      const ok = res.status === 200 || res.status === 201 || capped || limited;
       signupFail.add(!ok);
-      check(res, { "signup accepted or capped": () => ok });
+      check(res, { "signup accepted, capped or rate limited": () => ok });
     });
   }
 
-  let accessToken = "";
-  if (LOGIN_EMAIL && LOGIN_PASSWORD && SUPABASE_URL && ANON_KEY) {
+  // Log in AT MOST ONCE per VU and reuse the token. Logging in on every
+  // iteration trips the auth service's per-IP rate limit (~30 req / 5 min) and
+  // reports as 100% login failure even when credentials are valid.
+  if (!vuLoginDone && LOGIN_EMAIL && LOGIN_PASSWORD && SUPABASE_URL && ANON_KEY) {
+    vuLoginDone = true;
     group("login", () => {
       const res = http.post(
         `${SUPABASE_URL}/auth/v1/token?grant_type=password`,
         JSON.stringify({ email: LOGIN_EMAIL, password: LOGIN_PASSWORD }),
         { headers: authHeaders(), tags: { name: "login" } },
       );
+      const limited = res.status === 429;
+      if (limited) authRateLimited.add(1);
       const ok = res.status === 200;
-      loginFail.add(!ok);
-      check(res, { "login 200": () => ok });
+      // A 429 is an infrastructure guardrail, not a login defect.
+      if (!limited) loginFail.add(!ok);
+      check(res, { "login 200 or rate limited": () => ok || limited });
       if (ok) {
         try {
-          accessToken = res.json("access_token") || "";
+          vuToken = res.json("access_token") || "";
         } catch (_) {
-          accessToken = "";
+          vuToken = "";
         }
+      } else if (!limited) {
+        console.error(`login failed: ${res.status} ${String(res.body).slice(0, 200)}`);
       }
     });
   }
+  const accessToken = vuToken;
+
 
   group("scan trigger (provider stubbed)", () => {
     const surfaces = ["supabase", "github", "vercel"];
