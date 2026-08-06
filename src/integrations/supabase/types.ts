@@ -267,7 +267,6 @@ export type Database = {
         Row: {
           created_at: string
           current_period_end: string | null
-          paypal_subscription_id: string | null
           plan: string
           polar_customer_id: string | null
           polar_subscription_id: string | null
@@ -280,7 +279,6 @@ export type Database = {
         Insert: {
           created_at?: string
           current_period_end?: string | null
-          paypal_subscription_id?: string | null
           plan?: string
           polar_customer_id?: string | null
           polar_subscription_id?: string | null
@@ -293,7 +291,6 @@ export type Database = {
         Update: {
           created_at?: string
           current_period_end?: string | null
-          paypal_subscription_id?: string | null
           plan?: string
           polar_customer_id?: string | null
           polar_subscription_id?: string | null
