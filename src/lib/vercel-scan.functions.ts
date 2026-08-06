@@ -51,7 +51,7 @@ export const scanVercel = createServerFn({ method: "POST" })
       "./rate-limit.server"
     );
     const rl = await checkRateLimit(context.userId, "scan:vercel", SCAN_LIMIT, SCAN_WINDOW_SECONDS);
-    if (!rl.ok) throw new Error(scanLimitMessage(rl.retryAfterSeconds));
+    if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
     const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${teamQs(data.teamId)}`;
     const r = await fetch(url, {

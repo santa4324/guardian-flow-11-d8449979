@@ -155,7 +155,7 @@ export const scanSupabase = createServerFn({ method: "POST" })
       SCAN_LIMIT,
       SCAN_WINDOW_SECONDS,
     );
-    if (!rl.ok) throw new Error(scanLimitMessage(rl.retryAfterSeconds));
+    if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
     // Tables + RLS state
     const tables = await runSql<{

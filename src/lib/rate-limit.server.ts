@@ -14,7 +14,11 @@
 
 export type RateResult =
   | { ok: true; remaining: number }
-  | { ok: false; retryAfterSeconds: number; limit: number };
+  | { ok: false; retryAfterSeconds: number; limit: number; error?: string };
+
+/** Message used when the limiter itself is unavailable — we fail closed. */
+export const RATE_LIMITER_UNAVAILABLE =
+  "Rate limiting is temporarily unavailable, so this request was blocked. Please try again in a minute.";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -34,12 +38,13 @@ export async function checkRateLimit(
   try {
     const db = await admin();
     const now = Date.now();
-    const { data: row } = await db
+    const { data: row, error: readError } = await db
       .from("rate_limits")
       .select("window_start,count")
       .eq("user_id", userId)
       .eq("bucket", bucket)
       .maybeSingle();
+    if (readError) throw new Error(readError.message);
 
     const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
     const expired = !row || now - windowStart >= windowSeconds * 1000;
@@ -50,7 +55,7 @@ export async function checkRateLimit(
       return { ok: false, retryAfterSeconds: retry, limit };
     }
 
-    await db.from("rate_limits").upsert(
+    const { error: writeError } = await db.from("rate_limits").upsert(
       {
         user_id: userId,
         bucket,
@@ -60,11 +65,14 @@ export async function checkRateLimit(
       },
       { onConflict: "user_id,bucket" },
     );
+    // If we cannot record the call we cannot enforce the limit — fail closed.
+    if (writeError) throw new Error(writeError.message);
 
     return { ok: true, remaining: limit - (count + 1) };
   } catch (e) {
-    console.warn("[rate-limit] check failed, allowing request", e);
-    return { ok: true, remaining: limit };
+    // Fail closed: an unusable limiter must block, not wave requests through.
+    console.error("[rate-limit] check failed, blocking request", e);
+    return { ok: false, retryAfterSeconds: 60, limit, error: RATE_LIMITER_UNAVAILABLE };
   }
 }
 
@@ -72,23 +80,27 @@ export async function checkRateLimit(
 export async function checkLockout(
   userId: string,
   bucket: string,
-): Promise<{ locked: false } | { locked: true; retryAfterSeconds: number }> {
+): Promise<
+  { locked: false } | { locked: true; retryAfterSeconds: number; error?: string }
+> {
   try {
     const db = await admin();
-    const { data: row } = await db
+    const { data: row, error } = await db
       .from("rate_limits")
       .select("locked_until")
       .eq("user_id", userId)
       .eq("bucket", bucket)
       .maybeSingle();
+    if (error) throw new Error(error.message);
     const until = row?.locked_until ? new Date(row.locked_until).getTime() : 0;
     if (until > Date.now()) {
       return { locked: true, retryAfterSeconds: Math.ceil((until - Date.now()) / 1000) };
     }
     return { locked: false };
   } catch (e) {
-    console.warn("[rate-limit] lockout check failed, allowing request", e);
-    return { locked: false };
+    // Fail closed: if we cannot read the lockout state, treat it as locked.
+    console.error("[rate-limit] lockout check failed, blocking request", e);
+    return { locked: true, retryAfterSeconds: 60, error: RATE_LIMITER_UNAVAILABLE };
   }
 }
 
