@@ -11,9 +11,16 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Sign in — StackShield" },
-      { name: "description", content: "Sign in to StackShield to run pre-launch security scans on your connected projects." },
+      {
+        name: "description",
+        content:
+          "Sign in to StackShield to run pre-launch security scans on your connected projects.",
+      },
       { property: "og:title", content: "Sign in — StackShield" },
-      { property: "og:description", content: "Sign in to StackShield to scan your connected projects." },
+      {
+        property: "og:description",
+        content: "Sign in to StackShield to scan your connected projects.",
+      },
       { property: "og:url", content: "https://stackshield.org/login" },
     ],
     links: [{ rel: "canonical", href: "https://stackshield.org/login" }],
@@ -76,7 +83,7 @@ function LoginPage() {
       setError(
         signInError?.message.toLowerCase().includes("confirm")
           ? "Please confirm your email first — check your inbox for the verification link."
-          : signInError?.message ?? "Sign in failed. Please try again.",
+          : (signInError?.message ?? "Sign in failed. Please try again."),
       );
       return;
     }

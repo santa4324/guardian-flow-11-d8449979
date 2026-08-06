@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck, CheckCircle2 } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -8,9 +9,16 @@ export const Route = createFileRoute("/signup")({
   head: () => ({
     meta: [
       { title: "Create account — StackShield" },
-      { name: "description", content: "Create a StackShield account to run pre-launch security scans on your Supabase, GitHub, and Vercel projects." },
+      {
+        name: "description",
+        content:
+          "Create a StackShield account to run pre-launch security scans on your Supabase, GitHub, and Vercel projects.",
+      },
       { property: "og:title", content: "Create account — StackShield" },
-      { property: "og:description", content: "Sign up for StackShield to scan your vibe-coded apps before you ship." },
+      {
+        property: "og:description",
+        content: "Sign up for StackShield to scan your vibe-coded apps before you ship.",
+      },
       { property: "og:url", content: "https://stackshield.org/signup" },
     ],
     links: [{ rel: "canonical", href: "https://stackshield.org/signup" }],
@@ -40,7 +48,16 @@ function SignupPage() {
       options: { emailRedirectTo },
     });
     setBusy(false);
-    if (error) return setError(error.message);
+    if (error) {
+      reportAuthFailure({
+        step: "sign_up",
+        message: error.message,
+        code: (error as { code?: string }).code,
+        status: error.status,
+        email,
+      });
+      return setError(error.message);
+    }
     setSent(true);
   }
 

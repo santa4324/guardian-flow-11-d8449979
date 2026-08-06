@@ -9,7 +9,10 @@ export const Route = createFileRoute("/forgot-password")({
   head: () => ({
     meta: [
       { title: "Reset password — StackShield" },
-      { name: "description", content: "Reset your StackShield account password via a secure email link." },
+      {
+        name: "description",
+        content: "Reset your StackShield account password via a secure email link.",
+      },
       { property: "og:title", content: "Reset password — StackShield" },
       { property: "og:description", content: "Reset your StackShield password via email." },
       { property: "og:url", content: "https://stackshield.org/forgot-password" },
@@ -79,7 +82,10 @@ function ForgotPage() {
               >
                 {busy ? "Sending…" : "Send reset link"}
               </button>
-              <Link to="/login" className="block text-center text-xs text-zinc-400 hover:text-zinc-200">
+              <Link
+                to="/login"
+                className="block text-center text-xs text-zinc-400 hover:text-zinc-200"
+              >
                 Back to sign in
               </Link>
             </form>

@@ -15,7 +15,10 @@ export const Route = createFileRoute("/reset-password")({
       },
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Set a new password — StackShield" },
-      { property: "og:description", content: "Choose a new password for your StackShield account." },
+      {
+        property: "og:description",
+        content: "Choose a new password for your StackShield account.",
+      },
       { property: "og:url", content: "https://stackshield.org/reset-password" },
     ],
     links: [{ rel: "canonical", href: "https://stackshield.org/reset-password" }],
@@ -154,7 +157,10 @@ function ResetPasswordPage() {
               >
                 {busy ? "Updating…" : "Update password"}
               </button>
-              <Link to="/login" className="block text-center text-xs text-zinc-400 hover:text-zinc-200">
+              <Link
+                to="/login"
+                className="block text-center text-xs text-zinc-400 hover:text-zinc-200"
+              >
                 Back to sign in
               </Link>
             </form>
