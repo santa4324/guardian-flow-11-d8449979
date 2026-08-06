@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isAdmin } from "./roles";
+import { logError, logWarn } from "./observability";
+import { isTimeoutError } from "./fetch-timeout";
 
 export type Plan = "free" | "starter" | "pro" | "team";
 
@@ -113,6 +115,77 @@ export async function refundAiFix(userId: string): Promise<void> {
   } catch (e) {
     console.warn("[ai-fix-quota] refund failed", e);
   }
+}
+
+
+export type AiFixReservation = { plan: Plan; limit: number; used: number; remaining: number };
+export type AiFixDenial = {
+  reason: "plan_free" | "limit_reached" | "error";
+  plan: Plan;
+  limit: number;
+  used: number;
+  error?: string;
+};
+
+/** Shared user-facing copy for a denied quota check. */
+export function aiFixDeniedMessage(d: AiFixDenial): string {
+  if (d.reason === "plan_free") {
+    return "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes.";
+  }
+  if (d.reason === "limit_reached") {
+    return `You've reached your monthly AI auto-fix limit (${d.limit}/mo on ${d.plan}). Upgrade or wait for the next billing cycle.`;
+  }
+  return d.error ?? "AI auto-fix quota check failed.";
+}
+
+/**
+ * Reserve a fix slot, run the downstream work, and GUARANTEE the slot is
+ * refunded if that work throws (including a `FetchTimeoutError` from a hung
+ * provider / upstream API) or returns a failure result.
+ *
+ * This is the only place fixes should be reserved. Call sites must not call
+ * `refundAiFix` themselves — doing so would double-refund.
+ */
+export async function runWithAiFix<T>(
+  context: { supabase: any; userId: string; claims: any },
+  endpoint: string,
+  opts: {
+    run: (gate: AiFixReservation) => Promise<T>;
+    onDenied: (denial: AiFixDenial) => T;
+    onError: (error: unknown, timedOut: boolean) => T;
+    /** Return true when a resolved result represents a failed fix. */
+    isFailure: (result: T) => boolean;
+  },
+): Promise<T> {
+  const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
+  if (!gate.ok) return opts.onDenied(gate);
+
+  const reservation: AiFixReservation = {
+    plan: gate.plan,
+    limit: gate.limit,
+    used: gate.used,
+    remaining: gate.remaining,
+  };
+
+  let result: T;
+  try {
+    result = await opts.run(reservation);
+  } catch (error) {
+    const timedOut = isTimeoutError(error);
+    await refundAiFix(context.userId);
+    logError(
+      { event: "ai_fix.refunded", endpoint, userId: context.userId, reason: timedOut ? "timeout" : "threw" },
+      error,
+      { plan: reservation.plan, limit: reservation.limit },
+    );
+    return opts.onError(error, timedOut);
+  }
+
+  if (opts.isFailure(result)) {
+    await refundAiFix(context.userId);
+    logWarn({ event: "ai_fix.refunded", endpoint, userId: context.userId, reason: "upstream_failure" });
+  }
+  return result;
 }
 
 // Client-callable: current plan + monthly AI auto-fix quota status.
