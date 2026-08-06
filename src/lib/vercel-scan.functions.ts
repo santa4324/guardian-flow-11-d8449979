@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { withOpLog } from "./observability";
+import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -54,9 +55,12 @@ export const scanVercel = createServerFn({ method: "POST" })
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
       const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${teamQs(data.teamId)}`;
-      const r = await fetch(url, {
-        headers: { Authorization: `Bearer ${data.token}` },
-      });
+      const r = await fetchWithTimeout(
+        url,
+        { headers: { Authorization: `Bearer ${data.token}` } },
+        TIMEOUT_MS.vercel,
+        "The Vercel API",
+      );
       if (!r.ok) {
         throw new Error(`Vercel ${r.status}: ${await r.text()}`);
       }
@@ -127,7 +131,12 @@ export const scanVercel = createServerFn({ method: "POST" })
           `https://api.vercel.com/v6/deployments?limit=100&state=READY&target=preview` +
           `&projectId=${encodeURIComponent(data.projectId)}` +
           (data.teamId ? `&teamId=${encodeURIComponent(data.teamId)}` : "");
-        const dr = await fetch(depUrl, { headers: { Authorization: `Bearer ${data.token}` } });
+        const dr = await fetchWithTimeout(
+          depUrl,
+          { headers: { Authorization: `Bearer ${data.token}` } },
+          TIMEOUT_MS.vercel,
+          "The Vercel API",
+        );
         if (dr.ok) {
           const body: any = await dr.json();
           const deps: any[] = body.deployments ?? [];
@@ -169,9 +178,12 @@ export const scanVercel = createServerFn({ method: "POST" })
       let headerAuditUrl: string | null = null;
       try {
         const projUrl = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}${teamQs(data.teamId)}`;
-        const pr = await fetch(projUrl, {
-          headers: { Authorization: `Bearer ${data.token}` },
-        });
+        const pr = await fetchWithTimeout(
+          projUrl,
+          { headers: { Authorization: `Bearer ${data.token}` } },
+          TIMEOUT_MS.vercel,
+          "The Vercel API",
+        );
         if (pr.ok) {
           const proj: any = await pr.json();
           const alias: string | undefined =
@@ -186,11 +198,16 @@ export const scanVercel = createServerFn({ method: "POST" })
 
       if (headerAuditUrl) {
         try {
-          const hr = await fetch(headerAuditUrl, {
-            method: "GET",
-            headers: { "User-Agent": "stackshield-scanner", Accept: "*/*" },
-            redirect: "follow",
-          });
+          const hr = await fetchWithTimeout(
+            headerAuditUrl,
+            {
+              method: "GET",
+              headers: { "User-Agent": "stackshield-scanner", Accept: "*/*" },
+              redirect: "follow",
+            },
+            TIMEOUT_MS.headerAudit,
+            "Your production URL",
+          );
           const h = hr.headers;
           const cors = h.get("access-control-allow-origin");
           const csp = h.get("content-security-policy");
@@ -295,36 +312,47 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       }
       if (data.action === "delete_preview_deployment") {
         const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
-        const r = await fetch(url, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${data.token}` },
-        });
+        const r = await fetchWithTimeout(
+          url,
+          { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } },
+          TIMEOUT_MS.vercelWrite,
+          "The Vercel API",
+        );
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }
       const base = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
       if (data.action === "delete_env") {
-        const r = await fetch(base, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${data.token}` },
-        });
+        const r = await fetchWithTimeout(
+          base,
+          { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } },
+          TIMEOUT_MS.vercelWrite,
+          "The Vercel API",
+        );
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }
       const newTargets = data.currentTargets.filter((t) => t !== "preview");
       if (newTargets.length === 0) {
-        const r = await fetch(base, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${data.token}` },
-        });
+        const r = await fetchWithTimeout(
+          base,
+          { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } },
+          TIMEOUT_MS.vercelWrite,
+          "The Vercel API",
+        );
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }
-      const r = await fetch(base, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${data.token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ target: newTargets }),
-      });
+      const r = await fetchWithTimeout(
+        base,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${data.token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ target: newTargets }),
+        },
+        TIMEOUT_MS.vercelWrite,
+        "The Vercel API",
+      );
       if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
       return { ok: true };
     };

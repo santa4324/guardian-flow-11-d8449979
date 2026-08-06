@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { withOpLog } from "./observability";
+import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
