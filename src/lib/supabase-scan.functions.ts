@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { withOpLog } from "./observability";
+import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -38,14 +39,19 @@ async function runSql<T = any>(
   projectRef: string,
   query: string,
 ): Promise<T[]> {
-  const r = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/database/query`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
+  const r = await fetchWithTimeout(
+    `https://api.supabase.com/v1/projects/${projectRef}/database/query`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query }),
     },
-    body: JSON.stringify({ query }),
-  });
+    TIMEOUT_MS.supabaseManagement,
+    "The Supabase Management API",
+  );
   const text = await r.text();
   if (!r.ok) {
     if (r.status === 401 || r.status === 403) {
@@ -425,38 +431,46 @@ function friendlyPgError(raw: string): string {
   return raw;
 }
 
+type ApplySupabaseFixResult =
+  | { ok: true; plan: string; limit: number; used: number; remaining: number }
+  | {
+      ok: false;
+      error: string;
+      plan?: string;
+      limit?: number;
+      used?: number;
+      reason?: string;
+    };
+
 export const applySupabaseFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { reserveAiFix, refundAiFix } = await import("./ai-fix-quota.functions");
-    const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
-    if (!gate.ok) {
-      return {
+    const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
+    // The reservation is refunded automatically if runSql throws or times out.
+    return runWithAiFix<ApplySupabaseFixResult>(context, "fix.supabase", {
+      onDenied: (d) => ({
         ok: false as const,
-        error:
-          gate.reason === "plan_free"
-            ? "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes."
-            : gate.reason === "limit_reached"
-              ? `You've reached your monthly AI auto-fix limit (${gate.limit}/mo on ${gate.plan}). Upgrade or wait for the next billing cycle.`
-              : (gate.error ?? "AI auto-fix quota check failed."),
-        plan: gate.plan,
-        limit: gate.limit,
-        used: gate.used,
-        reason: gate.reason,
-      };
-    }
-    try {
-      await runSql(data.accessToken, data.projectRef, data.sql);
-      return {
-        ok: true as const,
-        plan: gate.plan,
-        limit: gate.limit,
-        used: gate.used,
-        remaining: gate.remaining,
-      };
-    } catch (e: any) {
-      await refundAiFix(context.userId);
-      return { ok: false as const, error: friendlyPgError(String(e?.message ?? e)) };
-    }
+        error: aiFixDeniedMessage(d),
+        plan: d.plan,
+        limit: d.limit,
+        used: d.used,
+        reason: d.reason,
+      }),
+      onError: (e: any) => ({
+        ok: false as const,
+        error: friendlyPgError(String(e?.message ?? e)),
+      }),
+      isFailure: (r) => !r.ok,
+      run: async (gate) => {
+        await runSql(data.accessToken, data.projectRef, data.sql);
+        return {
+          ok: true as const,
+          plan: gate.plan,
+          limit: gate.limit,
+          used: gate.used,
+          remaining: gate.remaining,
+        };
+      },
+    });
   });

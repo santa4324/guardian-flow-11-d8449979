@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { withOpLog } from "./observability";
+import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -58,7 +59,7 @@ const MAX_BYTES = 200_000;
 const ENV_FILE_RE = /(^|\/)\.env($|\.(?!example|sample|template|dist|schema)[a-z0-9_.-]+$)/i;
 
 async function gh(path: string, token: string, init?: RequestInit) {
-  const r = await fetch(`https://api.github.com${path}`, {
+  const r = await fetchWithTimeout(`https://api.github.com${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -66,13 +67,13 @@ async function gh(path: string, token: string, init?: RequestInit) {
       "User-Agent": "stackshield-scanner",
       ...(init?.headers ?? {}),
     },
-  });
+  }, init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github, "GitHub");
   if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`);
   return r.json() as any;
 }
 
 async function ghRaw(path: string, token: string, init?: RequestInit) {
-  return fetch(`https://api.github.com${path}`, {
+  return fetchWithTimeout(`https://api.github.com${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -80,7 +81,7 @@ async function ghRaw(path: string, token: string, init?: RequestInit) {
       "User-Agent": "stackshield-scanner",
       ...(init?.headers ?? {}),
     },
-  });
+  }, init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github, "GitHub");
 }
 
 function redact(s: string) {
@@ -325,31 +326,28 @@ async function openPr(opts: {
   return { number: pr.number as number, url: pr.html_url as string };
 }
 
+type ApplyGithubFixResult =
+  | {
+      ok: true;
+      branch: string;
+      sha: string | null;
+      commit: string | null;
+      prUrl: string | null;
+      prNumber?: number;
+    }
+  | { ok: false; error: string; reason?: string };
+
 export const applyGithubFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { reserveAiFix, refundAiFix } = await import("./ai-fix-quota.functions");
-    const gate = await reserveAiFix(context.supabase, context.userId, context.claims);
-    if (!gate.ok) {
-      return {
-        ok: false as const,
-        error:
-          gate.reason === "plan_free"
-            ? "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes."
-            : gate.reason === "limit_reached"
-              ? `You've reached your monthly AI auto-fix limit (${gate.limit}/mo on ${gate.plan}). Upgrade or wait for the next billing cycle.`
-              : (gate.error ?? "AI auto-fix quota check failed."),
-        reason: gate.reason,
-      };
-    }
+    const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
 
     const [owner, repo] = data.repo.split("/");
-    const fail = async (error: string) => {
-      await refundAiFix(context.userId);
-      return { ok: false as const, error };
-    };
-    try {
+    // No refund here: runWithAiFix refunds on any failure result, throw or timeout.
+    const fail = async (error: string) => ({ ok: false as const, error });
+    const run = async (): Promise<ApplyGithubFixResult> => {
+      try {
       const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
       const branch: string = repoInfo.default_branch ?? "main";
 
@@ -502,7 +500,15 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         prUrl: pr.url,
         prNumber: pr.number,
       };
-    } catch (e: any) {
-      return await fail(String(e?.message ?? e));
-    }
+      } catch (e: any) {
+        return await fail(String(e?.message ?? e));
+      }
+    };
+
+    return runWithAiFix<ApplyGithubFixResult>(context, "fix.github", {
+      onDenied: (d) => ({ ok: false as const, error: aiFixDeniedMessage(d), reason: d.reason }),
+      onError: (e: any) => ({ ok: false as const, error: String(e?.message ?? e) }),
+      isFailure: (r) => !r.ok,
+      run: () => run(),
+    });
   });
