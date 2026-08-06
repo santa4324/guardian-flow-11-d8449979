@@ -15,7 +15,8 @@ export function redact(value: unknown, depth = 0): unknown {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (SENSITIVE_KEY.test(k)) {
-        out[k] = typeof v === "string" && v.length > 0 ? `[redacted:len=${v.length}]` : "[redacted]";
+        out[k] =
+          typeof v === "string" && v.length > 0 ? `[redacted:len=${v.length}]` : "[redacted]";
       } else {
         out[k] = redact(v, depth + 1);
       }
@@ -66,7 +67,11 @@ export function logWarn(ctx: LogContext, extra?: Record<string, unknown>) {
 export function logError(ctx: LogContext, error: unknown, extra?: Record<string, unknown>) {
   const err =
     error instanceof Error
-      ? { name: error.name, message: error.message, stack: error.stack?.split("\n").slice(0, 8).join("\n") }
+      ? {
+          name: error.name,
+          message: error.message,
+          stack: error.stack?.split("\n").slice(0, 8).join("\n"),
+        }
       : { name: "NonError", message: String(error) };
   emit("error", ctx, { ...extra, error: err });
 }
