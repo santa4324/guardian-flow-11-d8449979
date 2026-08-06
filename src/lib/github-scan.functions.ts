@@ -58,7 +58,7 @@ const MAX_BYTES = 200_000;
 const ENV_FILE_RE = /(^|\/)\.env($|\.(?!example|sample|template|dist|schema)[a-z0-9_.-]+$)/i;
 
 async function gh(path: string, token: string, init?: RequestInit) {
-  const r = await fetch(`https://api.github.com${path}`, {
+  const r = await fetchWithTimeout(`https://api.github.com${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -66,13 +66,13 @@ async function gh(path: string, token: string, init?: RequestInit) {
       "User-Agent": "stackshield-scanner",
       ...(init?.headers ?? {}),
     },
-  });
+  }, init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github, "GitHub");
   if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`);
   return r.json() as any;
 }
 
 async function ghRaw(path: string, token: string, init?: RequestInit) {
-  return fetch(`https://api.github.com${path}`, {
+  return fetchWithTimeout(`https://api.github.com${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -80,7 +80,7 @@ async function ghRaw(path: string, token: string, init?: RequestInit) {
       "User-Agent": "stackshield-scanner",
       ...(init?.headers ?? {}),
     },
-  });
+  }, init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github, "GitHub");
 }
 
 function redact(s: string) {

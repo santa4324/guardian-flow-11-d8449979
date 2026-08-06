@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { withOpLog } from "./observability";
+import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -38,14 +39,19 @@ async function runSql<T = any>(
   projectRef: string,
   query: string,
 ): Promise<T[]> {
-  const r = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/database/query`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
+  const r = await fetchWithTimeout(
+    `https://api.supabase.com/v1/projects/${projectRef}/database/query`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query }),
     },
-    body: JSON.stringify({ query }),
-  });
+    TIMEOUT_MS.supabaseManagement,
+    "The Supabase Management API",
+  );
   const text = await r.text();
   if (!r.ok) {
     if (r.status === 401 || r.status === 403) {
