@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withOpLog } from "./observability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -45,7 +46,8 @@ function teamQs(teamId?: string) {
 export const scanVercel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => Input.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(
+    withOpLog("scan.vercel", async ({ data, context }) => {
     // Per-user rate limit: 20 scans/hour.
     const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } = await import(
       "./rate-limit.server"
@@ -255,7 +257,8 @@ export const scanVercel = createServerFn({ method: "POST" })
       scannedPreviews,
       projectId: data.projectId,
     };
-  });
+  }),
+  );
 
 
 /* ------------------------------------------------------------------ */

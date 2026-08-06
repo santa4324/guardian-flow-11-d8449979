@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withOpLog } from "./observability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -86,7 +87,8 @@ function redact(s: string) {
 export const scanGithub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => Input.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(
+    withOpLog("scan.github", async ({ data, context }) => {
     // Per-user rate limit: 20 scans/hour.
     const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } = await import(
       "./rate-limit.server"
@@ -106,7 +108,8 @@ export const scanGithub = createServerFn({ method: "POST" })
     let idx = 0;
     const nextId = () => `SEC-${String(++idx).padStart(3, "0")}`;
 
-    // -------- 1) Committed .env files --------
+    // -------- 1),
+  ) Committed .env files --------
     const envFiles = (tree.tree as any[]).filter(
       (n) => n.type === "blob" && ENV_FILE_RE.test("/" + n.path),
     );

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withOpLog } from "./observability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -144,7 +145,8 @@ function referencesRoleCheck(text: string | null | undefined): boolean {
 export const scanSupabase = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ConnInput.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(
+    withOpLog("scan.supabase", async ({ data, context }) => {
     // Per-user rate limit: 20 scans/hour.
     const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } = await import(
       "./rate-limit.server"
@@ -239,7 +241,8 @@ export const scanSupabase = createServerFn({ method: "POST" })
     let idx = 0;
     const nextId = () => `SB-${String(++idx).padStart(3, "0")}`;
 
-    // 1) RLS state
+    // 1),
+  ) RLS state
     for (const t of tables) {
       const fq = `${t.schemaname}.${t.tablename}`;
       const policyCount = policyCountByTable.get(fq) ?? 0;
