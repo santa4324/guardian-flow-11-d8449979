@@ -92,7 +92,7 @@ export const scanGithub = createServerFn({ method: "POST" })
       "./rate-limit.server"
     );
     const rl = await checkRateLimit(context.userId, "scan:github", SCAN_LIMIT, SCAN_WINDOW_SECONDS);
-    if (!rl.ok) throw new Error(scanLimitMessage(rl.retryAfterSeconds));
+    if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
     const [owner, repo] = data.repo.split("/");
     const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
