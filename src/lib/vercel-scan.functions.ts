@@ -1,17 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withOpLog } from "./observability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 export type VercelFixOption = {
-  id:
-    | "delete_env"
-    | "remove_preview_target"
-    | "delete_preview_deployment"
-    | "advisory";
+  id: "delete_env" | "remove_preview_target" | "delete_preview_deployment" | "advisory";
   label: string;
   description: string;
 };
-
 
 export type VercelFinding = {
   id: string;
@@ -26,7 +22,6 @@ export type VercelFinding = {
   // so the existing UI renders them without schema changes.
   deploymentId?: string;
 };
-
 
 const Input = z.object({
   token: z.string().min(10),
@@ -45,218 +40,223 @@ function teamQs(teamId?: string) {
 export const scanVercel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => Input.parse(input))
-  .handler(async ({ data, context }) => {
-    // Per-user rate limit: 20 scans/hour.
-    const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } = await import(
-      "./rate-limit.server"
-    );
-    const rl = await checkRateLimit(context.userId, "scan:vercel", SCAN_LIMIT, SCAN_WINDOW_SECONDS);
-    if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
+  .handler(
+    withOpLog("scan.vercel", async ({ data, context }) => {
+      // Per-user rate limit: 20 scans/hour.
+      const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } =
+        await import("./rate-limit.server");
+      const rl = await checkRateLimit(
+        context.userId,
+        "scan:vercel",
+        SCAN_LIMIT,
+        SCAN_WINDOW_SECONDS,
+      );
+      if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
-    const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${teamQs(data.teamId)}`;
-    const r = await fetch(url, {
-      headers: { Authorization: `Bearer ${data.token}` },
-    });
-    if (!r.ok) {
-      throw new Error(`Vercel ${r.status}: ${await r.text()}`);
-    }
-    const body: any = await r.json();
-    const envs: any[] = body.envs ?? body ?? [];
-
-    const findings: VercelFinding[] = [];
-    let idx = 0;
-    for (const e of envs) {
-      const key: string = e.key ?? "";
-      const envId: string = e.id ?? "";
-      const targets: string[] = e.target ?? [];
-      if (PUBLIC_PREFIX.test(key) && SECRET_NAME.test(key)) {
-        idx++;
-        findings.push({
-          id: `VRC-${String(idx).padStart(3, "0")}`,
-          severity: "critical",
-          envKey: key,
-          envId,
-          targets,
-          message: `${key} is exposed to the browser bundle (public prefix) AND looks like a secret.`,
-          recommendation: `Delete the variable and create a non-public one in a server-side context. Rotate the credential after.`,
-          fixOptions: [
-            {
-              id: "delete_env",
-              label: "Delete env var",
-              description: `Remove ${key} from all targets. After this, rotate the credential at the provider and add a new server-only variable without the public prefix.`,
-            },
-          ],
-        });
-      } else if (
-        SECRET_NAME.test(key) &&
-        targets.includes("preview") &&
-        targets.includes("production")
-      ) {
-        idx++;
-        findings.push({
-          id: `VRC-${String(idx).padStart(3, "0")}`,
-          severity: "medium",
-          envKey: key,
-          envId,
-          targets,
-          message: `${key} shares the same value across preview and production environments.`,
-          recommendation: `Remove the preview target so previews don't reuse production credentials, then set a separate lower-privilege value for preview.`,
-          fixOptions: [
-            {
-              id: "remove_preview_target",
-              label: "Remove preview target",
-              description: `Keep production/development values intact but stop sharing this credential with preview deployments. Add a separate preview value afterwards.`,
-            },
-            {
-              id: "delete_env",
-              label: "Delete env var entirely",
-              description: `Remove ${key} from all targets.`,
-            },
-          ],
-        });
+      const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${teamQs(data.teamId)}`;
+      const r = await fetch(url, {
+        headers: { Authorization: `Bearer ${data.token}` },
+      });
+      if (!r.ok) {
+        throw new Error(`Vercel ${r.status}: ${await r.text()}`);
       }
-    }
+      const body: any = await r.json();
+      const envs: any[] = body.envs ?? body ?? [];
 
-    // Stale, publicly-reachable preview deployments.
-    // Vercel Deployments API: state=READY & target=preview, sorted newest-first.
-    const STALE_DAYS = 14;
-    const cutoff = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
-    let scannedPreviews = 0;
-    try {
-      const depUrl =
-        `https://api.vercel.com/v6/deployments?limit=100&state=READY&target=preview` +
-        `&projectId=${encodeURIComponent(data.projectId)}` +
-        (data.teamId ? `&teamId=${encodeURIComponent(data.teamId)}` : "");
-      const dr = await fetch(depUrl, { headers: { Authorization: `Bearer ${data.token}` } });
-      if (dr.ok) {
-        const body: any = await dr.json();
-        const deps: any[] = body.deployments ?? [];
-        scannedPreviews = deps.length;
-        for (const d of deps) {
-          const createdAt: number = d.created ?? d.createdAt ?? 0;
-          if (!createdAt || createdAt > cutoff) continue;
-          // Deployments without publicSource / with password aren't world-open.
-          if (d.public === false) continue;
+      const findings: VercelFinding[] = [];
+      let idx = 0;
+      for (const e of envs) {
+        const key: string = e.key ?? "";
+        const envId: string = e.id ?? "";
+        const targets: string[] = e.target ?? [];
+        if (PUBLIC_PREFIX.test(key) && SECRET_NAME.test(key)) {
           idx++;
-          const ageDays = Math.floor((Date.now() - createdAt) / (24 * 60 * 60 * 1000));
+          findings.push({
+            id: `VRC-${String(idx).padStart(3, "0")}`,
+            severity: "critical",
+            envKey: key,
+            envId,
+            targets,
+            message: `${key} is exposed to the browser bundle (public prefix) AND looks like a secret.`,
+            recommendation: `Delete the variable and create a non-public one in a server-side context. Rotate the credential after.`,
+            fixOptions: [
+              {
+                id: "delete_env",
+                label: "Delete env var",
+                description: `Remove ${key} from all targets. After this, rotate the credential at the provider and add a new server-only variable without the public prefix.`,
+              },
+            ],
+          });
+        } else if (
+          SECRET_NAME.test(key) &&
+          targets.includes("preview") &&
+          targets.includes("production")
+        ) {
+          idx++;
           findings.push({
             id: `VRC-${String(idx).padStart(3, "0")}`,
             severity: "medium",
-            envKey: d.url ?? d.name ?? d.uid,
-            envId: d.uid,
-            targets: ["preview"],
-            deploymentId: d.uid,
-            message: `Preview deployment ${d.url ?? d.uid} is ${ageDays} days old and still publicly reachable.`,
-            recommendation: `Delete stale previews or protect the project with Vercel deployment protection. Old previews can leak features/data and index in search engines.`,
+            envKey: key,
+            envId,
+            targets,
+            message: `${key} shares the same value across preview and production environments.`,
+            recommendation: `Remove the preview target so previews don't reuse production credentials, then set a separate lower-privilege value for preview.`,
             fixOptions: [
               {
-                id: "delete_preview_deployment",
-                label: "Delete deployment",
-                description: `Permanently removes preview ${d.url ?? d.uid}. Production is unaffected.`,
+                id: "remove_preview_target",
+                label: "Remove preview target",
+                description: `Keep production/development values intact but stop sharing this credential with preview deployments. Add a separate preview value afterwards.`,
+              },
+              {
+                id: "delete_env",
+                label: "Delete env var entirely",
+                description: `Remove ${key} from all targets.`,
               },
             ],
           });
         }
       }
-    } catch {
-      // If deployments endpoint fails (token scope, team), skip silently.
-    }
 
-    // -------- Response-header audit on production URL --------
-    // Fetches the production alias and inspects response headers for
-    // wildcard CORS and missing hardening headers. This is real, live
-    // inspection — no vercel.json parsing required.
-    let headerAuditUrl: string | null = null;
-    try {
-      const projUrl = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}${teamQs(data.teamId)}`;
-      const pr = await fetch(projUrl, {
-        headers: { Authorization: `Bearer ${data.token}` },
-      });
-      if (pr.ok) {
-        const proj: any = await pr.json();
-        const alias: string | undefined =
-          proj?.alias?.find?.((a: any) => a?.domain)?.domain ??
-          proj?.targets?.production?.alias?.[0] ??
-          proj?.targets?.production?.url;
-        if (alias) headerAuditUrl = `https://${alias.replace(/^https?:\/\//, "")}`;
-      }
-    } catch {
-      // ignore — project lookup optional
-    }
-
-    if (headerAuditUrl) {
+      // Stale, publicly-reachable preview deployments.
+      // Vercel Deployments API: state=READY & target=preview, sorted newest-first.
+      const STALE_DAYS = 14;
+      const cutoff = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+      let scannedPreviews = 0;
       try {
-        const hr = await fetch(headerAuditUrl, {
-          method: "GET",
-          headers: { "User-Agent": "stackshield-scanner", Accept: "*/*" },
-          redirect: "follow",
-        });
-        const h = hr.headers;
-        const cors = h.get("access-control-allow-origin");
-        const csp = h.get("content-security-policy");
-        const rp = h.get("referrer-policy");
-        const sts = h.get("strict-transport-security");
-        const xfo = h.get("x-frame-options");
-        const xcto = h.get("x-content-type-options");
-
-        if (cors === "*") {
-          idx++;
-          findings.push({
-            id: `VRC-${String(idx).padStart(3, "0")}`,
-            severity: "high",
-            envKey: "Access-Control-Allow-Origin",
-            envId: `headers:${headerAuditUrl}`,
-            targets: ["production"],
-            message: `Production response returns Access-Control-Allow-Origin: * — any origin can read authenticated responses in the browser.`,
-            recommendation: `Set a specific allowed origin (or list) in vercel.json headers or your framework's CORS config, then redeploy.`,
-            fixOptions: [
-              {
-                id: "advisory",
-                label: "Manual fix (vercel.json)",
-                description: `Edit vercel.json:\n{\n  "headers": [{\n    "source": "/(.*)",\n    "headers": [{ "key": "Access-Control-Allow-Origin", "value": "https://your-domain.com" }]\n  }]\n}\nThen redeploy.`,
-              },
-            ],
-          });
-        }
-
-        const missing: string[] = [];
-        if (!csp) missing.push("Content-Security-Policy");
-        if (!sts) missing.push("Strict-Transport-Security");
-        if (!rp) missing.push("Referrer-Policy");
-        if (!xfo) missing.push("X-Frame-Options");
-        if (!xcto) missing.push("X-Content-Type-Options");
-        if (missing.length > 0) {
-          idx++;
-          findings.push({
-            id: `VRC-${String(idx).padStart(3, "0")}`,
-            severity: missing.includes("Content-Security-Policy") ? "high" : "medium",
-            envKey: "Security headers",
-            envId: `headers:${headerAuditUrl}`,
-            targets: ["production"],
-            message: `Production is missing hardening header${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`,
-            recommendation: `Add these headers via vercel.json or your framework config. CSP is the highest impact — a strict policy blocks most XSS.`,
-            fixOptions: [
-              {
-                id: "advisory",
-                label: "Manual fix (vercel.json)",
-                description: `Add a headers block in vercel.json for /(.*) that sets: ${missing.join(", ")}. Start with a report-only CSP if you're unsure, then tighten.`,
-              },
-            ],
-          });
+        const depUrl =
+          `https://api.vercel.com/v6/deployments?limit=100&state=READY&target=preview` +
+          `&projectId=${encodeURIComponent(data.projectId)}` +
+          (data.teamId ? `&teamId=${encodeURIComponent(data.teamId)}` : "");
+        const dr = await fetch(depUrl, { headers: { Authorization: `Bearer ${data.token}` } });
+        if (dr.ok) {
+          const body: any = await dr.json();
+          const deps: any[] = body.deployments ?? [];
+          scannedPreviews = deps.length;
+          for (const d of deps) {
+            const createdAt: number = d.created ?? d.createdAt ?? 0;
+            if (!createdAt || createdAt > cutoff) continue;
+            // Deployments without publicSource / with password aren't world-open.
+            if (d.public === false) continue;
+            idx++;
+            const ageDays = Math.floor((Date.now() - createdAt) / (24 * 60 * 60 * 1000));
+            findings.push({
+              id: `VRC-${String(idx).padStart(3, "0")}`,
+              severity: "medium",
+              envKey: d.url ?? d.name ?? d.uid,
+              envId: d.uid,
+              targets: ["preview"],
+              deploymentId: d.uid,
+              message: `Preview deployment ${d.url ?? d.uid} is ${ageDays} days old and still publicly reachable.`,
+              recommendation: `Delete stale previews or protect the project with Vercel deployment protection. Old previews can leak features/data and index in search engines.`,
+              fixOptions: [
+                {
+                  id: "delete_preview_deployment",
+                  label: "Delete deployment",
+                  description: `Permanently removes preview ${d.url ?? d.uid}. Production is unaffected.`,
+                },
+              ],
+            });
+          }
         }
       } catch {
-        // network / DNS — skip
+        // If deployments endpoint fails (token scope, team), skip silently.
       }
-    }
 
-    return {
-      findings,
-      scannedEnvs: envs.length,
-      scannedPreviews,
-      projectId: data.projectId,
-    };
-  });
+      // -------- Response-header audit on production URL --------
+      // Fetches the production alias and inspects response headers for
+      // wildcard CORS and missing hardening headers. This is real, live
+      // inspection — no vercel.json parsing required.
+      let headerAuditUrl: string | null = null;
+      try {
+        const projUrl = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}${teamQs(data.teamId)}`;
+        const pr = await fetch(projUrl, {
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
+        if (pr.ok) {
+          const proj: any = await pr.json();
+          const alias: string | undefined =
+            proj?.alias?.find?.((a: any) => a?.domain)?.domain ??
+            proj?.targets?.production?.alias?.[0] ??
+            proj?.targets?.production?.url;
+          if (alias) headerAuditUrl = `https://${alias.replace(/^https?:\/\//, "")}`;
+        }
+      } catch {
+        // ignore — project lookup optional
+      }
 
+      if (headerAuditUrl) {
+        try {
+          const hr = await fetch(headerAuditUrl, {
+            method: "GET",
+            headers: { "User-Agent": "stackshield-scanner", Accept: "*/*" },
+            redirect: "follow",
+          });
+          const h = hr.headers;
+          const cors = h.get("access-control-allow-origin");
+          const csp = h.get("content-security-policy");
+          const rp = h.get("referrer-policy");
+          const sts = h.get("strict-transport-security");
+          const xfo = h.get("x-frame-options");
+          const xcto = h.get("x-content-type-options");
+
+          if (cors === "*") {
+            idx++;
+            findings.push({
+              id: `VRC-${String(idx).padStart(3, "0")}`,
+              severity: "high",
+              envKey: "Access-Control-Allow-Origin",
+              envId: `headers:${headerAuditUrl}`,
+              targets: ["production"],
+              message: `Production response returns Access-Control-Allow-Origin: * — any origin can read authenticated responses in the browser.`,
+              recommendation: `Set a specific allowed origin (or list) in vercel.json headers or your framework's CORS config, then redeploy.`,
+              fixOptions: [
+                {
+                  id: "advisory",
+                  label: "Manual fix (vercel.json)",
+                  description: `Edit vercel.json:\n{\n  "headers": [{\n    "source": "/(.*)",\n    "headers": [{ "key": "Access-Control-Allow-Origin", "value": "https://your-domain.com" }]\n  }]\n}\nThen redeploy.`,
+                },
+              ],
+            });
+          }
+
+          const missing: string[] = [];
+          if (!csp) missing.push("Content-Security-Policy");
+          if (!sts) missing.push("Strict-Transport-Security");
+          if (!rp) missing.push("Referrer-Policy");
+          if (!xfo) missing.push("X-Frame-Options");
+          if (!xcto) missing.push("X-Content-Type-Options");
+          if (missing.length > 0) {
+            idx++;
+            findings.push({
+              id: `VRC-${String(idx).padStart(3, "0")}`,
+              severity: missing.includes("Content-Security-Policy") ? "high" : "medium",
+              envKey: "Security headers",
+              envId: `headers:${headerAuditUrl}`,
+              targets: ["production"],
+              message: `Production is missing hardening header${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`,
+              recommendation: `Add these headers via vercel.json or your framework config. CSP is the highest impact — a strict policy blocks most XSS.`,
+              fixOptions: [
+                {
+                  id: "advisory",
+                  label: "Manual fix (vercel.json)",
+                  description: `Add a headers block in vercel.json for /(.*) that sets: ${missing.join(", ")}. Start with a report-only CSP if you're unsure, then tighten.`,
+                },
+              ],
+            });
+          }
+        } catch {
+          // network / DNS — skip
+        }
+      }
+
+      return {
+        findings,
+        scannedEnvs: envs.length,
+        scannedPreviews,
+        projectId: data.projectId,
+      };
+    }),
+  );
 
 /* ------------------------------------------------------------------ */
 /*  Auto-fix                                                           */
@@ -268,14 +268,8 @@ const ApplyInput = z.object({
   teamId: z.string().optional(),
   envId: z.string().min(1),
   currentTargets: z.array(z.string()),
-  action: z.enum([
-    "delete_env",
-    "remove_preview_target",
-    "delete_preview_deployment",
-    "advisory",
-  ]),
+  action: z.enum(["delete_env", "remove_preview_target", "delete_preview_deployment", "advisory"]),
 });
-
 
 export const applyVercelFix = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -291,7 +285,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
             ? "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes."
             : gate.reason === "limit_reached"
               ? `You've reached your monthly AI auto-fix limit (${gate.limit}/mo on ${gate.plan}). Upgrade or wait for the next billing cycle.`
-              : gate.error ?? "AI auto-fix quota check failed.",
+              : (gate.error ?? "AI auto-fix quota check failed."),
         reason: gate.reason,
       };
     }
@@ -301,19 +295,28 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       }
       if (data.action === "delete_preview_deployment") {
         const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
-        const r = await fetch(url, { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } });
+        const r = await fetch(url, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }
       const base = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
       if (data.action === "delete_env") {
-        const r = await fetch(base, { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } });
+        const r = await fetch(base, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }
       const newTargets = data.currentTargets.filter((t) => t !== "preview");
       if (newTargets.length === 0) {
-        const r = await fetch(base, { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } });
+        const r = await fetch(base, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }

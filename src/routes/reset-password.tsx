@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -14,7 +15,10 @@ export const Route = createFileRoute("/reset-password")({
       },
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Set a new password — StackShield" },
-      { property: "og:description", content: "Choose a new password for your StackShield account." },
+      {
+        property: "og:description",
+        content: "Choose a new password for your StackShield account.",
+      },
       { property: "og:url", content: "https://stackshield.org/reset-password" },
     ],
     links: [{ rel: "canonical", href: "https://stackshield.org/reset-password" }],
@@ -73,6 +77,12 @@ function ResetPasswordPage() {
     const { error: updateError } = await supabase.auth.updateUser({ password });
     if (updateError) {
       setBusy(false);
+      reportAuthFailure({
+        step: "password_reset_complete",
+        message: updateError.message,
+        code: (updateError as { code?: string }).code,
+        status: updateError.status,
+      });
       return setError(updateError.message);
     }
     // Drop the recovery session so the user must sign in with the new password.
@@ -147,7 +157,10 @@ function ResetPasswordPage() {
               >
                 {busy ? "Updating…" : "Update password"}
               </button>
-              <Link to="/login" className="block text-center text-xs text-zinc-400 hover:text-zinc-200">
+              <Link
+                to="/login"
+                className="block text-center text-xs text-zinc-400 hover:text-zinc-200"
+              >
                 Back to sign in
               </Link>
             </form>

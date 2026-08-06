@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -10,9 +11,16 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Sign in — StackShield" },
-      { name: "description", content: "Sign in to StackShield to run pre-launch security scans on your connected projects." },
+      {
+        name: "description",
+        content:
+          "Sign in to StackShield to run pre-launch security scans on your connected projects.",
+      },
       { property: "og:title", content: "Sign in — StackShield" },
-      { property: "og:description", content: "Sign in to StackShield to scan your connected projects." },
+      {
+        property: "og:description",
+        content: "Sign in to StackShield to scan your connected projects.",
+      },
       { property: "og:url", content: "https://stackshield.org/login" },
     ],
     links: [{ rel: "canonical", href: "https://stackshield.org/login" }],
@@ -65,10 +73,17 @@ function LoginPage() {
     });
     if (signInError || !data.session) {
       setBusy(false);
+      reportAuthFailure({
+        step: "sign_in",
+        message: signInError?.message ?? "No session returned from signInWithPassword",
+        code: (signInError as { code?: string } | null)?.code,
+        status: signInError?.status,
+        email: submittedEmail,
+      });
       setError(
         signInError?.message.toLowerCase().includes("confirm")
           ? "Please confirm your email first — check your inbox for the verification link."
-          : signInError?.message ?? "Sign in failed. Please try again.",
+          : (signInError?.message ?? "Sign in failed. Please try again."),
       );
       return;
     }

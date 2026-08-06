@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -8,7 +9,10 @@ export const Route = createFileRoute("/forgot-password")({
   head: () => ({
     meta: [
       { title: "Reset password — StackShield" },
-      { name: "description", content: "Reset your StackShield account password via a secure email link." },
+      {
+        name: "description",
+        content: "Reset your StackShield account password via a secure email link.",
+      },
       { property: "og:title", content: "Reset password — StackShield" },
       { property: "og:description", content: "Reset your StackShield password via email." },
       { property: "og:url", content: "https://stackshield.org/forgot-password" },
@@ -31,7 +35,16 @@ function ForgotPage() {
     const redirectTo = "https://stackshield.org/reset-password";
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     setBusy(false);
-    if (error) return setError(error.message);
+    if (error) {
+      reportAuthFailure({
+        step: "password_reset_request",
+        message: error.message,
+        code: (error as { code?: string }).code,
+        status: error.status,
+        email,
+      });
+      return setError(error.message);
+    }
     setSent(true);
   }
 
@@ -69,7 +82,10 @@ function ForgotPage() {
               >
                 {busy ? "Sending…" : "Send reset link"}
               </button>
-              <Link to="/login" className="block text-center text-xs text-zinc-400 hover:text-zinc-200">
+              <Link
+                to="/login"
+                className="block text-center text-xs text-zinc-400 hover:text-zinc-200"
+              >
                 Back to sign in
               </Link>
             </form>

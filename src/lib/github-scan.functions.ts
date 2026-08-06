@@ -1,13 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import { withOpLog } from "./observability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 export type GithubFixOption = {
-  id:
-    | "redact_line"
-    | "delete_file"
-    | "enable_branch_protection"
-    | "advisory";
+  id: "redact_line" | "delete_file" | "enable_branch_protection" | "advisory";
   label: string;
   description: string;
 };
@@ -35,22 +32,30 @@ const SECRET_PATTERNS: { name: string; severity: GithubFinding["severity"]; re: 
   { name: "Stripe Secret Key", severity: "critical", re: /sk_live_[0-9a-zA-Z]{24,}/ },
   { name: "Stripe Restricted Key", severity: "critical", re: /rk_live_[0-9a-zA-Z]{24,}/ },
   { name: "OpenAI API Key", severity: "high", re: /sk-[A-Za-z0-9_\-]{20,}/ },
-  { name: "Supabase Service Role", severity: "critical", re: /eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}/ },
+  {
+    name: "Supabase Service Role",
+    severity: "critical",
+    re: /eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}/,
+  },
   { name: "GitHub PAT", severity: "critical", re: /gh[pousr]_[A-Za-z0-9]{36,}/ },
   { name: "Google API Key", severity: "high", re: /AIza[0-9A-Za-z_\-]{35}/ },
-  { name: "Private Key Block", severity: "critical", re: /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },
+  {
+    name: "Private Key Block",
+    severity: "critical",
+    re: /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/,
+  },
   { name: "Slack Token", severity: "high", re: /xox[abprs]-[A-Za-z0-9-]{10,}/ },
 ];
 
-const TEXT_EXT = /\.(t|j)sx?$|\.json$|\.ya?ml$|\.env(\..+)?$|\.md$|\.toml$|\.html?$|\.css$|\.sh$|\.py$|\.rb$|\.go$|\.rs$|\.java$|\.kt$|\.swift$|\.php$/i;
+const TEXT_EXT =
+  /\.(t|j)sx?$|\.json$|\.ya?ml$|\.env(\..+)?$|\.md$|\.toml$|\.html?$|\.css$|\.sh$|\.py$|\.rb$|\.go$|\.rs$|\.java$|\.kt$|\.swift$|\.php$/i;
 const SKIP_DIR = /(^|\/)(node_modules|dist|build|\.next|\.git|coverage|vendor)\//;
 const MAX_FILES = 400;
 const MAX_BYTES = 200_000;
 
 // True committed .env files. Excludes .env.example / .env.sample / .env.template
 // which are conventionally safe placeholders.
-const ENV_FILE_RE =
-  /(^|\/)\.env($|\.(?!example|sample|template|dist|schema)[a-z0-9_.-]+$)/i;
+const ENV_FILE_RE = /(^|\/)\.env($|\.(?!example|sample|template|dist|schema)[a-z0-9_.-]+$)/i;
 
 async function gh(path: string, token: string, init?: RequestInit) {
   const r = await fetch(`https://api.github.com${path}`, {
@@ -86,171 +91,174 @@ function redact(s: string) {
 export const scanGithub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => Input.parse(input))
-  .handler(async ({ data, context }) => {
-    // Per-user rate limit: 20 scans/hour.
-    const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } = await import(
-      "./rate-limit.server"
-    );
-    const rl = await checkRateLimit(context.userId, "scan:github", SCAN_LIMIT, SCAN_WINDOW_SECONDS);
-    if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
-
-    const [owner, repo] = data.repo.split("/");
-    const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
-    const branch = repoInfo.default_branch ?? "main";
-    const tree: any = await gh(
-      `/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`,
-      data.token,
-    );
-
-    const findings: GithubFinding[] = [];
-    let idx = 0;
-    const nextId = () => `SEC-${String(++idx).padStart(3, "0")}`;
-
-    // -------- 1) Committed .env files --------
-    const envFiles = (tree.tree as any[]).filter(
-      (n) => n.type === "blob" && ENV_FILE_RE.test("/" + n.path),
-    );
-    for (const f of envFiles) {
-      findings.push({
-        id: nextId(),
-        severity: "critical",
-        path: f.path,
-        line: 1,
-        pattern: "Committed .env file",
-        match: "—",
-        message: `${f.path} is committed to the default branch. .env files typically contain secrets and should never be tracked in git.`,
-        fixOptions: [
-          {
-            id: "delete_file",
-            label: "Open PR to delete file",
-            description: `Opens a pull request on ${branch} that removes ${f.path}. Rotate any credentials it contained — deletion does not scrub git history.`,
-          },
-        ],
-        branch,
-      });
-    }
-
-    // -------- 2) Hardcoded secrets in file contents --------
-    const candidates = (tree.tree as any[])
-      .filter(
-        (n) =>
-          n.type === "blob" &&
-          n.size != null &&
-          n.size <= MAX_BYTES &&
-          TEXT_EXT.test(n.path) &&
-          !SKIP_DIR.test("/" + n.path),
-      )
-      .slice(0, MAX_FILES);
-
-    const batch = 8;
-    for (let i = 0; i < candidates.length; i += batch) {
-      const slice = candidates.slice(i, i + batch);
-      await Promise.all(
-        slice.map(async (node) => {
-          try {
-            const blob: any = await gh(
-              `/repos/${owner}/${repo}/git/blobs/${node.sha}`,
-              data.token,
-            );
-            if (blob.encoding !== "base64") return;
-            const text = atob(blob.content.replace(/\n/g, ""));
-            const lines = text.split("\n");
-            for (let li = 0; li < lines.length; li++) {
-              for (const p of SECRET_PATTERNS) {
-                const m = lines[li].match(p.re);
-                if (m) {
-                  findings.push({
-                    id: nextId(),
-                    severity: p.severity,
-                    path: node.path,
-                    line: li + 1,
-                    pattern: p.name,
-                    match: redact(m[0]),
-                    message: `${p.name} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
-                    fixOptions: [
-                      {
-                        id: "redact_line",
-                        label: "Open PR: redact line",
-                        description: `Opens a pull request that replaces line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder. You must still rotate the credential at the provider.`,
-                      },
-                      {
-                        id: "delete_file",
-                        label: "Open PR: delete file",
-                        description: `Opens a pull request that removes ${node.path}. Only safe if the file is not required by the build.`,
-                      },
-                    ],
-                    branch,
-                  });
-                }
-              }
-            }
-          } catch {
-            // ignore file errors
-          }
-        }),
+  .handler(
+    withOpLog("scan.github", async ({ data, context }) => {
+      // Per-user rate limit: 20 scans/hour.
+      const { checkRateLimit, SCAN_LIMIT, SCAN_WINDOW_SECONDS, scanLimitMessage } =
+        await import("./rate-limit.server");
+      const rl = await checkRateLimit(
+        context.userId,
+        "scan:github",
+        SCAN_LIMIT,
+        SCAN_WINDOW_SECONDS,
       );
-    }
+      if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
-    // -------- 3) Branch protection audit on default branch --------
-    try {
-      const pr = await ghRaw(
-        `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
+      const [owner, repo] = data.repo.split("/");
+      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
+      const branch = repoInfo.default_branch ?? "main";
+      const tree: any = await gh(
+        `/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`,
         data.token,
       );
-      const issues: string[] = [];
-      let hasProtection = false;
-      if (pr.status === 404) {
-        issues.push(`Default branch "${branch}" has no protection rules at all.`);
-      } else if (pr.ok) {
-        hasProtection = true;
-        const body: any = await pr.json();
-        const reviewCount =
-          body?.required_pull_request_reviews?.required_approving_review_count ?? 0;
-        if (reviewCount < 1)
-          issues.push("Pull request reviews are not required before merge.");
-        const checks =
-          body?.required_status_checks?.contexts ??
-          body?.required_status_checks?.checks ??
-          [];
-        if (!body?.required_status_checks || checks.length === 0)
-          issues.push("No required status checks are configured.");
-        if (body?.allow_force_pushes?.enabled)
-          issues.push("Force pushes are allowed on the default branch.");
-        if (body?.allow_deletions?.enabled)
-          issues.push("Branch deletion is allowed on the default branch.");
-        if (!body?.enforce_admins?.enabled)
-          issues.push("Rules are not enforced for administrators.");
-      }
-      if (issues.length > 0) {
+
+      const findings: GithubFinding[] = [];
+      let idx = 0;
+      const nextId = () => `SEC-${String(++idx).padStart(3, "0")}`;
+
+      // -------- 1) Committed .env files --------
+      const envFiles = (tree.tree as any[]).filter(
+        (n) => n.type === "blob" && ENV_FILE_RE.test("/" + n.path),
+      );
+      for (const f of envFiles) {
         findings.push({
           id: nextId(),
-          severity: hasProtection ? "medium" : "high",
-          path: `branch:${branch}`,
-          line: 0,
-          pattern: "Branch protection",
+          severity: "critical",
+          path: f.path,
+          line: 1,
+          pattern: "Committed .env file",
           match: "—",
-          message: `Default branch ${branch} has weak protection: ${issues.join(" ")}`,
+          message: `${f.path} is committed to the default branch. .env files typically contain secrets and should never be tracked in git.`,
           fixOptions: [
             {
-              id: "enable_branch_protection",
-              label: "Apply recommended protection",
-              description: `Enables branch protection on ${branch}: require 1 PR review, block force-pushes, block deletion, enforce for admins. Existing required status checks are preserved. Requires admin scope on the token.`,
+              id: "delete_file",
+              label: "Open PR to delete file",
+              description: `Opens a pull request on ${branch} that removes ${f.path}. Rotate any credentials it contained — deletion does not scrub git history.`,
             },
           ],
           branch,
         });
       }
-    } catch {
-      // token likely lacks admin:repo scope — skip silently
-    }
 
-    return {
-      findings,
-      scannedFiles: candidates.length,
-      defaultBranch: branch,
-      repo: data.repo,
-    };
-  });
+      // -------- 2) Hardcoded secrets in file contents --------
+      const candidates = (tree.tree as any[])
+        .filter(
+          (n) =>
+            n.type === "blob" &&
+            n.size != null &&
+            n.size <= MAX_BYTES &&
+            TEXT_EXT.test(n.path) &&
+            !SKIP_DIR.test("/" + n.path),
+        )
+        .slice(0, MAX_FILES);
+
+      const batch = 8;
+      for (let i = 0; i < candidates.length; i += batch) {
+        const slice = candidates.slice(i, i + batch);
+        await Promise.all(
+          slice.map(async (node) => {
+            try {
+              const blob: any = await gh(
+                `/repos/${owner}/${repo}/git/blobs/${node.sha}`,
+                data.token,
+              );
+              if (blob.encoding !== "base64") return;
+              const text = atob(blob.content.replace(/\n/g, ""));
+              const lines = text.split("\n");
+              for (let li = 0; li < lines.length; li++) {
+                for (const p of SECRET_PATTERNS) {
+                  const m = lines[li].match(p.re);
+                  if (m) {
+                    findings.push({
+                      id: nextId(),
+                      severity: p.severity,
+                      path: node.path,
+                      line: li + 1,
+                      pattern: p.name,
+                      match: redact(m[0]),
+                      message: `${p.name} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
+                      fixOptions: [
+                        {
+                          id: "redact_line",
+                          label: "Open PR: redact line",
+                          description: `Opens a pull request that replaces line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder. You must still rotate the credential at the provider.`,
+                        },
+                        {
+                          id: "delete_file",
+                          label: "Open PR: delete file",
+                          description: `Opens a pull request that removes ${node.path}. Only safe if the file is not required by the build.`,
+                        },
+                      ],
+                      branch,
+                    });
+                  }
+                }
+              }
+            } catch {
+              // ignore file errors
+            }
+          }),
+        );
+      }
+
+      // -------- 3) Branch protection audit on default branch --------
+      try {
+        const pr = await ghRaw(
+          `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
+          data.token,
+        );
+        const issues: string[] = [];
+        let hasProtection = false;
+        if (pr.status === 404) {
+          issues.push(`Default branch "${branch}" has no protection rules at all.`);
+        } else if (pr.ok) {
+          hasProtection = true;
+          const body: any = await pr.json();
+          const reviewCount =
+            body?.required_pull_request_reviews?.required_approving_review_count ?? 0;
+          if (reviewCount < 1) issues.push("Pull request reviews are not required before merge.");
+          const checks =
+            body?.required_status_checks?.contexts ?? body?.required_status_checks?.checks ?? [];
+          if (!body?.required_status_checks || checks.length === 0)
+            issues.push("No required status checks are configured.");
+          if (body?.allow_force_pushes?.enabled)
+            issues.push("Force pushes are allowed on the default branch.");
+          if (body?.allow_deletions?.enabled)
+            issues.push("Branch deletion is allowed on the default branch.");
+          if (!body?.enforce_admins?.enabled)
+            issues.push("Rules are not enforced for administrators.");
+        }
+        if (issues.length > 0) {
+          findings.push({
+            id: nextId(),
+            severity: hasProtection ? "medium" : "high",
+            path: `branch:${branch}`,
+            line: 0,
+            pattern: "Branch protection",
+            match: "—",
+            message: `Default branch ${branch} has weak protection: ${issues.join(" ")}`,
+            fixOptions: [
+              {
+                id: "enable_branch_protection",
+                label: "Apply recommended protection",
+                description: `Enables branch protection on ${branch}: require 1 PR review, block force-pushes, block deletion, enforce for admins. Existing required status checks are preserved. Requires admin scope on the token.`,
+              },
+            ],
+            branch,
+          });
+        }
+      } catch {
+        // token likely lacks admin:repo scope — skip silently
+      }
+
+      return {
+        findings,
+        scannedFiles: candidates.length,
+        defaultBranch: branch,
+        repo: data.repo,
+      };
+    }),
+  );
 
 /* ------------------------------------------------------------------ */
 /*  Auto-fix — PR-based, never silent direct commits                   */
@@ -261,12 +269,7 @@ const ApplyInput = z.object({
   repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
   path: z.string().min(1),
   line: z.number().int().nonnegative(),
-  action: z.enum([
-    "redact_line",
-    "delete_file",
-    "enable_branch_protection",
-    "advisory",
-  ]),
+  action: z.enum(["redact_line", "delete_file", "enable_branch_protection", "advisory"]),
 });
 
 async function openPullRequest(opts: {
@@ -283,20 +286,15 @@ async function openPullRequest(opts: {
     `/repos/${opts.owner}/${opts.repo}/git/ref/heads/${encodeURIComponent(opts.baseBranch)}`,
     opts.token,
   );
-  if (!refRes.ok)
-    throw new Error(`Fetch base ref: ${refRes.status} ${await refRes.text()}`);
+  if (!refRes.ok) throw new Error(`Fetch base ref: ${refRes.status} ${await refRes.text()}`);
   const baseSha = (await refRes.json()).object.sha as string;
 
   // 2) Create new branch
-  const createRef = await ghRaw(
-    `/repos/${opts.owner}/${opts.repo}/git/refs`,
-    opts.token,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ref: `refs/heads/${opts.newBranch}`, sha: baseSha }),
-    },
-  );
+  const createRef = await ghRaw(`/repos/${opts.owner}/${opts.repo}/git/refs`, opts.token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: `refs/heads/${opts.newBranch}`, sha: baseSha }),
+  });
   if (!createRef.ok)
     throw new Error(`Create branch: ${createRef.status} ${await createRef.text()}`);
 
@@ -312,22 +310,17 @@ async function openPr(opts: {
   title: string;
   body: string;
 }) {
-  const prRes = await ghRaw(
-    `/repos/${opts.owner}/${opts.repo}/pulls`,
-    opts.token,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: opts.title,
-        head: opts.headBranch,
-        base: opts.baseBranch,
-        body: opts.body,
-      }),
-    },
-  );
-  if (!prRes.ok)
-    throw new Error(`Open PR: ${prRes.status} ${await prRes.text()}`);
+  const prRes = await ghRaw(`/repos/${opts.owner}/${opts.repo}/pulls`, opts.token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: opts.title,
+      head: opts.headBranch,
+      base: opts.baseBranch,
+      body: opts.body,
+    }),
+  });
+  if (!prRes.ok) throw new Error(`Open PR: ${prRes.status} ${await prRes.text()}`);
   const pr: any = await prRes.json();
   return { number: pr.number as number, url: pr.html_url as string };
 }
@@ -346,7 +339,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
             ? "AI auto-fix is not included in the Free plan. Upgrade to Starter or Pro to enable auto-fixes."
             : gate.reason === "limit_reached"
               ? `You've reached your monthly AI auto-fix limit (${gate.limit}/mo on ${gate.plan}). Upgrade or wait for the next billing cycle.`
-              : gate.error ?? "AI auto-fix quota check failed.",
+              : (gate.error ?? "AI auto-fix quota check failed."),
         reason: gate.reason,
       };
     }
@@ -385,8 +378,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
             }),
           },
         );
-        if (!putRes.ok)
-          return await fail(`GitHub ${putRes.status}: ${await putRes.text()}`);
+        if (!putRes.ok) return await fail(`GitHub ${putRes.status}: ${await putRes.text()}`);
         return {
           ok: true as const,
           branch,
@@ -448,8 +440,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
             }),
           },
         );
-        if (!del.ok)
-          return await fail(`GitHub ${del.status}: ${await del.text()}`);
+        if (!del.ok) return await fail(`GitHub ${del.status}: ${await del.text()}`);
         commitSha = (await del.json()).commit?.sha ?? null;
       } else {
         // redact_line
@@ -475,8 +466,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
             }),
           },
         );
-        if (!put.ok)
-          return await fail(`GitHub ${put.status}: ${await put.text()}`);
+        if (!put.ok) return await fail(`GitHub ${put.status}: ${await put.text()}`);
         commitSha = (await put.json()).commit?.sha ?? null;
       }
 
