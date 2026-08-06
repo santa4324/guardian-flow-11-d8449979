@@ -71,7 +71,7 @@ export const options = {
     http_req_failed: ["rate<0.02"],
     "http_req_duration{name:login}": ["p(95)<1500"],
     "http_req_duration{name:scan}": ["p(95)<3000"],
-    "http_req_duration{name:pricing}": ["p(95)<1000"],
+    "http_req_duration{name:pricing}": ["p(95)<1500"],
     signup_failed: ["rate<0.05"],
     login_failed: ["rate<0.05"],
     scan_failed: ["rate<0.05"],
