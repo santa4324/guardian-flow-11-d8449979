@@ -5,7 +5,7 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy Policy — StackShield" },
-      { name: "description", content: "How StackShield collects, stores, and protects your account data, connected tokens, and BYOK AI keys." },
+      { name: "description", content: "How StackShield collects, stores, and protects your account data, connected tokens, and BYOK AI keys during the beta." },
       { property: "og:title", content: "Privacy Policy — StackShield" },
       { property: "og:description", content: "How StackShield handles your data, connected tokens, and BYOK AI keys." },
       { property: "og:url", content: "https://stackshield.org/privacy" },
@@ -15,61 +15,182 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
-const TODAY = new Date().toISOString().slice(0, 10);
+const UPDATED = "August 7, 2026";
 
 function PrivacyPage() {
   return (
-    <LegalShell title="Privacy Policy" updated={TODAY}>
-      <h2>What we collect</h2>
+    <LegalShell title="Privacy Policy" updated={UPDATED}>
       <p>
-        Account email, OAuth tokens and API tokens for the services you connect (Supabase, GitHub,
-        Vercel), your encrypted BYOK AI provider API key, scan metadata, and the minimum code or
-        configuration snippets required to detect issues and propose fixes.
+        StackShield ("we," "us," "our") operates a beta security scanning and remediation service for
+        Supabase, GitHub, and Vercel projects. This Privacy Policy explains what we collect, how we
+        use it, and your rights, for the duration of the beta program (capped at approximately 100
+        users).
       </p>
 
-      <h2>Storage and security</h2>
+      <h2>1. What we collect</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Account email</td>
+            <td>Login, account recovery, service notifications</td>
+          </tr>
+          <tr>
+            <td>OAuth/API tokens for Supabase, GitHub, Vercel (whichever you connect)</td>
+            <td>To run scans and apply fixes you approve</td>
+          </tr>
+          <tr>
+            <td>Your encrypted BYOK AI provider API key</td>
+            <td>
+              To route fix analysis through the AI provider you connect (currently Ollama Cloud)
+            </td>
+          </tr>
+          <tr>
+            <td>Scan findings and receipt data (timestamps, findings summary, receipt IDs)</td>
+            <td>To show scan history and generate remediation receipts</td>
+          </tr>
+          <tr>
+            <td>Minimum code or configuration snippets needed to detect an issue</td>
+            <td>To identify vulnerabilities and propose fixes</td>
+          </tr>
+        </tbody>
+      </table>
       <p>
-        OAuth tokens, API tokens, and your BYOK AI key are stored <strong>encrypted at rest</strong>.
-        They are never stored, logged, or transmitted in plaintext.
+        We do not request or store more access than is needed to perform the scans and fixes you
+        initiate.
       </p>
 
-      <h2>No selling of user data</h2>
-      <p>We do not sell your data to third parties. Ever.</p>
-
-      <h2>How we use your connected tokens and BYOK keys</h2>
+      <h2>2. How code and configuration snippets are handled</h2>
       <p>
-        Connected tokens and BYOK keys are used <strong>only</strong> to perform actions you
-        explicitly request — running a scan you initiated, or applying a fix you confirmed.
+        Snippets are used transiently to detect issues and generate proposed fixes, and are sent to
+        the AI provider you connected under your own BYOK key for analysis.{" "}
+        <strong>
+          Scan results and the snippets used to produce them are not persisted in our database.
+        </strong>{" "}
+        There is no stored scan-history table — once a scan completes and results are returned to you
+        in your browser session, nothing about its contents remains on our servers. (Metadata like
+        timestamps and receipt IDs, described in Section 1, may still be retained for your records —
+        that's separate from the underlying code/config content itself.)
       </p>
 
-      <h2>Data retention and deletion</h2>
+      <h2>3. Storage and security</h2>
       <p>
-        You can delete your account yourself at any time from{" "}
-        <strong>Settings → Account → Delete account</strong>. Deletion is immediate and
-        irreversible: your login, profile, connected projects, scan usage records, subscription
-        records, and your encrypted BYOK AI provider key are erased from our database in the same
-        operation. We keep no separate copy of your BYOK key, so it cannot be recovered afterwards.
-      </p>
-      <p>
-        Deleting your account does <strong>not</strong> automatically cancel a paid subscription
-        with our payment provider — cancel it under <strong>Billing</strong> first. Payment records
-        held by our payment provider, and operational logs (which contain identifiers such as user
-        IDs and timestamps, never your keys or tokens), may persist for up to 90 days for security
-        and accounting purposes. If you would prefer us to handle the deletion for you, email{" "}
-        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
+        OAuth tokens, API tokens, and your BYOK AI key are stored{" "}
+        <strong>encrypted at rest (AES-256-GCM)</strong> and are never stored, logged, or transmitted
+        in plaintext. Access to production systems storing this data is restricted to what's
+        necessary to operate the Service. No method of transmission or storage is 100% secure, and we
+        cannot guarantee absolute security.
       </p>
 
-
-      <h2>Cookies</h2>
+      <h2>4. Who we share data with</h2>
       <p>
-        See our <Link to="/cookies">cookie policy</Link> for details on essential and analytics
-        cookies.
+        We do not sell your data to third parties, ever. We share data only with the following
+        categories of service providers, solely to operate the Service:
+      </p>
+      <ul>
+        <li>
+          <strong>Polar</strong> — payment processing (paid plans only)
+        </li>
+        <li>
+          <strong>Our hosting and database provider (Supabase)</strong> — application hosting and
+          database
+        </li>
+        <li>
+          <strong>Ollama Cloud</strong> — only under your own BYOK credentials, at your direction,
+          when you run a scan or fix
+        </li>
+        <li>
+          <strong>Our email delivery provider</strong> — account and product emails (signup
+          confirmation, password reset)
+        </li>
+      </ul>
+
+      <h2>5. Data retention and deletion</h2>
+      <p>
+        <strong>
+          You can delete your account at any time, instantly, from Settings → Account → Delete
+          Account
+        </strong>{" "}
+        — no email request or waiting period required. On confirmation, your account, encrypted
+        tokens, stored BYOK key, and all associated records are permanently and immediately deleted
+        (cascading deletion across all linked data — there is no backup or recovery copy retained).
+        If you have an active paid subscription, it is automatically cancelled as part of the
+        deletion process, so you will not continue to be billed after your account is gone.
+      </p>
+      <p>
+        The following limited records are not covered by account deletion, and are retained
+        separately:
+      </p>
+      <ul>
+        <li>
+          <strong>Payment records</strong> held by our payment processor (Polar) for accounting, tax,
+          and fraud-prevention purposes, per their own retention policies.
+        </li>
+        <li>
+          <strong>Structured operational logs</strong> (which may include your user ID and request
+          timestamps, used for debugging and abuse prevention) are retained for a limited period as
+          part of normal system operation, and are not linked back to a deleted account's personal
+          profile.
+        </li>
+      </ul>
+
+      <h2>6. Your rights</h2>
+      <p>Regardless of where you're located, you can ask us to:</p>
+      <ul>
+        <li>Access the personal data we hold about you</li>
+        <li>Correct inaccurate data</li>
+        <li>Delete your data (see Section 5 — or do it yourself instantly in Settings)</li>
+        <li>Export your account data in a portable format</li>
+      </ul>
+      <p>
+        Contact <a href="mailto:contact@stackshield.org">contact@stackshield.org</a> to exercise any
+        of these. If you're in Kenya, the Kenya Data Protection Act 2019 applies to your data and
+        your rights under it. If you're in the EU/UK or another jurisdiction with specific data
+        protection rights (e.g., GDPR, CCPA), those rights apply to you in addition to what's
+        described here.
       </p>
 
-      <h2>Contact</h2>
+      <h2>7. Security incidents</h2>
       <p>
-        For privacy inquiries, email{" "}
-        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
+        If we become aware of a security incident affecting your account data or connected tokens, we
+        will notify affected users without undue delay by email, and take reasonable steps to contain
+        and remediate the issue.
+      </p>
+
+      <h2>8. Cookies</h2>
+      <p>
+        See our <Link to="/cookies">Cookie Policy</Link> for details on essential and analytics
+        cookies used on this site.
+      </p>
+
+      <h2>9. Children's privacy</h2>
+      <p>
+        The Service is not directed to individuals under 18, and we do not knowingly collect data
+        from them.
+      </p>
+
+      <h2>10. International users</h2>
+      <p>
+        Because StackShield is beta software with a small, global cohort, your data may be processed
+        in a country other than your own. By using the Service, you consent to this transfer, which
+        we handle using reasonable safeguards.
+      </p>
+
+      <h2>11. Changes to this policy</h2>
+      <p>
+        We may update this Privacy Policy as the beta evolves. We'll update the "Last updated" date
+        above and notify active users of material changes by email or in-app notice.
+      </p>
+
+      <h2>12. Contact</h2>
+      <p>
+        For privacy inquiries or to exercise your data rights:{" "}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>
       </p>
     </LegalShell>
   );
