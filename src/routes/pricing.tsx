@@ -71,6 +71,7 @@ export const TIERS = [
       "Scan Supabase, GitHub, and Vercel",
       "Manual scans on demand",
       "No AI auto-fixing",
+      "Production Readiness Checklist PDF not included",
     ],
     cta: "Start free",
   },
