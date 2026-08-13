@@ -283,6 +283,7 @@ function PricingPage() {
             <li>• Paid plans are billed monthly and auto-renew until canceled.</li>
             <li>• Taxes may apply and will be calculated at checkout based on your billing location.</li>
             <li>• {BYOK_NOTE}</li>
+            <li>• The <strong className="text-zinc-200">Production Readiness Checklist</strong> PDF — a step-by-step guide to hardening your app beyond automated scanning — is available to download from your dashboard on <strong className="text-zinc-200">Starter and Pro only</strong>. It is not included in the Free plan.</li>
             <li>• Cancel anytime from your <Link to="/billing" className="text-emerald-300 hover:underline">billing dashboard</Link>. See our <Link to="/refund" className="text-emerald-300 hover:underline">refund policy</Link>.</li>
           </ul>
         </section>
