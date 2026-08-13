@@ -25,7 +25,10 @@ import {
   XCircle,
   FileText,
   Download,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import { redactIf } from "@/lib/redact";
 import { getChecklistDownload } from "@/lib/checklist.functions";
 import {
   scanSupabase,
@@ -1848,6 +1851,8 @@ function ReceiptView({
   const applied = results.filter((r) => r.status === "applied");
   const failed = results.filter((r) => r.status === "failed");
   const skipped = results.filter((r) => r.status === "skipped");
+  const [redacted, setRedacted] = useState(true);
+  const mask = (v: string) => redactIf(redacted, v);
 
   return (
     <section>
@@ -1863,10 +1868,34 @@ function ReceiptView({
             {sources.length > 1 ? "s" : ""} you connected.
           </p>
         </div>
-        <div className="font-mono text-[11px] text-muted-foreground">
-          {new Date().toLocaleString()}
+        <div className="flex flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={() => setRedacted((r) => !r)}
+            aria-pressed={redacted}
+            className={
+              "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[11.5px] font-medium transition-colors " +
+              (redacted
+                ? "border-primary/40 bg-primary/10 text-primary"
+                : "border-border/60 bg-surface/60 text-muted-foreground hover:text-foreground")
+            }
+            title="Mask project refs, repo names, URLs and key fragments"
+          >
+            {redacted ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            {redacted ? "Redacted view · on" : "Redacted view · off"}
+          </button>
+          <div className="font-mono text-[11px] text-muted-foreground">
+            {new Date().toLocaleString()}
+          </div>
         </div>
       </div>
+
+      {redacted && (
+        <p className="mb-6 rounded-lg border border-border/60 bg-surface/40 px-3 py-2 text-[12px] text-muted-foreground">
+          Project refs, repo names, URLs and key fragments are masked for safe sharing. Turn
+          redaction off to see the raw values.
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard icon={ShieldCheck} value={String(applied.length)} label="Fixes Applied" tone="primary" />
@@ -1874,6 +1903,7 @@ function ReceiptView({
         <SummaryCard icon={KeyRound} value={String(skipped.length)} label="Skipped / Manual" tone="accent" />
         <SummaryCard icon={FileCode} value={String(results.length)} label="Total Findings" tone="primary" />
       </div>
+
 
       <div className="mt-8 overflow-hidden rounded-2xl border border-border/60 bg-surface/40 backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
@@ -1914,17 +1944,19 @@ function ReceiptView({
                   </td>
                   <td className="px-5 py-4 text-[12.5px] font-medium capitalize">{r.source}</td>
                   <td className="px-5 py-4 font-mono text-[12px] text-foreground/90">
-                    {r.target}
+                    {mask(r.target)}
                   </td>
                   <td className="px-5 py-4">
                     <span className="inline-flex items-center gap-1 rounded-md bg-[oklch(0.68_0.25_18/0.12)] px-2 py-0.5 text-[10.5px] font-semibold text-[oklch(0.78_0.22_22)] ring-1 ring-[oklch(0.68_0.25_18/0.35)]">
-                      {r.before}
+                      {mask(r.before)}
                     </span>
                   </td>
                   <td className="px-5 py-4">
-                    <StatusPill status={r.status} label={r.after} />
+                    <StatusPill status={r.status} label={mask(r.after)} />
                   </td>
-                  <td className="px-5 py-4 text-[12.5px] text-muted-foreground">{r.detail}</td>
+                  <td className="px-5 py-4 text-[12.5px] text-muted-foreground">
+                    {mask(r.detail)}
+                  </td>
                 </motion.tr>
               ))}
             </tbody>
