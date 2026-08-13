@@ -105,6 +105,7 @@ export const TIERS = [
       "200 AI auto-fixes per month",
       "Bring your own AI provider key",
       "Priority processing & support",
+      "Production Readiness Checklist PDF (paid plans only)",
     ],
     cta: "Upgrade to Pro",
     highlight: true,
