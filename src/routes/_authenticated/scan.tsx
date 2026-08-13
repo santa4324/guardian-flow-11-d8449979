@@ -25,7 +25,10 @@ import {
   XCircle,
   FileText,
   Download,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import { redactIf } from "@/lib/redact";
 import { getChecklistDownload } from "@/lib/checklist.functions";
 import {
   scanSupabase,
