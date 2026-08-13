@@ -130,9 +130,16 @@ function Nav() {
         </nav>
 
         <div className="flex items-center gap-3">
+          <Link
+            to="/receipt-gallery"
+            className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Receipt gallery
+          </Link>
           <Link to="/login" className="hidden text-xs text-muted-foreground hover:text-foreground sm:inline">
             Sign in
           </Link>
+
           <Link
             to="/signup"
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
