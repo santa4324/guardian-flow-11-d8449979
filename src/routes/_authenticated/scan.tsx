@@ -23,7 +23,10 @@ import {
   Loader2,
   AlertTriangle,
   XCircle,
+  FileText,
+  Download,
 } from "lucide-react";
+import { getChecklistDownload } from "@/lib/checklist.functions";
 import {
   scanSupabase,
   applySupabaseFix,
