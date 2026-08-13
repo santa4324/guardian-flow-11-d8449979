@@ -23,7 +23,10 @@ import {
   Loader2,
   AlertTriangle,
   XCircle,
+  FileText,
+  Download,
 } from "lucide-react";
+import { getChecklistDownload } from "@/lib/checklist.functions";
 import {
   scanSupabase,
   applySupabaseFix,
@@ -527,11 +530,14 @@ function ConnectView({
           onSave={(v) => setCreds((c) => ({ ...c, github: v }))}
           onClear={() => setCreds((c) => ({ ...c, github: undefined }))}
         />
-        <VercelCard
-          value={creds.vercel}
-          onSave={(v) => setCreds((c) => ({ ...c, vercel: v }))}
-          onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
-        />
+        <div className="space-y-5">
+          <ChecklistCard />
+          <VercelCard
+            value={creds.vercel}
+            onSave={(v) => setCreds((c) => ({ ...c, vercel: v }))}
+            onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
+          />
+        </div>
       </div>
 
       <motion.div
@@ -800,6 +806,65 @@ function GithubCard({
         </button>
       </form>
     </CardShell>
+  );
+}
+
+function ChecklistCard() {
+  const fetchChecklist = useServerFn(getChecklistDownload);
+  const [state, setState] = useState<{
+    loading: boolean;
+    allowed: boolean;
+    url: string | null;
+  }>({ loading: true, allowed: false, url: null });
+
+  useEffect(() => {
+    fetchChecklist({})
+      .then((r: any) => setState({ loading: false, allowed: !!r.allowed, url: r.url ?? null }))
+      .catch(() => setState({ loading: false, allowed: false, url: null }));
+  }, []);
+
+  return (
+    <div className="rounded-2xl border border-border/60 bg-surface/40 p-4">
+      <div className="flex items-start gap-3">
+        <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <FileText className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Production Readiness Checklist</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            A step-by-step checklist you can work through to harden your app beyond
+            what an automated scan can reach — auth, secrets, database rules,
+            deployment and monitoring.
+          </p>
+        </div>
+      </div>
+
+      {state.loading ? (
+        <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking access…
+        </div>
+      ) : state.allowed && state.url ? (
+        <a
+          href={state.url}
+          download="stackshield-production-readiness-checklist.pdf"
+          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2 text-xs font-semibold text-background hover:bg-foreground"
+        >
+          <Download className="h-3.5 w-3.5" /> Download PDF
+        </a>
+      ) : (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Lock className="h-3.5 w-3.5" /> Starter &amp; Pro only
+          </span>
+          <a
+            href="/pricing"
+            className="text-[11px] font-semibold text-primary hover:underline"
+          >
+            View plans
+          </a>
+        </div>
+      )}
+    </div>
   );
 }
 
