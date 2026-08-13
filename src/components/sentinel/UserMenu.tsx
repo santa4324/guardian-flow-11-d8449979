@@ -80,6 +80,16 @@ export function UserMenu() {
             >
               <Settings className="h-3.5 w-3.5" /> Account Settings
             </Link>
+            {isOwner && (
+              <Link
+                to="/receipt-gallery"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-zinc-200 hover:bg-white/5"
+              >
+                <Images className="h-3.5 w-3.5" /> Gallery Management
+              </Link>
+            )}
+
             <Link
               to="/settings/api-key"
               onClick={() => setOpen(false)}
