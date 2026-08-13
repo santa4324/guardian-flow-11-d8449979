@@ -530,11 +530,14 @@ function ConnectView({
           onSave={(v) => setCreds((c) => ({ ...c, github: v }))}
           onClear={() => setCreds((c) => ({ ...c, github: undefined }))}
         />
-        <VercelCard
-          value={creds.vercel}
-          onSave={(v) => setCreds((c) => ({ ...c, vercel: v }))}
-          onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
-        />
+        <div className="space-y-5">
+          <ChecklistCard />
+          <VercelCard
+            value={creds.vercel}
+            onSave={(v) => setCreds((c) => ({ ...c, vercel: v }))}
+            onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
+          />
+        </div>
       </div>
 
       <motion.div
