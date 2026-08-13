@@ -1944,17 +1944,19 @@ function ReceiptView({
                   </td>
                   <td className="px-5 py-4 text-[12.5px] font-medium capitalize">{r.source}</td>
                   <td className="px-5 py-4 font-mono text-[12px] text-foreground/90">
-                    {r.target}
+                    {mask(r.target)}
                   </td>
                   <td className="px-5 py-4">
                     <span className="inline-flex items-center gap-1 rounded-md bg-[oklch(0.68_0.25_18/0.12)] px-2 py-0.5 text-[10.5px] font-semibold text-[oklch(0.78_0.22_22)] ring-1 ring-[oklch(0.68_0.25_18/0.35)]">
-                      {r.before}
+                      {mask(r.before)}
                     </span>
                   </td>
                   <td className="px-5 py-4">
-                    <StatusPill status={r.status} label={r.after} />
+                    <StatusPill status={r.status} label={mask(r.after)} />
                   </td>
-                  <td className="px-5 py-4 text-[12.5px] text-muted-foreground">{r.detail}</td>
+                  <td className="px-5 py-4 text-[12.5px] text-muted-foreground">
+                    {mask(r.detail)}
+                  </td>
                 </motion.tr>
               ))}
             </tbody>
