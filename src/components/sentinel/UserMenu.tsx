@@ -2,16 +2,19 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, LogOut, User as UserIcon, CreditCard, Settings } from "lucide-react";
+import { KeyRound, LogOut, User as UserIcon, CreditCard, Settings, Images } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getApiKeyStatus } from "@/lib/byok.functions";
+import { isOwnerAccount } from "@/lib/billing.functions";
 
 export function UserMenu() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const getStatus = useServerFn(getApiKeyStatus);
+  const checkOwner = useServerFn(isOwnerAccount);
   const [email, setEmail] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [info, setInfo] = useState<{ connected: boolean; provider?: string; model?: string | null } | null>(null);
 
   useEffect(() => {
@@ -19,7 +22,11 @@ export function UserMenu() {
     getStatus({}).then((s: any) =>
       setInfo({ connected: s.connected, provider: s.provider, model: s.model ?? null }),
     );
+    checkOwner({})
+      .then((r: { isOwner: boolean }) => setIsOwner(r.isOwner))
+      .catch(() => setIsOwner(false));
   }, []);
+
 
   async function signOut() {
     setOpen(false);
