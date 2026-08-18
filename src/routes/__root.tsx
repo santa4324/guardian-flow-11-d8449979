@@ -14,6 +14,8 @@ import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 import { CookieBanner } from "../components/sentinel/CookieBanner";
+import { MaintenancePage } from "../components/sentinel/MaintenancePage";
+import { MAINTENANCE_MODE } from "../lib/maintenance";
 
 function NotFoundComponent() {
   return (
@@ -139,6 +141,10 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  if (MAINTENANCE_MODE) {
+    return <MaintenancePage />;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
