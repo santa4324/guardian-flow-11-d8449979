@@ -22,17 +22,37 @@ export type SupabaseFinding = {
 };
 
 // Uses Supabase Management API (HTTP), not raw TCP (Workers-incompatible).
+// accessToken is OPTIONAL: when omitted, the scan uses the user's scoped
+// Supabase OAuth connection (short-lived, auto-refreshed, revocable). Pasting a
+// personal access token is the legacy path kept during migration.
 const ConnInput = z.object({
   accessToken: z
     .string()
     .min(20, "Paste a Supabase personal access token (starts with sbp_)")
     .refine((v) => v.startsWith("sbp_"), {
       message: "Expected a Supabase personal access token starting with sbp_",
-    }),
+    })
+    .optional(),
   projectRef: z
     .string()
     .regex(/^[a-z0-9]{20}$/, "Project ref is the 20-char id from your project URL"),
 });
+
+/**
+ * Prefers the user's scoped OAuth connection over a pasted PAT. Tokens are held
+ * in memory for this invocation only and never persisted here.
+ */
+async function resolveSupabaseToken(userId: string, pasted?: string): Promise<string> {
+  if (pasted) return pasted;
+  const { getValidAccessToken } = await import("./provider-oauth.server");
+  const token = await getValidAccessToken(userId, "supabase");
+  if (!token) {
+    throw new Error(
+      "No Supabase connection found. Connect Supabase with secure sign-in, or paste an access token.",
+    );
+  }
+  return token;
+}
 
 async function runSql<T = any>(
   accessToken: string,
@@ -153,13 +173,15 @@ export const scanSupabase = createServerFn({ method: "POST" })
       );
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
+      const accessToken = await resolveSupabaseToken(context.userId, data.accessToken);
+
       // Tables + RLS state
       const tables = await runSql<{
         schemaname: string;
         tablename: string;
         rls_enabled: boolean;
       }>(
-        data.accessToken,
+        accessToken,
         data.projectRef,
         `select n.nspname as schemaname,
               c.relname as tablename,
@@ -181,7 +203,7 @@ export const scanSupabase = createServerFn({ method: "POST" })
         qual: string | null;
         with_check: string | null;
       }>(
-        data.accessToken,
+        accessToken,
         data.projectRef,
         `select schemaname, tablename, policyname, permissive,
               roles::text as roles, cmd, qual, with_check
@@ -196,7 +218,7 @@ export const scanSupabase = createServerFn({ method: "POST" })
 
       // Columns for PII heuristic
       const cols = await runSql<{ table_name: string; column_name: string }>(
-        data.accessToken,
+        accessToken,
         data.projectRef,
         `select table_name, column_name
        from information_schema.columns
@@ -223,7 +245,7 @@ export const scanSupabase = createServerFn({ method: "POST" })
       let publicBuckets: { id: string; name: string }[] = [];
       try {
         publicBuckets = await runSql<{ id: string; name: string; public: boolean }>(
-          data.accessToken,
+          accessToken,
           data.projectRef,
           `select id, name, public from storage.buckets where public = true`,
         ).then((rows) =>
@@ -414,7 +436,7 @@ CREATE POLICY "public_read_${table}" ON ${t} FOR SELECT TO anon, authenticated U
 }
 
 const ApplyInput = z.object({
-  accessToken: z.string().min(20),
+  accessToken: z.string().min(20).optional(),
   projectRef: z.string().regex(/^[a-z0-9]{20}$/),
   sql: z.string().min(1).max(10000),
 });
@@ -463,7 +485,8 @@ export const applySupabaseFix = createServerFn({ method: "POST" })
       }),
       isFailure: (r) => !r.ok,
       run: async (gate) => {
-        await runSql(data.accessToken, data.projectRef, data.sql);
+        const accessToken = await resolveSupabaseToken(context.userId, data.accessToken);
+        await runSql(accessToken, data.projectRef, data.sql);
         return {
           ok: true as const,
           plan: gate.plan,
