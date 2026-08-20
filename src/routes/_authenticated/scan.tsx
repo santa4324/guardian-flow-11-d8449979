@@ -40,6 +40,11 @@ import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-sca
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
 import { getAiFixQuota } from "@/lib/ai-fix-quota.functions";
+import {
+  getProviderConnections,
+  startProviderOAuth,
+  disconnectProvider,
+} from "@/lib/provider-oauth.functions";
 import { Link } from "@tanstack/react-router";
 import { UserMenu } from "@/components/sentinel/UserMenu";
 import { AiDisclaimerBanner } from "@/components/sentinel/AiDisclaimerBanner";
@@ -68,7 +73,7 @@ export const Route = createFileRoute("/_authenticated/scan")({
 type Source = "supabase" | "github" | "vercel";
 type Step = "connect" | "scan" | "confirm" | "apply" | "receipt" | "verify";
 
-type SupabaseCreds = { accessToken: string; projectRef: string };
+type SupabaseCreds = { accessToken?: string; projectRef: string };
 type GithubCreds = { token: string; repo: string };
 type VercelCreds = { token: string; projectId: string; teamId: string };
 
@@ -667,6 +672,98 @@ function FieldHint({ children }: { children: React.ReactNode }) {
 const inputClass =
   "w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 font-mono text-[12.5px] placeholder:text-muted-foreground/60 focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20";
 
+/**
+ * Scoped provider sign-in (OAuth). Preferred over pasting a personal access
+ * token: the grant is short-lived, auto-refreshed server-side, and revocable
+ * from here. Falls back to the legacy paste flow while migration is in progress.
+ */
+function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "vercel"; blurb: string }) {
+  const list = useServerFn(getProviderConnections);
+  const start = useServerFn(startProviderOAuth);
+  const disconnect = useServerFn(disconnectProvider);
+  const [state, setState] = useState<
+    { status: "loading" } | { status: "ready"; available: boolean; connected: boolean } | { status: "error" }
+  >({ status: "loading" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const rows = await list();
+      const row = rows.find((r) => r.provider === provider);
+      setState({
+        status: "ready",
+        available: !!row?.available,
+        connected: !!row?.connected,
+      });
+    } catch {
+      setState({ status: "error" });
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("connect_error");
+    if (err) setError(err);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (state.status !== "ready" || !state.available) return null;
+
+  return (
+    <div className="mb-4 rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
+      <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+        <Lock className="h-3.5 w-3.5" /> Recommended: connect with secure sign-in
+      </div>
+      <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{blurb}</p>
+      {error && <p className="mt-2 text-[11px] text-destructive">{error}</p>}
+      {state.connected ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Connected — no token needed
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              const r = await disconnect({ data: { provider } });
+              if (!r.ok) setError(r.error);
+              setBusy(false);
+              void load();
+            }}
+            className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50 disabled:opacity-60"
+          >
+            {busy ? "Disconnecting…" : "Disconnect & revoke"}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            const r = await start({ data: { provider, redirectPath: "/scan" } });
+            if (r.ok) {
+              window.location.href = r.url;
+              return;
+            }
+            setError(r.error);
+            setBusy(false);
+          }}
+          className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-[11.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+          Connect with secure sign-in
+        </button>
+      )}
+    </div>
+  );
+}
+
 function SupabaseCard({
   value,
   onSave,
@@ -683,29 +780,36 @@ function SupabaseCard({
     return (
       <CardShell connector={c} connected onClear={onClear}>
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
-          <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Access token saved for
-          project <span className="font-mono">{value.projectRef}</span>.
+          <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" />{" "}
+          {value.accessToken ? "Access token saved" : "Secure sign-in connected"} for project{" "}
+          <span className="font-mono">{value.projectRef}</span>.
         </div>
       </CardShell>
     );
   }
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
+      <SecureSignIn
+        provider="supabase"
+        blurb="Sign in to Supabase and approve access for the organisation you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time — no long-lived personal access token."
+      />
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSave({ accessToken: token.trim(), projectRef: ref.trim() });
+          onSave({
+            accessToken: token.trim() || undefined,
+            projectRef: ref.trim(),
+          });
         }}
         className="space-y-3"
       >
         <div>
-          <FieldLabel>Supabase Personal Access Token</FieldLabel>
+          <FieldLabel>Supabase Personal Access Token (legacy)</FieldLabel>
           <input
             value={token}
             onChange={(e) => setToken(e.target.value)}
             placeholder="sbp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             className={inputClass}
-            required
           />
           <FieldHint>
             Create one at{" "}
@@ -717,7 +821,8 @@ function SupabaseCard({
             >
               supabase.com/dashboard/account/tokens
             </a>
-            . Stays in this browser session.
+            . Leave blank if you connected with secure sign-in above. Stays in this
+            browser session.
           </FieldHint>
         </div>
         <div>
