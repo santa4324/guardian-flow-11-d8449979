@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { isAdmin } from "./roles";
+import { logInfo, logWarn } from "./observability";
 
 // Owner-only plan switcher. Regular users cannot change plans here — they must
 // go through real checkout / cancellation. Only admin accounts (per
@@ -13,6 +14,10 @@ export const mockUpgrade = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!(await isAdmin(context.supabase, context.userId))) {
+      logWarn(
+        { event: "audit.plan.change_denied", endpoint: "mockUpgrade", userId: context.userId },
+        { action: "plan_change", requestedPlan: data.plan, at: new Date().toISOString() },
+      );
       return { ok: false as const, error: "Only the owner account can switch plans directly. Please upgrade or downgrade through checkout." };
     }
     const periodEnd = new Date();
@@ -27,8 +32,24 @@ export const mockUpgrade = createServerFn({ method: "POST" })
         status: "active",
         current_period_end: periodEnd.toISOString(),
       });
-    if (error) return { ok: false as const, error: error.message };
+    if (error) {
+      logWarn(
+        { event: "audit.plan.change_failed", endpoint: "mockUpgrade", userId: context.userId },
+        { action: "plan_change", requestedPlan: data.plan, at: new Date().toISOString() },
+      );
+      return { ok: false as const, error: error.message };
+    }
     await supabaseAdmin.from("profiles").update({ plan: data.plan }).eq("id", context.userId);
+    // Audit trail: admin-initiated plan change.
+    logInfo(
+      { event: "audit.plan.changed", endpoint: "mockUpgrade", userId: context.userId },
+      {
+        action: "plan_change",
+        plan: data.plan,
+        currentPeriodEnd: periodEnd.toISOString(),
+        at: new Date().toISOString(),
+      },
+    );
     return { ok: true as const, plan: data.plan, current_period_end: periodEnd.toISOString() };
   });
 

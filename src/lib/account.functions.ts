@@ -25,6 +25,15 @@ export const getAccount = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * Mass-assignment protection:
+ * The Zod schema below acts as a strict whitelist — only `username`,
+ * `full_name` and `report_brand_name` can ever reach the database. Any other
+ * field in the request body (e.g. `plan`, `id`, `email`) is stripped by
+ * `.parse()` and never included in the built `patch` object, so a crafted
+ * payload cannot escalate a plan or take over another row. Adding a new
+ * editable profile field requires explicitly adding it here.
+ */
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { username?: string | null; full_name?: string | null; report_brand_name?: string | null }) =>

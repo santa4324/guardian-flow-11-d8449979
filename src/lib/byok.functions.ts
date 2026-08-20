@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { logInfo, logWarn } from "./observability";
 import {
   createCipheriv,
   createDecipheriv,
@@ -233,7 +234,18 @@ export const saveApiKey = createServerFn({ method: "POST" })
       last4,
       model: data.model,
     });
-    if (error) return { ok: false as const, error: error.message };
+    if (error) {
+      logWarn(
+        { event: "audit.provider.connect_failed", endpoint: "saveApiKey", userId: context.userId },
+        { provider: data.provider, at: new Date().toISOString() },
+      );
+      return { ok: false as const, error: error.message };
+    }
+    // Audit trail: provider connected (no key material logged).
+    logInfo(
+      { event: "audit.provider.connected", endpoint: "saveApiKey", userId: context.userId },
+      { action: "provider_connect", provider: data.provider, model: data.model, at: new Date().toISOString() },
+    );
     return { ok: true as const, provider: data.provider, last4, model: data.model };
   });
 
@@ -304,5 +316,10 @@ export const deleteApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await context.supabase.from("api_keys").delete().eq("user_id", context.userId);
+    // Audit trail: provider disconnected (stored key destroyed).
+    logInfo(
+      { event: "audit.provider.disconnected", endpoint: "deleteApiKey", userId: context.userId },
+      { action: "provider_disconnect", at: new Date().toISOString() },
+    );
     return { ok: true as const };
   });
