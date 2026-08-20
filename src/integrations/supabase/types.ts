@@ -38,6 +38,30 @@ export type Database = {
         }
         Relationships: []
       }
+      anon_rate_limits: {
+        Row: {
+          count: number
+          key: string
+          scope: string
+          updated_at: string
+          window_start: string
+        }
+        Insert: {
+          count?: number
+          key: string
+          scope: string
+          updated_at?: string
+          window_start?: string
+        }
+        Update: {
+          count?: number
+          key?: string
+          scope?: string
+          updated_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       api_keys: {
         Row: {
           created_at: string
