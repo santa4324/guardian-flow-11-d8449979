@@ -72,6 +72,10 @@ export const getSignupCapacity = createServerFn({ method: "GET" }).handler(
   },
 );
 
+/** Waitlist throttle: 5 joins per hour per client IP. */
+const WAITLIST_LIMIT = 5;
+const WAITLIST_WINDOW_SECONDS = 60 * 60;
+
 /** Public: add an email to the beta waitlist. Idempotent per address. */
 export const joinWaitlist = createServerFn({ method: "POST" })
   .inputValidator((input) =>
@@ -84,6 +88,65 @@ export const joinWaitlist = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Anonymous endpoint, so throttle by client IP using a fixed-window counter.
+    let ip = "unknown";
+    try {
+      const { getRequestIP } = await import("@tanstack/react-start/server");
+      ip = getRequestIP({ xForwardedFor: true }) ?? "unknown";
+    } catch {
+      ip = "unknown";
+    }
+
+    try {
+      const now = Date.now();
+      const { data: row, error: readError } = await supabaseAdmin
+        .from("anon_rate_limits")
+        .select("window_start,count")
+        .eq("scope", "waitlist:join")
+        .eq("key", ip)
+        .maybeSingle();
+      if (readError) throw new Error(readError.message);
+
+      const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
+      const expired = !row || now - windowStart >= WAITLIST_WINDOW_SECONDS * 1000;
+      const count = expired ? 0 : (row?.count ?? 0);
+
+      if (count >= WAITLIST_LIMIT) {
+        const retryMins = Math.max(
+          1,
+          Math.ceil((windowStart + WAITLIST_WINDOW_SECONDS * 1000 - now) / 60000),
+        );
+        logWarn({ event: "signup.waitlist.rate_limited", endpoint: "/signup" }, { retryMins });
+        return {
+          ok: false as const,
+          error: `Too many requests. Please try again in ${retryMins} minute${retryMins === 1 ? "" : "s"}.`,
+        };
+      }
+
+      const { error: writeError } = await supabaseAdmin.from("anon_rate_limits").upsert(
+        {
+          scope: "waitlist:join",
+          key: ip,
+          count: count + 1,
+          window_start: new Date(expired ? now : windowStart).toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "scope,key" },
+      );
+      if (writeError) throw new Error(writeError.message);
+    } catch (e) {
+      // Fail closed: without a working counter we cannot enforce the limit.
+      logWarn(
+        { event: "signup.waitlist.rate_limit_unavailable", endpoint: "/signup" },
+        { error: e instanceof Error ? e.message : String(e) },
+      );
+      return {
+        ok: false as const,
+        error: "Could not process your request right now. Please try again in a minute.",
+      };
+    }
+
     const { error } = await supabaseAdmin
       .from("waitlist")
       .insert({ email: data.email, source: data.source ?? "signup_page" });
@@ -103,3 +166,4 @@ export const joinWaitlist = createServerFn({ method: "POST" })
     );
     return { ok: true as const };
   });
+
