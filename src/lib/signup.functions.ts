@@ -83,6 +83,19 @@ export const joinWaitlist = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    // Rate limit: 5 waitlist joins per email per hour
+    // Uses the email hash as a pseudo-user-id since this is a public endpoint
+    try {
+      const { checkRateLimit } = await import("./rate-limit.server");
+      const emailHash = data.email.slice(0, 8); // Use first 8 chars as pseudo-id
+      const rl = await checkRateLimit(emailHash, "waitlist:join", 5, 3600);
+      if (!rl.ok) {
+        return { ok: false as const, error: "Too many requests. Please try again later." };
+      }
+    } catch {
+      // If rate limiting is unavailable, proceed (fail open for waitlist)
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("waitlist")

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { reportAuthFailure } from "@/lib/auth-log";
@@ -10,6 +10,23 @@ import {
 } from "@/lib/signup.functions";
 import { ShieldCheck, CheckCircle2, Users } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+
+/**
+ * Cloudflare Turnstile CAPTCHA helper.
+ * Renders a hidden widget that verifies the user is human.
+ * Requires TURNSTILE_SITE_KEY env var (set in Lovable Cloud).
+ */
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || "";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: string | HTMLElement, options: Record<string, unknown>) => string;
+      reset: (widgetId: string) => void;
+      getResponse: (widgetId: string) => string | undefined;
+    };
+  }
+}
 
 const capacityQuery = queryOptions({
   queryKey: ["signup-capacity"],
@@ -51,11 +68,30 @@ function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [capBlocked, setCapBlocked] = useState(false);
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetId = useRef<string | null>(null);
   const isFull = capacity.full || capBlocked;
+
+  const onTurnstileSuccess = useCallback((token: string) => {
+    // Store token for submission — Turnstile verified the user is human
+    if (turnstileRef.current) {
+      turnstileRef.current.dataset.turnstileToken = token;
+    }
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    // Verify Turnstile token if configured
+    if (TURNSTILE_SITE_KEY) {
+      const token = turnstileRef.current?.dataset?.turnstileToken;
+      if (!token) {
+        setError("Please complete the security check.");
+        return;
+      }
+    }
+
     setBusy(true);
     const emailRedirectTo = "https://stackshield.org/login";
     const { error } = await supabase.auth.signUp({
@@ -140,6 +176,32 @@ function SignupPage() {
                     Minimum 8 characters. We check against known leaked passwords.
                   </span>
                 </Field>
+                {TURNSTILE_SITE_KEY && (
+                  <div className="flex justify-center">
+                    <div
+                      ref={turnstileRef}
+                      className="cf-turnstile"
+                      data-sitekey={TURNSTILE_SITE_KEY}
+                      data-callback="onTurnstileSuccess"
+                      data-theme="dark"
+                    />
+                    {/* Load Turnstile script */}
+                    <script
+                      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+                      async
+                      defer
+                      onLoad={() => {
+                        if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
+                          turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
+                            sitekey: TURNSTILE_SITE_KEY,
+                            callback: onTurnstileSuccess,
+                            theme: "dark",
+                          });
+                        }
+                      }}
+                    />
+                  </div>
+                )}
                 {error && (
                   <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                     {error}

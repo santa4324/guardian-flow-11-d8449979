@@ -37,18 +37,72 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+/** Add security headers to every response. */
+function addSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+
+  // Prevent clickjacking
+  headers.set("X-Frame-Options", "DENY");
+
+  // Prevent MIME sniffing
+  headers.set("X-Content-Type-Options", "nosniff");
+
+  // XSS protection (legacy browsers)
+  headers.set("X-XSS-Protection", "1; mode=block");
+
+  // Referrer policy — don't leak auth URLs
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+
+  // Permissions policy — disable unnecessary browser features
+  headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=()"
+  );
+
+  // HSTS — force HTTPS for 1 year (include subdomains)
+  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+
+  // Content Security Policy — restrict resource loading
+  // Adjust if you add external scripts/styles
+  headers.set(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.polar.sh",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "img-src 'self' data: https:",
+      "connect-src 'self' https://*.supabase.co https://api.vercel.com https://api.github.com https://ollama.com https://api.polar.sh",
+      "frame-src 'self' https://js.stripe.com https://checkout.polar.sh",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join(": ")
+  );
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const secured = addSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      return secured;
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return addSecurityHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        })
+      );
     }
   },
 };
