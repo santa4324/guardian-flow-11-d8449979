@@ -224,6 +224,39 @@ export type Database = {
         }
         Relationships: []
       }
+      oauth_states: {
+        Row: {
+          code_verifier: string | null
+          created_at: string
+          expires_at: string
+          provider: string
+          redirect_path: string | null
+          state: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          code_verifier?: string | null
+          created_at?: string
+          expires_at?: string
+          provider: string
+          redirect_path?: string | null
+          state: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_verifier?: string | null
+          created_at?: string
+          expires_at?: string
+          provider?: string
+          redirect_path?: string | null
+          state?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           connected_projects_count: number
@@ -257,6 +290,51 @@ export type Database = {
           report_brand_name?: string | null
           report_logo_url?: string | null
           username?: string | null
+        }
+        Relationships: []
+      }
+      provider_oauth_connections: {
+        Row: {
+          access_token_enc: string
+          account_label: string | null
+          created_at: string
+          expires_at: string | null
+          external_id: string | null
+          id: string
+          metadata: Json
+          provider: string
+          refresh_token_enc: string | null
+          scope: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token_enc: string
+          account_label?: string | null
+          created_at?: string
+          expires_at?: string | null
+          external_id?: string | null
+          id?: string
+          metadata?: Json
+          provider: string
+          refresh_token_enc?: string | null
+          scope?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token_enc?: string
+          account_label?: string | null
+          created_at?: string
+          expires_at?: string | null
+          external_id?: string | null
+          id?: string
+          metadata?: Json
+          provider?: string
+          refresh_token_enc?: string | null
+          scope?: string | null
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -485,6 +563,7 @@ export type Database = {
         }
         Returns: number
       }
+      purge_expired_oauth_states: { Args: never; Returns: undefined }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
