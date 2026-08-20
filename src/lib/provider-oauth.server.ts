@@ -216,7 +216,7 @@ async function exchangeVercel(code: string, redirectUri: string): Promise<TokenS
         redirect_uri: redirectUri,
       }).toString(),
     },
-    TIMEOUT_MS.vercel ?? 15000,
+    TIMEOUT_MS.vercel,
     "Vercel sign-in",
   );
   if (!r.ok) throw new Error(`Vercel rejected the sign-in (${r.status}).`);
