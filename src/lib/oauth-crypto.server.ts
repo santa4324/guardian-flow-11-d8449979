@@ -4,15 +4,14 @@
  * Server-only. Never import from a route component or *.functions.ts module
  * scope — it reads secrets from process.env.
  *
- * Key: OAUTH_TOKEN_ENCRYPTION_KEY, falling back to BYOK_ENCRYPTION_KEY so a
- * single configured secret covers both stores. Fails loudly when unset — we
- * never persist a token in plaintext.
+ * Key: OAUTH_TOKEN_ENCRYPTION_KEY — a dedicated secret, independent of
+ * BYOK_ENCRYPTION_KEY, so rotating one store never breaks the other.
+ * Fails loudly when unset — we never persist a token in plaintext.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 
 function key(): Buffer {
-  const secret =
-    process.env["OAUTH_TOKEN_ENCRYPTION_KEY"] || process.env["BYOK_ENCRYPTION_KEY"];
+  const secret = process.env["OAUTH_TOKEN_ENCRYPTION_KEY"];
   if (!secret || secret.length < 16) {
     throw new Error("OAUTH_TOKEN_ENCRYPTION_KEY is not configured");
   }
