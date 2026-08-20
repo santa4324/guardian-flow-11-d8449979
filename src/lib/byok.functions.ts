@@ -233,7 +233,18 @@ export const saveApiKey = createServerFn({ method: "POST" })
       last4,
       model: data.model,
     });
-    if (error) return { ok: false as const, error: error.message };
+    if (error) {
+      logWarn(
+        { event: "audit.provider.connect_failed", endpoint: "saveApiKey", userId: context.userId },
+        { provider: data.provider, at: new Date().toISOString() },
+      );
+      return { ok: false as const, error: error.message };
+    }
+    // Audit trail: provider connected (no key material logged).
+    logInfo(
+      { event: "audit.provider.connected", endpoint: "saveApiKey", userId: context.userId },
+      { action: "provider_connect", provider: data.provider, model: data.model, at: new Date().toISOString() },
+    );
     return { ok: true as const, provider: data.provider, last4, model: data.model };
   });
 
