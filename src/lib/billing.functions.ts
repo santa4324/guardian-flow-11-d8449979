@@ -32,8 +32,24 @@ export const mockUpgrade = createServerFn({ method: "POST" })
         status: "active",
         current_period_end: periodEnd.toISOString(),
       });
-    if (error) return { ok: false as const, error: error.message };
+    if (error) {
+      logWarn(
+        { event: "audit.plan.change_failed", endpoint: "mockUpgrade", userId: context.userId },
+        { action: "plan_change", requestedPlan: data.plan, at: new Date().toISOString() },
+      );
+      return { ok: false as const, error: error.message };
+    }
     await supabaseAdmin.from("profiles").update({ plan: data.plan }).eq("id", context.userId);
+    // Audit trail: admin-initiated plan change.
+    logInfo(
+      { event: "audit.plan.changed", endpoint: "mockUpgrade", userId: context.userId },
+      {
+        action: "plan_change",
+        plan: data.plan,
+        currentPeriodEnd: periodEnd.toISOString(),
+        at: new Date().toISOString(),
+      },
+    );
     return { ok: true as const, plan: data.plan, current_period_end: periodEnd.toISOString() };
   });
 
