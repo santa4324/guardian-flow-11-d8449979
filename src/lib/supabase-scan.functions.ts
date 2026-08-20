@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { withOpLog } from "./observability";
+import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -43,7 +43,13 @@ const ConnInput = z.object({
  * in memory for this invocation only and never persisted here.
  */
 async function resolveSupabaseToken(userId: string, pasted?: string): Promise<string> {
-  if (pasted) return pasted;
+  if (pasted) {
+    logInfo(
+      { event: "audit.scan.credential", endpoint: "scanSupabase", userId },
+      { provider: "supabase", source: "pasted_pat", at: new Date().toISOString() },
+    );
+    return pasted;
+  }
   const { getValidAccessToken } = await import("./provider-oauth.server");
   const token = await getValidAccessToken(userId, "supabase");
   if (!token) {
@@ -51,6 +57,10 @@ async function resolveSupabaseToken(userId: string, pasted?: string): Promise<st
       "No Supabase connection found. Connect Supabase with secure sign-in, or paste an access token.",
     );
   }
+  logInfo(
+    { event: "audit.scan.credential", endpoint: "scanSupabase", userId },
+    { provider: "supabase", source: "oauth", at: new Date().toISOString() },
+  );
   return token;
 }
 
