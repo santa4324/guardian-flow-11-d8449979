@@ -30,8 +30,8 @@ type ProviderConfig = {
 
 export function providerConfig(provider: OAuthProvider): ProviderConfig {
   if (provider === "supabase") {
-    const clientId = process.env["SUPABASE_OAUTH_CLIENT_ID"];
-    const clientSecret = process.env["SUPABASE_OAUTH_CLIENT_SECRET"];
+    const clientId = process.env["SB_OAUTH_CLIENT_ID"];
+    const clientSecret = process.env["SB_OAUTH_CLIENT_SECRET"];
     return {
       clientId,
       clientSecret,
