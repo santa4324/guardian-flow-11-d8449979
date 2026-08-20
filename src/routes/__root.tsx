@@ -85,6 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
       { name: "description", content: "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping." },
       { name: "author", content: "StackShield" },
+      { name: "google-site-verification", content: "PljdtsLvVUBwq5MkCk5iURdyzU4H_zg9W8iwyj5sAwU" },
       { property: "og:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
       { property: "og:description", content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship. Connect Supabase, GitHub, or Vercel." },
       { property: "og:type", content: "website" },
