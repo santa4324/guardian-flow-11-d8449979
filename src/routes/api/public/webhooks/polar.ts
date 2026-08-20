@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { logError, logInfo, logWarn } from "@/lib/observability";
+
+const ENDPOINT = "/api/public/webhooks/polar";
+
 // Polar sends Standard Webhooks headers (webhook-id, webhook-timestamp, webhook-signature).
 // We verify with POLAR_WEBHOOK_SECRET, then upsert subscription state in our DB.
 export const Route = createFileRoute("/api/public/webhooks/polar")({
@@ -12,7 +16,7 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         // sandbox secret only if the production one isn't configured.
         const secret = process.env.POLAR_WEBHOOK_SECRET ?? process.env.POLAR_WEBHOOK_SECRET_SANDBOX;
         if (!secret) {
-          console.error("[polar-webhook] webhook secret not configured");
+          logError({ event: "polar.webhook.misconfigured", endpoint: ENDPOINT }, new Error("POLAR_WEBHOOK_SECRET not configured"));
           return new Response("Server not configured", { status: 500 });
         }
 
@@ -35,7 +39,7 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
             "webhook-signature": webhookSignature,
           });
         } catch (err) {
-          console.error("[polar-webhook] signature verification failed", err);
+          logWarn({ event: "polar.webhook.signature_invalid", endpoint: ENDPOINT }, { reason: err instanceof Error ? err.message : String(err) });
           return new Response("Invalid signature", { status: 401 });
         }
 
@@ -58,10 +62,10 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
             .insert({ provider: "polar", event_id: webhookId, event_type: type });
           if (dupError) {
             if ((dupError as any).code === "23505") {
-              console.log("[polar-webhook] duplicate delivery ignored", webhookId, type);
+              logInfo({ event: "polar.webhook.duplicate_ignored", endpoint: ENDPOINT }, { eventType: type });
               return new Response("ok (duplicate)");
             }
-            console.error("[polar-webhook] idempotency insert failed", dupError);
+            logError({ event: "polar.webhook.idempotency_failed", endpoint: ENDPOINT }, dupError, { eventType: type });
             // Fail closed: without a dedupe record we could double-apply on retry.
             return new Response("Idempotency store unavailable", { status: 500 });
           }
@@ -91,7 +95,7 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
               const userId: string | undefined =
                 data?.metadata?.user_id ?? data?.customer?.external_id ?? data?.custom_field_data?.user_id;
               if (!userId) {
-                console.warn("[polar-webhook] no user_id for", type, data?.id);
+                logWarn({ event: "polar.webhook.missing_user", endpoint: ENDPOINT }, { eventType: type });
                 return new Response("ok");
               }
               const productId: string | undefined = data?.product_id ?? data?.product?.id;
@@ -159,7 +163,7 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
               break;
           }
         } catch (err) {
-          console.error("[polar-webhook] handler error", type, err);
+          logError({ event: "polar.webhook.handler_error", endpoint: ENDPOINT }, err, { eventType: type });
           // Still 200 so Polar doesn't hammer us; we've logged for debugging.
         }
 
