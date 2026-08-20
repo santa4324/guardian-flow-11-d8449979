@@ -13,6 +13,10 @@ export const mockUpgrade = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!(await isAdmin(context.supabase, context.userId))) {
+      logWarn(
+        { event: "audit.plan.change_denied", endpoint: "mockUpgrade", userId: context.userId },
+        { action: "plan_change", requestedPlan: data.plan, at: new Date().toISOString() },
+      );
       return { ok: false as const, error: "Only the owner account can switch plans directly. Please upgrade or downgrade through checkout." };
     }
     const periodEnd = new Date();
