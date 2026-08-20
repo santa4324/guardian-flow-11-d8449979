@@ -4,6 +4,7 @@ import { parseEmailWebhookPayload } from '@lovable.dev/email-js'
 import { WebhookError, verifyWebhookRequest } from '@lovable.dev/webhooks-js'
 import { createClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
+import { logError, logInfo, logWarn } from '@/lib/observability'
 import { SignupEmail } from '@/lib/email-templates/signup'
 import { InviteEmail } from '@/lib/email-templates/invite'
 import { MagicLinkEmail } from '@/lib/email-templates/magic-link'
@@ -51,7 +52,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         const apiKey = process.env.LOVABLE_API_KEY
 
         if (!apiKey) {
-          console.error('LOVABLE_API_KEY not configured')
+          logError({ event: 'email.auth.webhook.misconfigured', endpoint: '/lovable/email/auth/webhook' }, new Error('LOVABLE_API_KEY not configured'))
           return Response.json(
             { error: 'Server configuration error' },
             { status: 500 }
@@ -76,14 +77,14 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               case 'missing_timestamp':
               case 'invalid_timestamp':
               case 'stale_timestamp':
-                console.error('Invalid webhook signature', { error: error.message })
+                logWarn({ event: 'email.auth.webhook.invalid_signature', endpoint: '/lovable/email/auth/webhook', code: error.code, reason: error.message })
                 return Response.json(
                   { error: 'Invalid signature' },
                   { status: 401 }
                 )
               case 'invalid_payload':
               case 'invalid_json':
-                console.error('Invalid webhook payload', { error: error.message })
+                logWarn({ event: 'email.auth.webhook.invalid_payload', endpoint: '/lovable/email/auth/webhook', code: error.code, reason: error.message })
                 return Response.json(
                   { error: 'Invalid webhook payload' },
                   { status: 400 }
@@ -91,7 +92,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
             }
           }
 
-          console.error('Webhook verification failed', { error })
+          logError({ event: 'email.auth.webhook.verification_failed', endpoint: '/lovable/email/auth/webhook' }, error)
           return Response.json(
             { error: 'Invalid webhook payload' },
             { status: 400 }
@@ -99,7 +100,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         }
 
         if (!run_id) {
-          console.error('Webhook payload missing run_id')
+          logWarn({ event: 'email.auth.webhook.missing_run_id', endpoint: '/lovable/email/auth/webhook' })
           return Response.json(
             { error: 'Invalid webhook payload' },
             { status: 400 }
@@ -107,7 +108,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         }
 
         if (payload.version !== '1') {
-          console.error('Unsupported payload version', { version: payload.version, run_id })
+          logWarn({ event: 'email.auth.webhook.unsupported_version', endpoint: '/lovable/email/auth/webhook', version: payload.version, requestId: run_id })
           return Response.json(
             { error: `Unsupported payload version: ${payload.version}` },
             { status: 400 }
@@ -117,15 +118,17 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         // The email action type is in payload.data.action_type (e.g., "signup", "recovery")
         // payload.type is the hook event type ("auth")
         const emailType = payload.data.action_type
-        console.log('Received auth event', {
+        logInfo({
+          event: 'email.auth.webhook.received',
+          endpoint: '/lovable/email/auth/webhook',
+          requestId: run_id,
           emailType,
           email_redacted: redactEmail(payload.data.email),
-          run_id,
         })
 
         const EmailTemplate = EMAIL_TEMPLATES[emailType]
         if (!EmailTemplate) {
-          console.error('Unknown email type', { emailType, run_id })
+          logWarn({ event: 'email.auth.webhook.unknown_type', endpoint: '/lovable/email/auth/webhook', requestId: run_id, emailType })
           return Response.json(
             { error: `Unknown email type: ${emailType}` },
             { status: 400 }
@@ -154,7 +157,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
         if (!supabaseUrl || !supabaseServiceKey) {
-          console.error('Missing Supabase environment variables')
+          logError({ event: 'email.auth.webhook.misconfigured', endpoint: '/lovable/email/auth/webhook', requestId: run_id }, new Error('Missing Supabase environment variables'))
           return Response.json(
             { error: 'Server configuration error' },
             { status: 500 }
@@ -190,7 +193,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
         })
 
         if (enqueueError) {
-          console.error('Failed to enqueue auth email', { error: enqueueError, run_id, emailType })
+          logError({ event: 'email.auth.webhook.enqueue_failed', endpoint: '/lovable/email/auth/webhook', requestId: run_id, emailType }, enqueueError)
           await supabase.from('email_send_log').insert({
             message_id: messageId,
             template_name: emailType,
@@ -204,10 +207,12 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           )
         }
 
-        console.log('Auth email enqueued', {
+        logInfo({
+          event: 'email.auth.webhook.enqueued',
+          endpoint: '/lovable/email/auth/webhook',
+          requestId: run_id,
           emailType,
           email_redacted: redactEmail(payload.data.email),
-          run_id,
         })
 
         return Response.json({ success: true, queued: true })

@@ -1,6 +1,7 @@
 import { sendLovableEmail } from '@lovable.dev/email-js'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
+import { logError, logWarn } from '@/lib/observability'
 
 const MAX_RETRIES = 5
 const DEFAULT_BATCH_SIZE = 10
@@ -56,7 +57,7 @@ async function moveToDlq(
     payload,
   })
   if (error) {
-    console.error('Failed to move message to DLQ', { queue, msg_id: msg.msg_id, reason, error })
+    logError({ event: 'email.queue.dlq_move_failed', endpoint: '/lovable/email/queue/process', queue, msg_id: msg.msg_id, reason }, error)
   }
 }
 
@@ -69,7 +70,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
         const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
         if (!apiKey || !supabaseUrl || !supabaseServiceKey) {
-          console.error('Missing required environment variables')
+          logError({ event: 'email.queue.misconfigured', endpoint: '/lovable/email/queue/process' }, new Error('Missing required environment variables'))
           return Response.json(
             { error: 'Server configuration error' },
             { status: 500 }
@@ -118,7 +119,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
           })
 
           if (readError) {
-            console.error('Failed to read email batch', { queue, error: readError })
+            logError({ event: 'email.queue.read_failed', endpoint: '/lovable/email/queue/process', queue }, readError)
             continue
           }
 
@@ -145,10 +146,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               .eq('status', 'failed')
 
             if (failedRowsError) {
-              console.error('Failed to load failed-attempt counters', {
-                queue,
-                error: failedRowsError,
-              })
+              logError({ event: 'email.queue.counter_load_failed', endpoint: '/lovable/email/queue/process', queue }, failedRowsError)
             } else {
               for (const row of failedRows ?? []) {
                 const messageId = row?.message_id
@@ -177,7 +175,9 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               const ageMs = Date.now() - new Date(queuedAt).getTime()
               const maxAgeMs = ttlMinutes[queue] * 60 * 1000
               if (ageMs > maxAgeMs) {
-                console.warn('Email expired (TTL exceeded)', {
+                logWarn({
+                  event: 'email.queue.expired',
+                  endpoint: '/lovable/email/queue/process',
                   queue,
                   msg_id: msg.msg_id,
                   queued_at: queuedAt,
@@ -204,7 +204,9 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                 .maybeSingle()
 
               if (alreadySent) {
-                console.warn('Skipping duplicate send (already sent)', {
+                logWarn({
+                  event: 'email.queue.duplicate_skipped',
+                  endpoint: '/lovable/email/queue/process',
                   queue,
                   msg_id: msg.msg_id,
                   message_id: payload.message_id,
@@ -214,7 +216,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                   message_id: msg.msg_id,
                 })
                 if (dupDelError) {
-                  console.error('Failed to delete duplicate message from queue', { queue, msg_id: msg.msg_id, error: dupDelError })
+                  logError({ event: 'email.queue.delete_duplicate_failed', endpoint: '/lovable/email/queue/process', queue, msg_id: msg.msg_id }, dupDelError)
                 }
                 continue
               }
@@ -253,18 +255,19 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                 message_id: msg.msg_id,
               })
               if (delError) {
-                console.error('Failed to delete sent message from queue', { queue, msg_id: msg.msg_id, error: delError })
+                logError({ event: 'email.queue.delete_sent_failed', endpoint: '/lovable/email/queue/process', queue, msg_id: msg.msg_id }, delError)
               }
               totalProcessed++
             } catch (error) {
               const errorMsg = error instanceof Error ? error.message : String(error)
-              console.error('Email send failed', {
+              logError({
+                event: 'email.queue.send_failed',
+                endpoint: '/lovable/email/queue/process',
                 queue,
                 msg_id: msg.msg_id,
                 read_ct: msg.read_ct,
                 failed_attempts: failedAttempts,
-                error: errorMsg,
-              })
+              }, error)
 
               if (isRateLimited(error)) {
                 await supabase.from('email_send_log').insert({
