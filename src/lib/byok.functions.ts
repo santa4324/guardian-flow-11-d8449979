@@ -316,5 +316,10 @@ export const deleteApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await context.supabase.from("api_keys").delete().eq("user_id", context.userId);
+    // Audit trail: provider disconnected (stored key destroyed).
+    logInfo(
+      { event: "audit.provider.disconnected", endpoint: "deleteApiKey", userId: context.userId },
+      { action: "provider_disconnect", at: new Date().toISOString() },
+    );
     return { ok: true as const };
   });
