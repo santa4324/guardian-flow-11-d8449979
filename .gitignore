@@ -16,10 +16,9 @@ dist-ssr
 .nitro
 *.local
 
-# Environment variables — NEVER commit secrets
-.env
-.env.*
-!.env.example
+# Lovable requires .env in git for deployment
+# Only keep sensitive secrets (service_role keys) out of the repo
+!.env
 
 # Wrangler / Cloudflare
 .wrangler/
