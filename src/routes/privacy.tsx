@@ -86,6 +86,16 @@ function PrivacyPage() {
         necessary to operate the Service. No method of transmission or storage is 100% secure, and we
         cannot guarantee absolute security.
       </p>
+      <p>
+        <strong>Scoped access.</strong> Where a provider supports it, we connect through that
+        provider's own sign-in (OAuth) instead of asking you to paste a personal access token. In
+        that model we hold only a <strong>short-lived access token</strong> and an encrypted refresh
+        token, scoped to the organisation or project you approve at consent time — not account-wide
+        access. Tokens are refreshed server-side, are never sent to your browser, and disconnecting
+        from StackShield <strong>revokes the grant with the provider</strong> before we delete our
+        copy. Pasted personal access tokens remain supported during migration and are deleted as
+        soon as you reconnect with secure sign-in.
+      </p>
 
       <h2>4. Who we share data with</h2>
       <p>

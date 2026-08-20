@@ -28,6 +28,7 @@ import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/s
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedSettingsApiKeyRouteImport } from './routes/_authenticated/settings/api-key'
 import { Route as ApiPublicLoadtestScanRouteImport } from './routes/api/public/loadtest/scan'
+import { Route as ApiPublicOauthCallbackRouteImport } from './routes/api/public/oauth/callback'
 import { Route as ApiPublicWebhooksPolarRouteImport } from './routes/api/public/webhooks/polar'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -129,6 +130,11 @@ const ApiPublicLoadtestScanRoute = ApiPublicLoadtestScanRouteImport.update({
   path: '/api/public/loadtest/scan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOauthCallbackRoute = ApiPublicOauthCallbackRouteImport.update({
+  id: '/api/public/oauth/callback',
+  path: '/api/public/oauth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksPolarRoute = ApiPublicWebhooksPolarRouteImport.update({
   id: '/api/public/webhooks/polar',
   path: '/api/public/webhooks/polar',
@@ -170,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
+  '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByTo {
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
+  '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -220,6 +228,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
+  '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -246,6 +255,7 @@ export interface FileRouteTypes {
     | '/settings/account'
     | '/settings/api-key'
     | '/api/public/loadtest/scan'
+    | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -270,6 +280,7 @@ export interface FileRouteTypes {
     | '/settings/account'
     | '/settings/api-key'
     | '/api/public/loadtest/scan'
+    | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -295,6 +306,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/api-key'
     | '/api/public/loadtest/scan'
+    | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -317,6 +329,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   ApiPublicLoadtestScanRoute: typeof ApiPublicLoadtestScanRoute
+  ApiPublicOauthCallbackRoute: typeof ApiPublicOauthCallbackRoute
   ApiPublicWebhooksPolarRoute: typeof ApiPublicWebhooksPolarRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -458,6 +471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLoadtestScanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/oauth/callback': {
+      id: '/api/public/oauth/callback'
+      path: '/api/public/oauth/callback'
+      fullPath: '/api/public/oauth/callback'
+      preLoaderRoute: typeof ApiPublicOauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/polar': {
       id: '/api/public/webhooks/polar'
       path: '/api/public/webhooks/polar'
@@ -522,6 +542,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   ApiPublicLoadtestScanRoute: ApiPublicLoadtestScanRoute,
+  ApiPublicOauthCallbackRoute: ApiPublicOauthCallbackRoute,
   ApiPublicWebhooksPolarRoute: ApiPublicWebhooksPolarRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
