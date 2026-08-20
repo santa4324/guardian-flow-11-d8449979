@@ -11,6 +11,68 @@
  * of *.functions.ts files.
  */
 
+/* ------------------------------------------------------------------ */
+/*  SSRF protection — block requests to internal/private IPs            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Returns true if the URL points to a private/internal network.
+ * Blocks: localhost, loopback, link-local, RFC1918, cloud metadata endpoints.
+ */
+function isInternalUrl(urlStr: string): boolean {
+  try {
+    const url = new URL(urlStr);
+    const hostname = url.hostname.toLowerCase();
+
+    // Block localhost variants
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "[::1]" ||
+      hostname === "0.0.0.0"
+    ) {
+      return true;
+    }
+
+    // Block cloud metadata endpoints (AWS, GCP, Azure, etc.)
+    if (
+      hostname === "169.254.169.254" ||
+      hostname === "metadata.google.internal" ||
+      hostname === "169.254.170.2" || // Azure
+      hostname === "fd00::ec2" // AWS IPv6
+    ) {
+      return true;
+    }
+
+    // Block RFC1918 private ranges
+    const ipMatch = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (ipMatch) {
+      const [, a, b] = ipMatch.map(Number);
+      if (a === 10) return true; // 10.0.0.0/8
+      if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+      if (a === 192 && b === 168) return true; // 192.168.0.0/16
+      if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local)
+    }
+
+    // Block non-HTTP/HTTPS protocols
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return true;
+    }
+
+    return false;
+  } catch {
+    // Invalid URL — block it
+    return true;
+  }
+}
+
+/** Throw if the URL targets an internal network. */
+function assertNotInternal(url: string): void {
+  if (isInternalUrl(url)) {
+    throw new Error("Request blocked: target URL points to an internal or private network.");
+  }
+}
+
 export class FetchTimeoutError extends Error {
   readonly timeoutMs: number;
   readonly label: string;
@@ -62,6 +124,9 @@ export async function fetchWithTimeout(
   ms: number = 10_000,
   label = "The upstream service",
 ): Promise<Response> {
+  // SSRF protection: block requests to internal/private networks
+  assertNotInternal(url);
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
