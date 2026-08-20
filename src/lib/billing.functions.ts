@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { isAdmin } from "./roles";
+import { logInfo, logWarn } from "./observability";
 
 // Owner-only plan switcher. Regular users cannot change plans here — they must
 // go through real checkout / cancellation. Only admin accounts (per
