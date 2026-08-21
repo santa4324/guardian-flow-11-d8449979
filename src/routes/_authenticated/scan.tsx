@@ -684,10 +684,14 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
   const start = useServerFn(startProviderOAuth);
   const disconnect = useServerFn(disconnectProvider);
   const [state, setState] = useState<
-    { status: "loading" } | { status: "ready"; available: boolean; connected: boolean } | { status: "error" }
+    | { status: "loading" }
+    | { status: "ready"; available: boolean; connected: boolean }
+    | { status: "error" }
   >({ status: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [disconnected, setDisconnected] = useState(false);
+  const [revokeUrl, setRevokeUrl] = useState<string | null>(null);
 
   const load = async () => {
     try {
@@ -720,6 +724,24 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
       </div>
       <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{blurb}</p>
       {error && <p className="mt-2 text-[11px] text-destructive">{error}</p>}
+      {disconnected && revokeUrl && (
+        <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+          <p className="font-semibold">Wrong account?</p>
+          <p className="mt-1">
+            If you authorized the wrong account, go to your provider settings and
+            revoke the app access, then connect again:
+          </p>
+          <a
+            href={revokeUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:text-amber-100"
+          >
+            Revoke app on {provider === "github" ? "GitHub" : provider === "supabase" ? "Supabase" : "Vercel"}
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+      )}
       {state.connected ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary">
@@ -732,7 +754,12 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
               setBusy(true);
               setError(null);
               const r = await disconnect({ data: { provider } });
-              if (!r.ok) setError(r.error);
+              if (r.ok) {
+                setDisconnected(true);
+                setRevokeUrl((r as any).revokeUrl ?? null);
+              } else {
+                setError(r.error);
+              }
               setBusy(false);
               void load();
             }}
@@ -748,6 +775,8 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
           onClick={async () => {
             setBusy(true);
             setError(null);
+            setDisconnected(false);
+            setRevokeUrl(null);
             const r = await start({ data: { provider, redirectPath: "/scan" } });
             if (r.ok) {
               window.location.href = r.url;

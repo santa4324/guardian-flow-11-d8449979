@@ -88,7 +88,7 @@ export const listGithubRepos = createServerFn({ method: "GET" })
     // Fetch up to 100 repos (10 pages × 10 per page) — enough for most users.
     for (let i = 0; i < 10; i++) {
       const r = await fetchWithTimeout(
-        `https://api.github.com/user/repos?per_page=10&page=${page}&sort=updated&direction=desc`,
+        `https://api.github.com/user/repos?per_page=100&page=${page}&sort=updated&direction=desc&visibility=all`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -147,10 +147,20 @@ export const disconnectProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => ProviderInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { revokeAndDelete } = await import("./provider-oauth.server");
+    const { revokeAndDelete, providerConfig } = await import("./provider-oauth.server");
     try {
       await revokeAndDelete(context.userId, data.provider);
-      return { ok: true as const };
+      // After disconnecting, the user may need to revoke the app on the provider
+      // side too (especially if they authorized the wrong account).
+      let revokeUrl: string | null = null;
+      if (data.provider === "github") {
+        revokeUrl = "https://github.com/settings/apps";
+      } else if (data.provider === "supabase") {
+        revokeUrl = "https://supabase.com/dashboard/account/tokens";
+      } else if (data.provider === "vercel") {
+        revokeUrl = "https://vercel.com/account/tokens";
+      }
+      return { ok: true as const, revokeUrl };
     } catch (e: any) {
       return { ok: false as const, error: e?.message ?? "Could not disconnect." };
     }
