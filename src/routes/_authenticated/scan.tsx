@@ -44,6 +44,8 @@ import {
   getProviderConnections,
   startProviderOAuth,
   disconnectProvider,
+  listGithubRepos,
+  listSupabaseProjects,
 } from "@/lib/provider-oauth.functions";
 import { Link } from "@tanstack/react-router";
 import { UserMenu } from "@/components/sentinel/UserMenu";
@@ -775,7 +777,39 @@ function SupabaseCard({
 }) {
   const [token, setToken] = useState(value?.accessToken ?? "");
   const [ref, setRef] = useState(value?.projectRef ?? "");
+  const [oauthConnected, setOauthConnected] = useState<boolean | null>(null);
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [selectedProject, setSelectedProject] = useState("");
   const c = CONNECTORS[0];
+  const listProjectsFn = useServerFn(listSupabaseProjects);
+
+  // Check if Supabase OAuth is connected
+  useEffect(() => {
+    const check = async () => {
+      try {
+        const list = useServerFn(getProviderConnections);
+        const rows = await list();
+        const sb = rows.find((r: any) => r.provider === "supabase");
+        const connected = !!sb?.connected;
+        setOauthConnected(connected);
+        if (connected) {
+          setProjectsLoading(true);
+          try {
+            const { projects: fetched } = await listProjectsFn();
+            setProjects(fetched);
+          } catch {
+            setProjects([]);
+          }
+          setProjectsLoading(false);
+        }
+      } catch {
+        setOauthConnected(false);
+      }
+    };
+    void check();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (value) {
     return (
       <CardShell connector={c} connected onClear={onClear}>
@@ -787,6 +821,58 @@ function SupabaseCard({
       </CardShell>
     );
   }
+
+  // OAuth connected — show project picker
+  if (oauthConnected) {
+    return (
+      <CardShell connector={c} connected={false} onClear={onClear}>
+        <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Supabase connected — pick a project
+          </div>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            Choose which project to scan from your connected Supabase organisation.
+          </p>
+          {projectsLoading ? (
+            <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading projects…
+            </div>
+          ) : projects.length === 0 ? (
+            <p className="mt-3 text-[11px] text-destructive">
+              No projects found. Make sure your Supabase account owns at least one project.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              <div>
+                <FieldLabel>Select Project</FieldLabel>
+                <select
+                  value={selectedProject}
+                  onChange={(e) => setSelectedProject(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Choose a project…</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.id})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                disabled={!selectedProject}
+                onClick={() => onSave({ projectRef: selectedProject })}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+              >
+                <Zap className="h-3.5 w-3.5" /> Scan this project
+              </button>
+            </div>
+          )}
+        </div>
+      </CardShell>
+    );
+  }
+
+  // Not connected — show SecureSignIn + legacy form
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
@@ -860,7 +946,39 @@ function GithubCard({
 }) {
   const [repo, setRepo] = useState(value?.repo ?? "");
   const [token, setToken] = useState(value?.token ?? "");
+  const [oauthConnected, setOauthConnected] = useState<boolean | null>(null);
+  const [repos, setRepos] = useState<{ full_name: string; name: string; private: boolean }[]>([]);
+  const [reposLoading, setReposLoading] = useState(false);
+  const [selectedRepo, setSelectedRepo] = useState("");
   const c = CONNECTORS[1];
+  const listReposFn = useServerFn(listGithubRepos);
+
+  // Check if GitHub OAuth is connected
+  useEffect(() => {
+    const check = async () => {
+      try {
+        const list = useServerFn(getProviderConnections);
+        const rows = await list();
+        const gh = rows.find((r: any) => r.provider === "github");
+        const connected = !!gh?.connected;
+        setOauthConnected(connected);
+        if (connected) {
+          setReposLoading(true);
+          try {
+            const { repos: fetched } = await listReposFn();
+            setRepos(fetched);
+          } catch {
+            setRepos([]);
+          }
+          setReposLoading(false);
+        }
+      } catch {
+        setOauthConnected(false);
+      }
+    };
+    void check();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (value) {
     return (
       <CardShell connector={c} connected onClear={onClear}>
@@ -871,6 +989,58 @@ function GithubCard({
       </CardShell>
     );
   }
+
+  // OAuth connected — show repo picker
+  if (oauthConnected) {
+    return (
+      <CardShell connector={c} connected={false} onClear={onClear}>
+        <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+            <CheckCircle2 className="h-3.5 w-3.5" /> GitHub connected — pick a repository
+          </div>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            Choose which repository to scan. Only repos the GitHub App has access to are shown.
+          </p>
+          {reposLoading ? (
+            <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading repositories…
+            </div>
+          ) : repos.length === 0 ? (
+            <p className="mt-3 text-[11px] text-destructive">
+              No repositories found. Make sure the GitHub App is installed on the repo you want to scan.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              <div>
+                <FieldLabel>Select Repository</FieldLabel>
+                <select
+                  value={selectedRepo}
+                  onChange={(e) => setSelectedRepo(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Choose a repository…</option>
+                  {repos.map((r) => (
+                    <option key={r.full_name} value={r.full_name}>
+                      {r.full_name} {r.private ? "(private)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                disabled={!selectedRepo}
+                onClick={() => onSave({ repo: selectedRepo, token: "" })}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+              >
+                <Zap className="h-3.5 w-3.5" /> Scan this repository
+              </button>
+            </div>
+          )}
+        </div>
+      </CardShell>
+    );
+  }
+
+  // Not connected — show SecureSignIn + legacy form
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn

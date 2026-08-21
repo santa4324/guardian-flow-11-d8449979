@@ -71,6 +71,77 @@ export const startProviderOAuth = createServerFn({ method: "POST" })
     }
   });
 
+/**
+ * Fetches the user's GitHub repositories using their OAuth token.
+ * Returns a list of { full_name, name, private } for the repo picker.
+ */
+export const listGithubRepos = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { getValidAccessToken } = await import("./provider-oauth.server");
+    const { fetchWithTimeout, TIMEOUT_MS } = await import("./fetch-timeout");
+    const token = await getValidAccessToken(context.userId, "github");
+    if (!token) return { repos: [] as { full_name: string; name: string; private: boolean }[] };
+
+    const repos: { full_name: string; name: string; private: boolean }[] = [];
+    let page = 1;
+    // Fetch up to 100 repos (10 pages × 10 per page) — enough for most users.
+    for (let i = 0; i < 10; i++) {
+      const r = await fetchWithTimeout(
+        `https://api.github.com/user/repos?per_page=10&page=${page}&sort=updated&direction=desc`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "User-Agent": "stackshield-scanner",
+          },
+        },
+        TIMEOUT_MS.github,
+        "GitHub",
+      );
+      if (!r.ok) break;
+      const data: any[] = await r.json();
+      if (data.length === 0) break;
+      for (const repo of data) {
+        repos.push({
+          full_name: repo.full_name,
+          name: repo.name,
+          private: repo.private,
+        });
+      }
+      if (data.length < 10) break;
+      page++;
+    }
+    return { repos };
+  });
+
+/**
+ * Fetches the user's Supabase projects using their OAuth token.
+ * Returns a list of { id, name } for the project picker.
+ */
+export const listSupabaseProjects = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { getValidAccessToken } = await import("./provider-oauth.server");
+    const { fetchWithTimeout, TIMEOUT_MS } = await import("./fetch-timeout");
+    const token = await getValidAccessToken(context.userId, "supabase");
+    if (!token) return { projects: [] as { id: string; name: string }[] };
+
+    const r = await fetchWithTimeout(
+      "https://api.supabase.com/v1/projects",
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+      TIMEOUT_MS.supabaseManagement,
+      "Supabase Management API",
+    );
+    if (!r.ok) return { projects: [] as { id: string; name: string }[] };
+    const data: any[] = await r.json();
+    return {
+      projects: data.map((p: any) => ({ id: p.id, name: p.name })),
+    };
+  });
+
 /** Revokes the grant with the provider, then removes our stored tokens. */
 export const disconnectProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
