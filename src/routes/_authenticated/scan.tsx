@@ -76,7 +76,7 @@ type Source = "supabase" | "github" | "vercel";
 type Step = "connect" | "scan" | "confirm" | "apply" | "receipt" | "verify";
 
 type SupabaseCreds = { accessToken?: string; projectRef: string };
-type GithubCreds = { token: string; repo: string };
+type GithubCreds = { token?: string; repo: string };
 type VercelCreds = { token: string; projectId: string; teamId: string };
 
 type Creds = {
@@ -1065,7 +1065,7 @@ function GithubCard({
               </div>
               <button
                 disabled={!selectedRepo}
-                onClick={() => onSave({ repo: selectedRepo, token: "" })}
+                onClick={() => onSave({ repo: selectedRepo })}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
               >
                 <Zap className="h-3.5 w-3.5" /> Scan this repository
