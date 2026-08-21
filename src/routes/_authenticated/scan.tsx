@@ -813,6 +813,11 @@ function SupabaseCard({
   const c = CONNECTORS[0];
   const listProjectsFn = useServerFn(listSupabaseProjects);
   const listConnectionsFn = useServerFn(getProviderConnections);
+  const disconnectFn = useServerFn(disconnectProvider);
+  const [dcBusy, setDcBusy] = useState(false);
+  const [dcError, setDcError] = useState<string | null>(null);
+  const [dcDisconnected, setDcDisconnected] = useState(false);
+  const [revokeUrl, setRevokeUrl] = useState<string | null>(null);
 
   // Check if Supabase OAuth is connected
   useEffect(() => {
@@ -867,9 +872,42 @@ function SupabaseCard({
     return (
       <CardShell connector={c} connected={false} onClear={onClear}>
         <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Supabase connected — pick a project
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Supabase connected — pick a project
+            </div>
+            <button
+              type="button"
+              disabled={dcBusy}
+              onClick={async () => {
+                setDcBusy(true);
+                setDcError(null);
+                const r = await disconnectFn({ data: { provider: "supabase" } });
+                if (r.ok) {
+                  setDcDisconnected(true);
+                  setRevokeUrl((r as any).revokeUrl ?? null);
+                } else {
+                  setDcError(r.error);
+                }
+                setDcBusy(false);
+                setOauthConnected(false);
+                setProjects([]);
+              }}
+              className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50 disabled:opacity-60"
+            >
+              {dcBusy ? "Disconnecting…" : "Disconnect & switch account"}
+            </button>
           </div>
+          {dcError && <p className="mt-2 text-[11px] text-destructive">{dcError}</p>}
+          {dcDisconnected && revokeUrl && (
+            <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+              <p className="font-semibold">Wrong account?</p>
+              <p className="mt-1">If you authorized the wrong account, go to Supabase settings and revoke the token, then connect again:</p>
+              <a href={revokeUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:text-amber-100">
+                Revoke token on Supabase <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          )}
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
             Choose which project to scan from your connected Supabase organisation.
           </p>
@@ -996,6 +1034,11 @@ function GithubCard({
   const c = CONNECTORS[1];
   const listReposFn = useServerFn(listGithubRepos);
   const listConnectionsFn = useServerFn(getProviderConnections);
+  const disconnectFn = useServerFn(disconnectProvider);
+  const [dcBusy, setDcBusy] = useState(false);
+  const [dcError, setDcError] = useState<string | null>(null);
+  const [dcDisconnected, setDcDisconnected] = useState(false);
+  const [revokeUrl, setRevokeUrl] = useState<string | null>(null);
 
   // Check if GitHub OAuth is connected
   useEffect(() => {
@@ -1049,9 +1092,42 @@ function GithubCard({
     return (
       <CardShell connector={c} connected={false} onClear={onClear}>
         <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-            <CheckCircle2 className="h-3.5 w-3.5" /> GitHub connected — pick a repository
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+              <CheckCircle2 className="h-3.5 w-3.5" /> GitHub connected — pick a repository
+            </div>
+            <button
+              type="button"
+              disabled={dcBusy}
+              onClick={async () => {
+                setDcBusy(true);
+                setDcError(null);
+                const r = await disconnectFn({ data: { provider: "github" } });
+                if (r.ok) {
+                  setDcDisconnected(true);
+                  setRevokeUrl((r as any).revokeUrl ?? null);
+                } else {
+                  setDcError(r.error);
+                }
+                setDcBusy(false);
+                setOauthConnected(false);
+                setRepos([]);
+              }}
+              className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50 disabled:opacity-60"
+            >
+              {dcBusy ? "Disconnecting…" : "Disconnect & switch account"}
+            </button>
           </div>
+          {dcError && <p className="mt-2 text-[11px] text-destructive">{dcError}</p>}
+          {dcDisconnected && revokeUrl && (
+            <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+              <p className="font-semibold">Wrong account?</p>
+              <p className="mt-1">If you authorized the wrong account, go to GitHub settings and revoke the app access, then connect again:</p>
+              <a href={revokeUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:text-amber-100">
+                Revoke app on GitHub <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          )}
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
             Choose which repository to scan. Only repos the GitHub App has access to are shown.
           </p>
