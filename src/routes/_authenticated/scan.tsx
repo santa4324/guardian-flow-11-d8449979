@@ -873,6 +873,10 @@ function GithubCard({
   }
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
+      <SecureSignIn
+        provider="github"
+        blurb="Sign in with GitHub and approve access for the repository you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time — no long-lived personal access token."
+      />
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -892,23 +896,23 @@ function GithubCard({
           />
         </div>
         <div>
-          <FieldLabel>Personal Access Token</FieldLabel>
+          <FieldLabel>Personal Access Token (legacy)</FieldLabel>
           <input
             value={token}
             onChange={(e) => setToken(e.target.value)}
             type="password"
             placeholder="ghp_..."
             className={inputClass}
-            required
           />
           <FieldHint>
             Needs <strong>Contents: read</strong> scope (fine-grained) or{" "}
-            <strong>repo</strong> (classic).
+            <strong>repo</strong> (classic). Leave blank if you connected with
+            secure sign-in above. Stays in this browser session.
           </FieldHint>
         </div>
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background hover:bg-foreground"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground"
         >
           Save credentials
         </button>

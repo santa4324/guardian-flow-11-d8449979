@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { withOpLog } from "./observability";
+import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -24,11 +24,40 @@ export type VercelFinding = {
   deploymentId?: string;
 };
 
+// Token is OPTIONAL: when omitted, the scan uses the user's scoped
+// Vercel OAuth connection (short-lived, auto-refreshed, revocable). Pasting a
+// personal access token is the legacy path kept during migration.
 const Input = z.object({
-  token: z.string().min(10),
+  token: z.string().min(10).optional(),
   projectId: z.string().min(1),
   teamId: z.string().optional(),
 });
+
+/**
+ * Prefers the user's scoped OAuth connection over a pasted PAT. Tokens are held
+ * in memory for this invocation only and never persisted here.
+ */
+async function resolveVercelToken(userId: string, pasted?: string): Promise<string> {
+  if (pasted) {
+    logInfo(
+      { event: "audit.scan.credential", endpoint: "scanVercel", userId },
+      { provider: "vercel", source: "pasted_pat", at: new Date().toISOString() },
+    );
+    return pasted;
+  }
+  const { getValidAccessToken } = await import("./provider-oauth.server");
+  const token = await getValidAccessToken(userId, "vercel");
+  if (!token) {
+    throw new Error(
+      "No Vercel connection found. Connect Vercel with secure sign-in, or paste an access token.",
+    );
+  }
+  logInfo(
+    { event: "audit.scan.credential", endpoint: "scanVercel", userId },
+    { provider: "vercel", source: "oauth", at: new Date().toISOString() },
+  );
+  return token;
+}
 
 // Names that look like secrets even if exposed as public
 const SECRET_NAME = /(SECRET|TOKEN|PASSWORD|PRIVATE|API_KEY|SERVICE_ROLE)/i;
@@ -54,10 +83,12 @@ export const scanVercel = createServerFn({ method: "POST" })
       );
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
+      const token = await resolveVercelToken(context.userId, data.token);
+
       const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env${teamQs(data.teamId)}`;
       const r = await fetchWithTimeout(
         url,
-        { headers: { Authorization: `Bearer ${data.token}` } },
+        { headers: { Authorization: `Bearer ${token}` } },
         TIMEOUT_MS.vercel,
         "The Vercel API",
       );
@@ -133,7 +164,7 @@ export const scanVercel = createServerFn({ method: "POST" })
           (data.teamId ? `&teamId=${encodeURIComponent(data.teamId)}` : "");
         const dr = await fetchWithTimeout(
           depUrl,
-          { headers: { Authorization: `Bearer ${data.token}` } },
+          { headers: { Authorization: `Bearer ${token}` } },
           TIMEOUT_MS.vercel,
           "The Vercel API",
         );
@@ -180,7 +211,7 @@ export const scanVercel = createServerFn({ method: "POST" })
         const projUrl = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}${teamQs(data.teamId)}`;
         const pr = await fetchWithTimeout(
           projUrl,
-          { headers: { Authorization: `Bearer ${data.token}` } },
+          { headers: { Authorization: `Bearer ${token}` } },
           TIMEOUT_MS.vercel,
           "The Vercel API",
         );
@@ -280,7 +311,7 @@ export const scanVercel = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------------ */
 
 const ApplyInput = z.object({
-  token: z.string().min(10),
+  token: z.string().min(10).optional(),
   projectId: z.string().min(1),
   teamId: z.string().optional(),
   envId: z.string().min(1),
@@ -294,6 +325,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
     const run = async (): Promise<{ ok: true } | { ok: false; error: string }> => {
+      const token = await resolveVercelToken(context.userId, data.token);
       if (data.action === "advisory") {
         return { ok: true };
       }
@@ -301,7 +333,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}${teamQs(data.teamId)}`;
         const r = await fetchWithTimeout(
           url,
-          { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } },
+          { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
           TIMEOUT_MS.vercelWrite,
           "The Vercel API",
         );
@@ -312,7 +344,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       if (data.action === "delete_env") {
         const r = await fetchWithTimeout(
           base,
-          { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } },
+          { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
           TIMEOUT_MS.vercelWrite,
           "The Vercel API",
         );
@@ -323,7 +355,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       if (newTargets.length === 0) {
         const r = await fetchWithTimeout(
           base,
-          { method: "DELETE", headers: { Authorization: `Bearer ${data.token}` } },
+          { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
           TIMEOUT_MS.vercelWrite,
           "The Vercel API",
         );
@@ -334,7 +366,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         base,
         {
           method: "PATCH",
-          headers: { Authorization: `Bearer ${data.token}`, "Content-Type": "application/json" },
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
           body: JSON.stringify({ target: newTargets }),
         },
         TIMEOUT_MS.vercelWrite,

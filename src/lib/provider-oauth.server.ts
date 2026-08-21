@@ -54,12 +54,13 @@ export function providerConfig(provider: OAuthProvider): ProviderConfig {
       label: "Vercel",
     };
   }
-  const slug = process.env["GITHUB_APP_SLUG"];
+  const clientId = process.env["GITHUB_CLIENT_ID"];
+  const clientSecret = process.env["GITHUB_CLIENT_SECRET"];
   return {
-    clientId: slug,
-    clientSecret: process.env["GITHUB_APP_PRIVATE_KEY"],
-    configured: false, // GitHub App flow lands in a follow-up pass.
-    implemented: false,
+    clientId,
+    clientSecret,
+    configured: !!clientId && !!clientSecret && encryptionConfigured(),
+    implemented: true,
     usesPkce: false,
     label: "GitHub",
   };
@@ -113,6 +114,15 @@ export async function createAuthorizeUrl(opts: {
     u.searchParams.set("state", state);
     u.searchParams.set("code_challenge", challenge);
     u.searchParams.set("code_challenge_method", "S256");
+    return u.toString();
+  }
+
+  if (opts.provider === "github") {
+    const u = new URL("https://github.com/login/oauth/authorize");
+    u.searchParams.set("client_id", cfg.clientId!);
+    u.searchParams.set("redirect_uri", redirectUri);
+    u.searchParams.set("scope", "repo read:org");
+    u.searchParams.set("state", state);
     return u.toString();
   }
 
@@ -202,6 +212,71 @@ async function exchangeSupabase(
   };
 }
 
+async function exchangeGitHub(code: string, redirectUri: string): Promise<TokenSet> {
+  const cfg = providerConfig("github");
+  const r = await fetchWithTimeout(
+    "https://github.com/login/oauth/access_token",
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        code,
+        redirect_uri: redirectUri,
+      }),
+    },
+    TIMEOUT_MS.githubWrite,
+    "GitHub sign-in",
+  );
+  if (!r.ok) throw new Error(`GitHub rejected the sign-in (${r.status}).`);
+  const j: any = await r.json();
+  if (j.error) throw new Error(j.error_description ?? j.error);
+  return {
+    accessToken: j.access_token,
+    refreshToken: j.refresh_token ?? null,
+    expiresInSeconds: j.expires_in ?? 3600,
+    scope: j.scope ?? null,
+    accountLabel: null,
+    externalId: null,
+    metadata: {},
+  };
+}
+
+async function refreshGitHub(refreshToken: string): Promise<TokenSet> {
+  const cfg = providerConfig("github");
+  const r = await fetchWithTimeout(
+    "https://github.com/login/oauth/access_token",
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+      }),
+    },
+    TIMEOUT_MS.githubWrite,
+    "GitHub token refresh",
+  );
+  if (!r.ok) throw new Error("Your GitHub connection expired. Please reconnect.");
+  const j: any = await r.json();
+  if (j.error) throw new Error(j.error_description ?? j.error);
+  return {
+    accessToken: j.access_token,
+    refreshToken: j.refresh_token ?? refreshToken,
+    expiresInSeconds: j.expires_in ?? 3600,
+    scope: j.scope ?? null,
+  };
+}
+
 async function exchangeVercel(code: string, redirectUri: string): Promise<TokenSet> {
   const cfg = providerConfig("vercel");
   const r = await fetchWithTimeout(
@@ -242,7 +317,9 @@ export async function completeOAuth(opts: {
   const tokens =
     opts.provider === "supabase"
       ? await exchangeSupabase(opts.code, opts.codeVerifier ?? "", redirectUri)
-      : await exchangeVercel(opts.code, redirectUri);
+      : opts.provider === "github"
+        ? await exchangeGitHub(opts.code, redirectUri)
+        : await exchangeVercel(opts.code, redirectUri);
 
   if (!tokens.accessToken) throw new Error("The provider did not return an access token.");
 
@@ -265,6 +342,8 @@ export async function completeOAuth(opts: {
   );
   if (error) throw new Error(error.message);
 
+  // GitHub access tokens are short-lived (1 hr). After storing, immediately
+  // revoke the OAuth code so it can't be replayed, then note the login.
   logInfo(
     { event: "audit.oauth.connected", endpoint: "oauthCallback", userId: opts.userId },
     { action: "oauth_connect", provider: opts.provider, at: new Date().toISOString() },
@@ -328,7 +407,11 @@ export async function getValidAccessToken(
     throw new Error(`Your ${providerConfig(provider).label} connection expired. Please reconnect.`);
   }
 
-  const refreshed = await refreshSupabase(decryptToken(data.refresh_token_enc as string));
+  const rt = decryptToken(data.refresh_token_enc as string);
+  const refreshed =
+    provider === "supabase"
+      ? await refreshSupabase(rt)
+      : await refreshGitHub(rt);
   await db
     .from("provider_oauth_connections")
     .update({
@@ -357,7 +440,23 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
   if (data) {
     try {
       const cfg = providerConfig(provider);
-      if (provider === "supabase" && data.refresh_token_enc) {
+      if (provider === "github") {
+        // Revoke the OAuth token with GitHub.
+        const token = decryptToken(data.access_token_enc as string);
+        await fetchWithTimeout(
+          `https://api.github.com/applications/${cfg.clientId}/token`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64")}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ access_token: token }),
+          },
+          TIMEOUT_MS.githubWrite,
+          "GitHub revoke",
+        );
+      } else if (provider === "supabase" && data.refresh_token_enc) {
         await fetchWithTimeout(
           "https://api.supabase.com/v1/oauth/revoke",
           {

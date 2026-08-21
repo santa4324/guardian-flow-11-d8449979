@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { withOpLog } from "./observability";
+import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -23,10 +23,39 @@ export type GithubFinding = {
   branch?: string;
 };
 
+// Token is OPTIONAL: when omitted, the scan uses the user's scoped
+// GitHub OAuth connection (short-lived, auto-refreshed, revocable). Pasting a
+// personal access token is the legacy path kept during migration.
 const Input = z.object({
-  token: z.string().min(10),
+  token: z.string().min(10).optional(),
   repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, "Expected owner/repo"),
 });
+
+/**
+ * Prefers the user's scoped OAuth connection over a pasted PAT. Tokens are held
+ * in memory for this invocation only and never persisted here.
+ */
+async function resolveGithubToken(userId: string, pasted?: string): Promise<string> {
+  if (pasted) {
+    logInfo(
+      { event: "audit.scan.credential", endpoint: "scanGithub", userId },
+      { provider: "github", source: "pasted_pat", at: new Date().toISOString() },
+    );
+    return pasted;
+  }
+  const { getValidAccessToken } = await import("./provider-oauth.server");
+  const token = await getValidAccessToken(userId, "github");
+  if (!token) {
+    throw new Error(
+      "No GitHub connection found. Connect GitHub with secure sign-in, or paste an access token.",
+    );
+  }
+  logInfo(
+    { event: "audit.scan.credential", endpoint: "scanGithub", userId },
+    { provider: "github", source: "oauth", at: new Date().toISOString() },
+  );
+  return token;
+}
 
 const SECRET_PATTERNS: { name: string; severity: GithubFinding["severity"]; re: RegExp }[] = [
   { name: "AWS Access Key", severity: "critical", re: /AKIA[0-9A-Z]{16}/ },
@@ -105,12 +134,14 @@ export const scanGithub = createServerFn({ method: "POST" })
       );
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
+      const token = await resolveGithubToken(context.userId, data.token);
+
       const [owner, repo] = data.repo.split("/");
-      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
+      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
       const branch = repoInfo.default_branch ?? "main";
       const tree: any = await gh(
         `/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`,
-        data.token,
+        token,
       );
 
       const findings: GithubFinding[] = [];
@@ -161,7 +192,7 @@ export const scanGithub = createServerFn({ method: "POST" })
             try {
               const blob: any = await gh(
                 `/repos/${owner}/${repo}/git/blobs/${node.sha}`,
-                data.token,
+                token,
               );
               if (blob.encoding !== "base64") return;
               const text = atob(blob.content.replace(/\n/g, ""));
@@ -206,7 +237,7 @@ export const scanGithub = createServerFn({ method: "POST" })
       try {
         const pr = await ghRaw(
           `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
-          data.token,
+          token,
         );
         const issues: string[] = [];
         let hasProtection = false;
@@ -266,7 +297,7 @@ export const scanGithub = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------------ */
 
 const ApplyInput = z.object({
-  token: z.string().min(10),
+  token: z.string().min(10).optional(),
   repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
   path: z.string().min(1),
   line: z.number().int().nonnegative(),
@@ -348,14 +379,15 @@ export const applyGithubFix = createServerFn({ method: "POST" })
     const fail = async (error: string) => ({ ok: false as const, error });
     const run = async (): Promise<ApplyGithubFixResult> => {
       try {
-      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, data.token);
+      const token = await resolveGithubToken(context.userId, data.token);
+      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
       const branch: string = repoInfo.default_branch ?? "main";
 
       // ---- Branch-protection auto-fix ----
       if (data.action === "enable_branch_protection") {
         const putRes = await ghRaw(
           `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
-          data.token,
+          token,
           {
             method: "PUT",
             headers: {
@@ -402,7 +434,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
       const newBranch = `stackshield/${data.action === "delete_file" ? "delete" : "redact"}-${safePath}-${stamp}`;
 
       await openPullRequest({
-        token: data.token,
+        token: token,
         owner,
         repo,
         baseBranch: branch,
@@ -414,7 +446,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
       // Look up file on base
       const fileRes = await ghRaw(
         `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}?ref=${encodeURIComponent(branch)}`,
-        data.token,
+        token,
       );
       if (!fileRes.ok) {
         return await fail(`GitHub ${fileRes.status}: ${await fileRes.text()}`);
@@ -427,7 +459,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
       if (data.action === "delete_file") {
         const del = await ghRaw(
           `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
-          data.token,
+          token,
           {
             method: "DELETE",
             headers: { "Content-Type": "application/json" },
@@ -452,7 +484,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         const newContent = lines.join("\n");
         const put = await ghRaw(
           `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
-          data.token,
+          token,
           {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -483,7 +515,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
       ].join("\n");
 
       const pr = await openPr({
-        token: data.token,
+        token: token,
         owner,
         repo,
         baseBranch: branch,
