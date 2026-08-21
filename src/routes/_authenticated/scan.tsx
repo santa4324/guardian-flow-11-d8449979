@@ -851,6 +851,17 @@ function SupabaseCard({
     );
   }
 
+  // Still checking OAuth status — show skeleton (prevents flash of legacy form)
+  if (oauthConnected === null) {
+    return (
+      <CardShell connector={c} connected={false} onClear={onClear}>
+        <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface/40 p-4 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking secure sign-in status…
+        </div>
+      </CardShell>
+    );
+  }
+
   // OAuth connected — show project picker
   if (oauthConnected) {
     return (
@@ -1017,6 +1028,17 @@ function GithubCard({
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Ready to scan{" "}
           <span className="font-mono">{value.repo}</span>
+        </div>
+      </CardShell>
+    );
+  }
+
+  // Still checking OAuth status — show skeleton (prevents flash of legacy form)
+  if (oauthConnected === null) {
+    return (
+      <CardShell connector={c} connected={false} onClear={onClear}>
+        <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface/40 p-4 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking secure sign-in status…
         </div>
       </CardShell>
     );
