@@ -843,20 +843,23 @@ function SupabaseCard({
             </p>
           ) : (
             <div className="mt-3 space-y-3">
-              <div>
-                <FieldLabel>Select Project</FieldLabel>
-                <select
-                  value={selectedProject}
-                  onChange={(e) => setSelectedProject(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="">Choose a project…</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.id})
-                    </option>
-                  ))}
-                </select>
+              <FieldLabel>Select Project</FieldLabel>
+              <div className="max-h-[180px] overflow-y-auto rounded-lg border border-border/60 bg-background/60">
+                {projects.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedProject(p.id)}
+                    className={`flex w-full items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-muted/50 ${
+                      selectedProject === p.id
+                        ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+                        : "text-foreground"
+                    }`}
+                  >
+                    <span className="font-medium">{p.name}</span>
+                    <span className="font-mono text-[10px] text-muted-foreground">{p.id}</span>
+                  </button>
+                ))}
               </div>
               <button
                 disabled={!selectedProject}
@@ -1011,20 +1014,25 @@ function GithubCard({
             </p>
           ) : (
             <div className="mt-3 space-y-3">
-              <div>
-                <FieldLabel>Select Repository</FieldLabel>
-                <select
-                  value={selectedRepo}
-                  onChange={(e) => setSelectedRepo(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="">Choose a repository…</option>
-                  {repos.map((r) => (
-                    <option key={r.full_name} value={r.full_name}>
-                      {r.full_name} {r.private ? "(private)" : ""}
-                    </option>
-                  ))}
-                </select>
+              <FieldLabel>Select Repository</FieldLabel>
+              <div className="max-h-[180px] overflow-y-auto rounded-lg border border-border/60 bg-background/60">
+                {repos.map((r) => (
+                  <button
+                    key={r.full_name}
+                    type="button"
+                    onClick={() => setSelectedRepo(r.full_name)}
+                    className={`flex w-full items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-muted/50 ${
+                      selectedRepo === r.full_name
+                        ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+                        : "text-foreground"
+                    }`}
+                  >
+                    <span className="font-medium">{r.full_name}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {r.private ? "🔒 private" : "public"}
+                    </span>
+                  </button>
+                ))}
               </div>
               <button
                 disabled={!selectedRepo}
