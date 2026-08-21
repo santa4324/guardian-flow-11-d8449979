@@ -783,13 +783,13 @@ function SupabaseCard({
   const [selectedProject, setSelectedProject] = useState("");
   const c = CONNECTORS[0];
   const listProjectsFn = useServerFn(listSupabaseProjects);
+  const listConnectionsFn = useServerFn(getProviderConnections);
 
   // Check if Supabase OAuth is connected
   useEffect(() => {
     const check = async () => {
       try {
-        const list = useServerFn(getProviderConnections);
-        const rows = await list();
+        const rows = await listConnectionsFn();
         const sb = rows.find((r: any) => r.provider === "supabase");
         const connected = !!sb?.connected;
         setOauthConnected(connected);
@@ -952,13 +952,13 @@ function GithubCard({
   const [selectedRepo, setSelectedRepo] = useState("");
   const c = CONNECTORS[1];
   const listReposFn = useServerFn(listGithubRepos);
+  const listConnectionsFn = useServerFn(getProviderConnections);
 
   // Check if GitHub OAuth is connected
   useEffect(() => {
     const check = async () => {
       try {
-        const list = useServerFn(getProviderConnections);
-        const rows = await list();
+        const rows = await listConnectionsFn();
         const gh = rows.find((r: any) => r.provider === "github");
         const connected = !!gh?.connected;
         setOauthConnected(connected);
