@@ -1005,6 +1005,10 @@ function VercelCard({
   }
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
+      <SecureSignIn
+        provider="vercel"
+        blurb="Sign in with Vercel and approve access for the project you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time — no long-lived personal access token."
+      />
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -1027,14 +1031,13 @@ function VercelCard({
           />
         </div>
         <div>
-          <FieldLabel>Vercel API Token (not OAuth)</FieldLabel>
+          <FieldLabel>Vercel API Token (legacy)</FieldLabel>
           <input
             value={token}
             onChange={(e) => setToken(e.target.value)}
             type="password"
             placeholder="vcp_..."
             className={inputClass}
-            required
           />
           <FieldHint>
             Create one at{" "}
@@ -1046,7 +1049,8 @@ function VercelCard({
             >
               vercel.com/account/tokens
             </a>
-            . This is a personal API token — not an OAuth access/ID/refresh token.
+            . Leave blank if you connected with secure sign-in above. Stays in this
+            browser session.
           </FieldHint>
         </div>
         <div>
@@ -1060,7 +1064,7 @@ function VercelCard({
         </div>
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background hover:bg-foreground"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground"
         >
           Save credentials
         </button>
