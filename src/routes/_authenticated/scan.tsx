@@ -541,12 +541,12 @@ function ConnectView({
           onClear={() => setCreds((c) => ({ ...c, github: undefined }))}
         />
         <div className="space-y-5">
-          <ChecklistCard />
           <VercelCard
             value={creds.vercel}
             onSave={(v) => setCreds((c) => ({ ...c, vercel: v }))}
             onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
           />
+          <ChecklistCard />
         </div>
       </div>
 
