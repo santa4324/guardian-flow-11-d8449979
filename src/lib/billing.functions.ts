@@ -20,16 +20,44 @@ export const mockUpgrade = createServerFn({ method: "POST" })
       );
       return { ok: false as const, error: "Only the owner account can switch plans directly. Please upgrade or downgrade through checkout." };
     }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // When switching to free, cancel any active Polar subscription so the user
+    // is not billed after the current period ends.
+    if (data.plan === "free") {
+      const { data: existing } = await supabaseAdmin
+        .from("subscriptions")
+        .select("polar_subscription_id,provider")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      const subId = (existing as any)?.polar_subscription_id;
+      if (subId && (existing as any)?.provider === "polar") {
+        try {
+          const { polarRevokeSubscription } = await import("./polar.server");
+          await polarRevokeSubscription(subId);
+          logInfo(
+            { event: "audit.plan.polar_canceled", endpoint: "mockUpgrade", userId: context.userId },
+            { polar_subscription_id: subId, at: new Date().toISOString() },
+          );
+        } catch (e: any) {
+          // Log but don't block the plan change — Polar may have already canceled it.
+          logWarn(
+            { event: "audit.plan.polar_cancel_failed", endpoint: "mockUpgrade", userId: context.userId },
+            { error: e?.message, at: new Date().toISOString() },
+          );
+        }
+      }
+    }
+
     const periodEnd = new Date();
     periodEnd.setMonth(periodEnd.getMonth() + 1);
     // Plan/status writes are service-role only (RLS blocks the user's own client).
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("subscriptions")
       .upsert({
         user_id: context.userId,
         plan: data.plan,
-        status: "active",
+        status: data.plan === "free" ? "canceled" : "active",
         current_period_end: periodEnd.toISOString(),
       });
     if (error) {

@@ -81,13 +81,36 @@ export const syncPolarCheckout = createServerFn({ method: "POST" })
       const planKey = polarPlanKeyFromProductId(productId) ?? "starter";
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin.from("subscriptions").upsert({
-        user_id: context.userId,
-        plan: planKey,
-        status: "active",
-        provider: "polar",
-        polar_customer_id: co?.customer_id ?? null,
-      });
+      // Use update + fallback insert to preserve polar_subscription_id if webhook already saved it.
+      const { data: existingSub } = await supabaseAdmin
+        .from("subscriptions")
+        .select("polar_subscription_id")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      const subIdFromCheckout: string | undefined =
+        co?.subscription_id ?? co?.subscription?.id ?? existingSub?.polar_subscription_id ?? null;
+      if (existingSub) {
+        // Update existing row — only set fields we have, preserve polar_subscription_id
+        await supabaseAdmin
+          .from("subscriptions")
+          .update({
+            plan: planKey,
+            status: "active",
+            provider: "polar",
+            polar_customer_id: co?.customer_id ?? existingSub?.polar_customer_id ?? null,
+            ...(subIdFromCheckout ? { polar_subscription_id: subIdFromCheckout } : {}),
+          })
+          .eq("user_id", context.userId);
+      } else {
+        await supabaseAdmin.from("subscriptions").upsert({
+          user_id: context.userId,
+          plan: planKey,
+          status: "active",
+          provider: "polar",
+          polar_customer_id: co?.customer_id ?? null,
+          polar_subscription_id: subIdFromCheckout ?? null,
+        });
+      }
       await supabaseAdmin.from("profiles").update({ plan: planKey }).eq("id", context.userId);
       return { ok: true as const, plan: planKey };
     } catch (e: any) {
