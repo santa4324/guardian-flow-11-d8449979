@@ -78,7 +78,7 @@ function addSecurityHeaders(response: Response): Response {
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'none'",
-    ].join(": ")
+    ].join("; ")
   );
 
   return new Response(response.body, {
