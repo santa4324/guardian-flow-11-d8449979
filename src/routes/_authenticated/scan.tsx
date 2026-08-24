@@ -675,9 +675,8 @@ const inputClass =
   "w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 font-mono text-[12.5px] placeholder:text-muted-foreground/60 focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 /**
- * Scoped provider sign-in (OAuth). Preferred over pasting a personal access
- * token: the grant is short-lived, auto-refreshed server-side, and revocable
- * from here. Falls back to the legacy paste flow while migration is in progress.
+ * Scoped provider sign-in (OAuth). The grant is short-lived, auto-refreshed
+ * server-side, and revocable from here.
  */
 function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "vercel"; blurb: string }) {
   const list = useServerFn(getProviderConnections);
@@ -953,65 +952,13 @@ function SupabaseCard({
     );
   }
 
-  // Not connected — show SecureSignIn + legacy form
+  // Not connected — show OAuth sign-in only
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
         provider="supabase"
-        blurb="Sign in to Supabase and approve access for the organisation you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time — no long-lived personal access token."
+        blurb="Sign in to Supabase and approve access for the organisation you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
       />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave({
-            accessToken: token.trim() || undefined,
-            projectRef: ref.trim(),
-          });
-        }}
-        className="space-y-3"
-      >
-        <div>
-          <FieldLabel>Supabase Personal Access Token (legacy)</FieldLabel>
-          <input
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder="sbp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-            className={inputClass}
-          />
-          <FieldHint>
-            Create one at{" "}
-            <a
-              href="https://supabase.com/dashboard/account/tokens"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              supabase.com/dashboard/account/tokens
-            </a>
-            . Leave blank if you connected with secure sign-in above. Stays in this
-            browser session.
-          </FieldHint>
-        </div>
-        <div>
-          <FieldLabel>Project Ref</FieldLabel>
-          <input
-            value={ref}
-            onChange={(e) => setRef(e.target.value)}
-            placeholder="abcdefghijklmnopqrst"
-            className={inputClass}
-            required
-          />
-          <FieldHint>
-            The 20-char id from <span className="font-mono">app.supabase.com/project/&lt;ref&gt;</span>.
-          </FieldHint>
-        </div>
-        <button
-          type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground"
-        >
-          Save credentials
-        </button>
-      </form>
     </CardShell>
   );
 }
@@ -1175,53 +1122,13 @@ function GithubCard({
     );
   }
 
-  // Not connected — show SecureSignIn + legacy form
+  // Not connected — show OAuth sign-in only
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
         provider="github"
-        blurb="Sign in with GitHub and approve access for the repository you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time — no long-lived personal access token."
+        blurb="Sign in with GitHub and approve access for the repository you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
       />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave({ repo: repo.trim(), token: token.trim() });
-        }}
-        className="space-y-3"
-      >
-        <div>
-          <FieldLabel>Repository</FieldLabel>
-          <input
-            value={repo}
-            onChange={(e) => setRepo(e.target.value)}
-            placeholder="owner/repo"
-            className={inputClass}
-            required
-            pattern="[\w.-]+/[\w.-]+"
-          />
-        </div>
-        <div>
-          <FieldLabel>Personal Access Token (legacy)</FieldLabel>
-          <input
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            type="password"
-            placeholder="ghp_..."
-            className={inputClass}
-          />
-          <FieldHint>
-            Needs <strong>Contents: read</strong> scope (fine-grained) or{" "}
-            <strong>repo</strong> (classic). Leave blank if you connected with
-            secure sign-in above. Stays in this browser session.
-          </FieldHint>
-        </div>
-        <button
-          type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground"
-        >
-          Save credentials
-        </button>
-      </form>
     </CardShell>
   );
 }
