@@ -272,7 +272,7 @@ function AdminGalleryPanel({ onChanged }: { onChanged: () => void }) {
         {rows.map((r) => (
           <div key={r.id} className="flex items-center gap-3 py-3">
             {r.url ? (
-              <img src={r.url} alt="" className="h-12 w-20 rounded border border-white/10 object-cover" />
+              <img src={r.url} alt={r.title || "Receipt thumbnail"} className="h-12 w-20 rounded border border-white/10 object-cover" />
             ) : (
               <div className="h-12 w-20 rounded border border-white/10 bg-black" />
             )}

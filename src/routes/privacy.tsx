@@ -62,7 +62,9 @@ function PrivacyPage() {
       </table>
       <p>
         We do not request or store more access than is needed to perform the scans and fixes you
-        initiate.
+        initiate. For Supabase and GitHub, we connect exclusively via OAuth (short-lived, scoped
+        tokens) — we never ask you to paste a personal access token. For Vercel, we accept an API
+        token and project ID, which are discarded when you disconnect or refresh the page.
       </p>
 
       <h2>2. How code and configuration snippets are handled</h2>
@@ -87,14 +89,14 @@ function PrivacyPage() {
         cannot guarantee absolute security.
       </p>
       <p>
-        <strong>Scoped access.</strong> Where a provider supports it, we connect through that
-        provider's own sign-in (OAuth) instead of asking you to paste a personal access token. In
-        that model we hold only a <strong>short-lived access token</strong> and an encrypted refresh
-        token, scoped to the organisation or project you approve at consent time — not account-wide
-        access. Tokens are refreshed server-side, are never sent to your browser, and disconnecting
-        from StackShield <strong>revokes the grant with the provider</strong> before we delete our
-        copy. Pasted personal access tokens remain supported during migration and are deleted as
-        soon as you reconnect with secure sign-in.
+        <strong>Scoped access.</strong> For Supabase and GitHub, we connect exclusively through
+        OAuth (secure sign-in) — we never ask for personal access tokens. We hold only a
+        <strong> short-lived access token</strong> and an encrypted refresh token, scoped to the
+        organisation or project you approve at consent time — not account-wide access. Tokens are
+        refreshed server-side, are never sent to your browser, and disconnecting from StackShield
+        <strong> revokes the grant with the provider</strong> before we delete our copy. For Vercel,
+        we accept an API token and project ID, which are used only for the duration of your scan
+        and are discarded when you disconnect or refresh the page.
       </p>
 
       <h2>4. Who we share data with</h2>
