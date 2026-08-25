@@ -952,13 +952,57 @@ function SupabaseCard({
     );
   }
 
-  // Not connected — show OAuth sign-in only
+  // Not connected — prefer OAuth when configured, but keep the manual
+  // session-only token path available so Supabase scanning is never blocked by
+  // missing OAuth app credentials.
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
         provider="supabase"
         blurb="Sign in to Supabase and approve access for the organisation you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
       />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({ accessToken: token.trim(), projectRef: ref.trim() });
+        }}
+        className="space-y-3"
+      >
+        <div>
+          <FieldLabel>Project Ref</FieldLabel>
+          <input
+            value={ref}
+            onChange={(e) => setRef(e.target.value.toLowerCase())}
+            placeholder="abcdefghijklmnopqrst"
+            className={inputClass}
+            pattern="[a-z0-9]{20}"
+            maxLength={20}
+            required
+          />
+          <FieldHint>Use the 20-character project ref from the project URL.</FieldHint>
+        </div>
+        <div>
+          <FieldLabel>Supabase Access Token</FieldLabel>
+          <input
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            type="password"
+            placeholder="sbp_..."
+            className={inputClass}
+            required
+          />
+          <FieldHint>
+            Legacy manual connection. The token stays in this browser session and is
+            only sent to run the scan.
+          </FieldHint>
+        </div>
+        <button
+          type="submit"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground"
+        >
+          <Zap className="h-3.5 w-3.5" /> Save credentials
+        </button>
+      </form>
     </CardShell>
   );
 }
