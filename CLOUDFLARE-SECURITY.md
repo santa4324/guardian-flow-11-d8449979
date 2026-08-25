@@ -3,58 +3,47 @@
 This document covers the Cloudflare dashboard configurations needed to complete
 the security hardening checklist. These are **dashboard-level settings**, not code changes.
 
+**Important:** Cloudflare Free plan limitations:
+- WAF Custom Rules: **5 rules max** (no regex support)
+- Rate Limiting: **1 rule only**, 10-second window, IP-based counting
+- Bot Fight Mode: **Free but no exceptions** (can't whitelist specific bots)
+
+If you need more rules, Pro is $20/month. The free plan is enough to get started.
+
 ---
 
-## 1. Rate Limiting Rules
+## 1. Rate Limiting (Free Plan — 1 Rule)
 
 Go to **Cloudflare Dashboard → Security → WAF → Rate limiting rules**.
 
-### Rule 1: Auth endpoint protection
-```
-Field: URI Path
-Operator: starts with
-Value: /login or /signup or /forgot-password or /reset-password
+Since you only get 1 rule on free, use this one for auth protection:
 
-Action: Block
-Rate: 5 requests
-Period: 1 minute
-Counting expression: ip.src
-Mitigation timeout: 600 seconds (10 min ban)
+### Auth endpoint protection (the only rule you get)
 ```
+Rule name: Auth brute force protection
 
-### Rule 2: Scan endpoint protection
-```
-Field: URI Path
-Operator: starts with
-Value: /scan or /api/
-
-Action: Challenge (CAPTCHA)
-Rate: 20 requests
-Period: 5 minutes
-Counting expression: cf.edge.user_agent
-Mitigation timeout: 0 (challenge only, no ban)
+When:
+  URI Path starts with /login OR /signup OR /forgot-password OR /reset-password
+  
+Then:
+  Action: Block
+  Rate: 5 requests
+  Period: 10 seconds (free plan limitation)
+  Counting expression: ip.src
+  Mitigation timeout: 600 seconds (10 min ban)
 ```
 
-### Rule 3: API brute force protection
-```
-Field: URI Path
-Operator: contains
-Value: /functions/
-
-Action: Block
-Rate: 30 requests
-Period: 1 minute
-Counting expression: ip.src
-Mitigation timeout: 300 seconds
-```
+**Note:** If you upgrade to Pro, you can add scan endpoint protection and API brute force rules too.
 
 ---
 
-## 2. WAF Custom Rules
+## 2. WAF Custom Rules (Free Plan — 5 Rules)
 
 Go to **Cloudflare Dashboard → Security → WAF → Custom rules**.
 
-### Rule 1: Block credential stuffing patterns
+You have 5 rules. Use them wisely:
+
+### Rule 1: Block credential stuffing
 ```
 (http.request.uri.path contains "/login" or http.request.uri.path contains "/signup")
 and http.request.method eq "POST"
@@ -63,16 +52,7 @@ and cf.threat_score gt 14
 Action: Block
 ```
 
-### Rule 2: Block rapid repeated scans
-```
-(http.request.uri.path contains "/scan" or http.request.uri.path contains "/api/")
-and http.request.method eq "POST"
-and cf.bot_management.score lt 10
-
-Action: Managed Challenge
-```
-
-### Rule 3: Block suspicious User-Agents
+### Rule 2: Block suspicious User-Agents
 ```
 (http.user_agent contains "sqlmap" or http.user_agent contains "nikto"
 or http.user_agent contains "masscan" or http.user_agent contains "nmap"
@@ -81,16 +61,27 @@ or http.user_agent eq "")
 Action: Block
 ```
 
-### Rule 4: Block known bad IPs (add as needed)
+### Rule 3: Block known bad bots
 ```
-(ip.src in {LIST_OF_BAD_IPS})
+(cf.bot_management.score lt 10)
 
-Action: Block
+Action: Managed Challenge
 ```
+
+### Rule 4: Block rapid scanning
+```
+(http.request.uri.path contains "/scan" or http.request.uri.path contains "/api/")
+and http.request.method eq "POST"
+
+Action: Managed Challenge
+```
+
+### Rule 5: Reserved for future use
+Keep this empty for now — you might need it for specific threats later.
 
 ---
 
-## 3. Security Headers
+## 3. Security Headers (Free)
 
 Go to **Cloudflare Dashboard → Rules → Transform Rules → Modify Response Header**.
 
@@ -114,29 +105,27 @@ Value: camera=(), microphone=(), geolocation=()
 
 ---
 
-## 4. Bot Management
+## 4. Bot Fight Mode (Free)
 
 Go to **Cloudflare Dashboard → Security → Bots**.
 
-- Enable **Bot Fight Mode** (free tier available)
-- Set **Definitely Automated** → Block
-- Set **Likely Automated** → Managed Challenge
+- Enable **Bot Fight Mode** (free, but no exceptions — if it blocks your Jarvis monitor, you'll need to disable it or upgrade to Pro for Super Bot Fight Mode)
 
 ---
 
-## 5. Turnstile (CAPTCHA)
+## 5. Turnstile CAPTCHA (Free)
 
-Already configured in code (signup + login pages). Ensure in Cloudflare Dashboard:
+Already configured in code (signup + login pages). Steps:
 
 1. Go to **Cloudflare Dashboard → Turnstile**
 2. Create a new site for `stackshield.org`
-3. Copy the **Site Key** and add as `VITE_TURNSTILE_SITE_KEY` in Lovable Cloud env
-4. Copy the **Secret Key** and add as `TURNSTILE_SECRET_KEY` in Lovable Cloud env
+3. Copy the **Site Key** → add as `VITE_TURNSTILE_SITE_KEY` in Lovable Cloud env
+4. Copy the **Secret Key** → add as `TURNSTILE_SECRET_KEY` in Lovable Cloud env
 5. Set mode to **Managed** (auto-challenges suspicious traffic, invisible for humans)
 
 ---
 
-## 6. IP Access Rules
+## 6. IP Access Rules (Free)
 
 Go to **Cloudflare Dashboard → Security → WAF → Tools**.
 
@@ -145,7 +134,7 @@ Go to **Cloudflare Dashboard → Security → WAF → Tools**.
 
 ---
 
-## 7. Challenge Passage
+## 7. Challenge Passage (Free)
 
 Go to **Cloudflare Dashboard → Security → Settings**.
 
@@ -156,10 +145,19 @@ Go to **Cloudflare Dashboard → Security → Settings**.
 
 ## Quick Setup Checklist
 
-- [ ] Rate limiting rules configured (3 rules above)
-- [ ] WAF custom rules configured (4 rules above)
+- [ ] Rate limiting rule configured (1 rule — auth brute force)
+- [ ] WAF custom rules configured (5 rules above)
 - [ ] Security headers added via Transform Rules
 - [ ] Bot Fight Mode enabled
 - [ ] Turnstile site created and env vars set
 - [ ] Own IP added to Allow list
 - [ ] Jarvis monitor IP added to Allow list
+
+---
+
+## Upgrade Path (Optional)
+
+If you need more protection later:
+- **Pro ($20/mo):** 20 custom rules, 2 rate limiting rules, Super Bot Fight Mode (with exceptions), OWASP ruleset
+- **Business ($200/mo):** 100 rules, regex support, 5 rate limiting rules, NAT support
+- **Enterprise:** 1,000 rules, account-level management, Bot Management module
