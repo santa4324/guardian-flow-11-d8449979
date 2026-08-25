@@ -84,7 +84,7 @@ export const syncPolarCheckout = createServerFn({ method: "POST" })
       // Use update + fallback insert to preserve polar_subscription_id if webhook already saved it.
       const { data: existingSub } = await supabaseAdmin
         .from("subscriptions")
-        .select("polar_subscription_id")
+        .select("polar_subscription_id, polar_customer_id")
         .eq("user_id", context.userId)
         .maybeSingle();
       const subIdFromCheckout: string | undefined =
