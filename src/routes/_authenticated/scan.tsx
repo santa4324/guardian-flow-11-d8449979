@@ -2289,6 +2289,61 @@ function ReceiptView({
         </div>
       </div>
 
+      {/* ---- Revert instructions ---- */}
+      {applied.length > 0 && (
+        <div className="mt-8 rounded-2xl border border-border/60 bg-surface/40 backdrop-blur-xl">
+          <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3.5">
+            <AlertTriangle className="h-4 w-4 text-amber-400" />
+            <h2 className="text-sm font-semibold tracking-tight">How to revert if something broke</h2>
+          </div>
+          <div className="space-y-4 p-5">
+            {applied.some((r) => r.source === "github") && (
+              <RevertBlock
+                source="GitHub"
+                icon={Github}
+                steps={[
+                  "StackShield opens a PR for every fix — it never merges silently.",
+                  "If a fix broke something, go to your repo's Pull Requests tab.",
+                  "Close the PR without merging, or click 'Revert' on the merged commit.",
+                  "Your code returns to its previous state instantly.",
+                  "You can always re-run the scan and apply the fix manually instead.",
+                ]}
+              />
+            )}
+            {applied.some((r) => r.source === "supabase") && (
+              <RevertBlock
+                source="Supabase"
+                icon={Database}
+                steps={[
+                  "StackShield shows the exact SQL before you approve — review it in the receipt above.",
+                  "If a fix broke your app, open Supabase Dashboard → SQL Editor.",
+                  "Drop the policies StackShield added: DROP POLICY IF EXISTS <policy_name> ON <table>;",
+                  "Re-run the scan — it will show the same finding and you can pick a different strategy.",
+                  "Alternatively, run your app in staging first to test before applying to production.",
+                ]}
+              />
+            )}
+            {applied.some((r) => r.source === "vercel") && (
+              <RevertBlock
+                source="Vercel"
+                icon={Cloud}
+                steps={[
+                  "StackShield only deletes env vars you approved — the receipt above shows which ones.",
+                  "If a deletion broke your deployment, go to Vercel → Settings → Environment Variables.",
+                  "Re-add the env var with the same key and value, then redeploy.",
+                  "For preview deployment deletions, trigger a new deploy from the branch.",
+                  "StackShield never touches production env vars without your explicit approval.",
+                ]}
+              />
+            )}
+            <p className="text-[12px] leading-relaxed text-muted-foreground">
+              <strong className="text-foreground">Can't fix it yourself?</strong> Re-run the scan with unlimited free scans, review the finding again, and
+              choose a different approach — or skip the fix and handle it manually.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="mt-8 flex justify-end">
         <button
           onClick={onVerify}
@@ -2360,6 +2415,33 @@ function SummaryCard({
         <p className="mt-1 text-[12.5px] text-muted-foreground">{label}</p>
       </div>
     </motion.div>
+  );
+}
+
+function RevertBlock({
+  source,
+  icon: Icon,
+  steps,
+}: {
+  source: string;
+  icon: typeof Database;
+  steps: string[];
+}) {
+  return (
+    <div className="rounded-xl border border-border/40 bg-background/30 p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <Icon className="h-4 w-4 text-primary" />
+        <span className="text-[13px] font-semibold">{source}</span>
+      </div>
+      <ol className="space-y-1.5">
+        {steps.map((s, i) => (
+          <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-muted-foreground">
+            <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary/60" />
+            {s}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
