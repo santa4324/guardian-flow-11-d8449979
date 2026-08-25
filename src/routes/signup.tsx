@@ -14,9 +14,9 @@ import { StackShieldFooter } from "@/components/sentinel/Footer";
 /**
  * Cloudflare Turnstile CAPTCHA helper.
  * Renders a hidden widget that verifies the user is human.
- * Requires TURNSTILE_SITE_KEY env var (set in Lovable Cloud).
+ * Site key is public by design and baked into the client bundle.
  */
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || "";
+const TURNSTILE_SITE_KEY = "0x4AAAAAAEbdefZ_7qKXJFnm";
 
 declare global {
   interface Window {
