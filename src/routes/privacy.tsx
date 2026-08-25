@@ -193,13 +193,113 @@ function PrivacyPage() {
         we handle using reasonable safeguards.
       </p>
 
-      <h2>11. Changes to this policy</h2>
+      <h2>11. Sub-processors</h2>
+      <p>
+        We use the following third-party service providers to operate the Service. Each provider
+        processes data on our behalf and under our instructions:
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Purpose</th>
+            <th>Data processed</th>
+            <th>Location</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Supabase</td>
+            <td>Application hosting and database</td>
+            <td>Account data, encrypted tokens, scan metadata</td>
+            <td>United States</td>
+          </tr>
+          <tr>
+            <td>Polar</td>
+            <td>Payment processing</td>
+            <td>Payment details, subscription status</td>
+            <td>United States</td>
+          </tr>
+          <tr>
+            <td>Ollama Cloud</td>
+            <td>AI analysis (BYOK — your own key)</td>
+            <td>Code/config snippets (transient, not stored)</td>
+            <td>Varies by provider</td>
+          </tr>
+          <tr>
+            <td>Email delivery provider</td>
+            <td>Account and product emails</td>
+            <td>Email address only</td>
+            <td>United States</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        We will update this list if we add or replace sub-processors. Material changes will be
+        notified to active users by email or in-app notice.
+      </p>
+
+      <h2>12. Data Processing Addendum (DPA)</h2>
+      <p>
+        Where applicable data protection law requires a data processing agreement (e.g., GDPR Art.
+        28), this Privacy Policy serves as that agreement. By using the Service, you acknowledge
+        that:
+      </p>
+      <ul>
+        <li>
+          <strong>Roles:</strong> You are the data controller; StackShield is the data processor. We
+          process your data only on your documented instructions (i.e., to perform scans and fixes
+          you initiate).
+        </li>
+        <li>
+          <strong>Purpose limitation:</strong> We process data solely for the purposes described in
+          this Privacy Policy. We do not use your data for marketing, profiling, or any purpose
+          other than operating the Service.
+        </li>
+        <li>
+          <strong>Confidentiality:</strong> Access to your data is restricted to personnel who need
+          it to operate the Service, and they are bound by confidentiality obligations.
+        </li>
+        <li>
+          <strong>Security:</strong> We implement appropriate technical and organizational measures
+          including encryption at rest (AES-256-GCM), encrypted transmission (TLS), and access
+          controls (see Section 3).
+        </li>
+        <li>
+          <strong>Sub-processors:</strong> We engage sub-processors as listed in Section 11. Each
+          sub-processor is contractually bound to process data only on our instructions and with
+          appropriate security measures.
+        </li>
+        <li>
+          <strong>Data subject assistance:</strong> We will assist you in responding to data subject
+          requests (access, correction, deletion) by providing the tools described in Sections 5 and
+          6 of this Privacy Policy.
+        </li>
+        <li>
+          <strong>Breach notification:</strong> We will notify you without undue delay (and no later
+          than 72 hours) after becoming aware of a personal data breach affecting your data (see
+          Section 7).
+        </li>
+        <li>
+          <strong>Deletion on termination:</strong> Upon account deletion or termination, we will
+          delete or return all personal data and delete existing copies, except where retention is
+          required by applicable law (see Section 5).
+        </li>
+      </ul>
+      <p>
+        If you require a separately executed DPA (e.g., for enterprise procurement or GDPR Art.
+        28(2) compliance), contact{' '}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a> and we will provide
+        one.
+      </p>
+
+      <h2>13. Changes to this policy</h2>
       <p>
         We may update this Privacy Policy as the beta evolves. We'll update the "Last updated" date
         above and notify active users of material changes by email or in-app notice.
       </p>
 
-      <h2>12. Contact</h2>
+      <h2>14. Contact</h2>
       <p>
         For privacy inquiries or to exercise your data rights:{" "}
         <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>

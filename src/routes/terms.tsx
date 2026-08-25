@@ -79,14 +79,18 @@ function TermsPage() {
           Complying with the terms of service of Supabase, GitHub, Vercel, and any AI provider you
           connect.
         </li>
-      </ul>
-
-      <h2>5. Required third-party access</h2>
-      <p>
-        By connecting an account, you grant StackShield permission to access that account via the
+      </ul>      <h2>5. Required third-party access</h2>
+      <p>By connecting an account, you grant StackShield permission to access that account via the
         OAuth or API tokens you provide, solely to perform the scans and approved fixes you request.
         You may revoke this access at any time from your account settings or directly within the
         connected third-party service; revoking access will disable related functionality.
+      </p>
+      <p>
+        Our sub-processors (Supabase, Polar, Ollama Cloud, and our email provider) process data on
+        our behalf under contractual obligations. A full sub-processor list and our Data Processing
+        Addendum are available in our <Link to="/privacy">Privacy Policy</Link> (Sections 11 and
+        12). If you require a separately executed DPA for enterprise procurement, contact{' '}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
       </p>
 
       <h2>6. Bring Your Own Key (BYOK)</h2>
