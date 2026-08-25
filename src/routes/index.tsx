@@ -581,6 +581,8 @@ function Footer() {
           <span>StackShield · Pre-launch security checkup</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to="/about" className="hover:text-foreground">About</Link>
+          <span className="opacity-40">·</span>
           <Link to="/terms" className="hover:text-foreground">Terms</Link>
           <span className="opacity-40">·</span>
           <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
@@ -590,6 +592,12 @@ function Footer() {
           <Link to="/contact" className="hover:text-foreground">Contact</Link>
           <span className="opacity-40">·</span>
           <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/refund" className="hover:text-foreground">Refund</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/accessibility" className="hover:text-foreground">Accessibility</Link>
+          <span className="opacity-40">·</span>
+          <Link to="/receipt-gallery" className="hover:text-foreground">Receipt Gallery</Link>
         </div>
         <span className="font-mono">© {new Date().getFullYear()} StackShield</span>
       </div>
