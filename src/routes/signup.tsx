@@ -172,7 +172,7 @@ function SignupPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     className={inputCls}
                   />
-                  <span className="mt-1 block text-[11px] text-zinc-500">
+                  <span className="mt-1 block text-[11px] text-zinc-400">
                     Minimum 8 characters. We check against known leaked passwords.
                   </span>
                 </Field>
@@ -213,7 +213,7 @@ function SignupPage() {
                 >
                   {busy ? "Creating account…" : "Create account"}
                 </button>
-                <p className="text-center text-[11px] text-zinc-500">
+                <p className="text-center text-[11px] text-zinc-400">
                   By creating an account you agree to our{" "}
                   <Link to="/terms" className="underline hover:text-zinc-300">
                     Terms
@@ -227,7 +227,7 @@ function SignupPage() {
               </form>
               <div className="mt-4 text-center text-xs text-zinc-400">
                 Already have an account?{" "}
-                <Link to="/login" className="text-zinc-200 hover:underline">
+                <Link to="/login" className="underline text-zinc-200 hover:text-zinc-100">
                   Sign in
                 </Link>
               </div>
