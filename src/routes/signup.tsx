@@ -259,11 +259,28 @@ function WaitlistPanel({ cap, initialEmail }: { cap: number; initialEmail: strin
   const [busy, setBusy] = useState(false);
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetId = useRef<string | null>(null);
+
+  const onTurnstileSuccess = useCallback((token: string) => {
+    if (turnstileRef.current) {
+      turnstileRef.current.dataset.turnstileToken = token;
+    }
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+
+    if (TURNSTILE_SITE_KEY) {
+      const token = turnstileRef.current?.dataset?.turnstileToken;
+      if (!token) {
+        setError("Please complete the security check.");
+        return;
+      }
+    }
+
+    setBusy(true);
     const res = await joinWaitlist({ data: { email, source: "signup_page" } }).catch(() => null);
     setBusy(false);
     if (!res?.ok) return setError(res?.error ?? "Could not save your email. Please try again.");
@@ -301,6 +318,33 @@ function WaitlistPanel({ cap, initialEmail }: { cap: number; initialEmail: strin
             className={inputCls}
           />
         </Field>
+        {TURNSTILE_SITE_KEY && (
+          <div className="flex justify-center">
+            <div
+              ref={turnstileRef}
+              className="cf-turnstile"
+              data-sitekey={TURNSTILE_SITE_KEY}
+              data-theme="dark"
+            />
+            <script
+              src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+              async
+              defer
+              onLoad={() => {
+                if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
+                  turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
+                    sitekey: TURNSTILE_SITE_KEY,
+                    callback: onTurnstileSuccess,
+                    theme: "dark",
+                    "error-callback": () => {
+                      setError("Security check failed to load. Please refresh and try again.");
+                    },
+                  });
+                }
+              }}
+            />
+          </div>
+        )}
         {error && (
           <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
             {error}
