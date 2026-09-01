@@ -246,12 +246,14 @@ export const IP_WAITLIST_LIMIT = 3;
 export const IP_WAITLIST_WINDOW_SECONDS = 60 * 60; // 3 waitlist joins per hour per IP
 
 /**
- * Factory that creates a TanStack middleware for per-IP rate limiting.
+ * Factory that creates a TanStack function middleware for per-IP rate limiting.
  * Usage: `.middleware([createIpRateLimitMiddleware("scan", 10, 3600)])`
+ *
+ * The rate-limit work lives inside `.server()` so the server-only
+ * `@tanstack/react-start/server` import never reaches the client bundle.
  */
 export function createIpRateLimitMiddleware(bucket: string, limit: number, windowSeconds: number) {
-  // Lazy import to avoid circular deps at module load time
-  return async function ipRateLimitMiddleware({ next }: { next: any }) {
+  return createMiddleware({ type: "function" }).server(async ({ next }) => {
     const { getRequest } = await import("@tanstack/react-start/server");
     const request = getRequest();
     const ip = extractClientIp(request);
@@ -264,5 +266,5 @@ export function createIpRateLimitMiddleware(bucket: string, limit: number, windo
       );
     }
     return next({ context: { clientIp: ip } });
-  };
+  });
 }
