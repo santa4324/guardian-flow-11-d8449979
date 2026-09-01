@@ -154,50 +154,45 @@ function Nav() {
 function CinematicHero() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current;
     const video = videoRef.current;
-    const wrapper = wrapperRef.current;
-    if (!section || !video || !wrapper) return;
+    if (!section || !video) return;
 
-    // Autoplay muted — browser allows this without user gesture
-    video.play().catch(() => {});
+    let lastScroll = 0;
 
-    let rafId: number;
+    // Force browser to decode frames by play-then-pause
+    const activateVideo = () => {
+      video.play().then(() => { video.pause(); }).catch(() => {});
+    };
+    if (video.readyState >= 2) activateVideo();
+    else video.addEventListener("canplay", activateVideo, { once: true });
 
-    const tick = () => {
+    const onScroll = () => {
       const rect = section.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const sectionH = section.offsetHeight;
-
-      // How far through the section we are (0 = top, 1 = bottom)
+      const sectionH = section.offsetHeight - window.innerHeight;
       const scrolled = Math.max(0, -rect.top);
-      const p = Math.min(1, Math.max(0, scrolled / (sectionH - vh)));
+      const p = Math.min(1, Math.max(0, scrolled / sectionH));
 
-      // Video plays at normal speed, scroll controls the wrapper opacity
-      // This creates the "scroll reveals the video" effect
-      const opacity = Math.min(1, p * 3); // fully visible by 33%
-      wrapper.style.opacity = String(opacity);
-
-      rafId = requestAnimationFrame(tick);
+      // Only update video when scroll actually changed
+      if (p !== lastScroll && video.duration && isFinite(video.duration)) {
+        video.currentTime = p * video.duration;
+        lastScroll = p;
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
-    window.addEventListener("scroll", () => requestAnimationFrame(tick), { passive: true });
-
-    return () => cancelAnimationFrame(rafId);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
-    <section ref={sectionRef} className="relative" style={{ height: "200vh" }}>
-      <div ref={wrapperRef} className="sticky top-0 h-screen w-full overflow-hidden opacity-0">
+    <section ref={sectionRef} className="relative" style={{ height: "300vh" }}>
+      <div className="sticky top-0 h-screen w-full overflow-hidden">
         <video
           ref={videoRef}
           className="absolute inset-0 h-full w-full object-cover"
-          autoPlay
-          loop
           muted
           playsInline
           preload="auto"
