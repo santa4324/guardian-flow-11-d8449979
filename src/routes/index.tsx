@@ -17,10 +17,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Lock,
-  Sparkles,
   Activity,
-  GitPullRequest,
-  Clock,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -157,138 +154,55 @@ function Nav() {
 function CinematicHero() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
-  const ctaRef = useRef<HTMLDivElement>(null);
-  const scrollIndicatorRef = useRef<HTMLDivElement>(null);
-  const targetPct = useRef(0);
-  const currentPct = useRef(0);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current;
     const video = videoRef.current;
-    if (!section || !video) return;
+    const wrapper = wrapperRef.current;
+    if (!section || !video || !wrapper) return;
+
+    // Autoplay muted — browser allows this without user gesture
+    video.play().catch(() => {});
 
     let rafId: number;
 
-    // Browser requires play() to be called before currentTime renders frames
-    const initVideo = () => {
-      video.play().then(() => { video.pause(); }).catch(() => {});
-    };
-    if (video.readyState >= 1) initVideo();
-    else video.addEventListener("loadeddata", initVideo, { once: true });
-
     const tick = () => {
-      // Video scrubs directly to scroll position — instant, no lag
-      const p = targetPct.current;
-      if (video.duration && isFinite(video.duration)) {
-        video.currentTime = p * video.duration;
-      }
-      // Smooth lerp only for overlay/text opacity (prevents flicker)
-      currentPct.current += (targetPct.current - currentPct.current) * 0.12;
-      const s = currentPct.current;
+      const rect = section.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const sectionH = section.offsetHeight;
 
-      // Overlay: full dark at start, clear by 25% (uses smoothed s)
-      if (overlayRef.current) {
-        overlayRef.current.style.opacity = String(Math.max(0, 0.55 - s * 2.2));
-      }
+      // How far through the section we are (0 = top, 1 = bottom)
+      const scrolled = Math.max(0, -rect.top);
+      const p = Math.min(1, Math.max(0, scrolled / (sectionH - vh)));
 
-      // Text: fades in 0-5%, visible 5-20%, fades out 20-35% (uses smoothed s)
-      if (textRef.current) {
-        const textOpacity = Math.min(1, s * 12) * Math.max(0, 1 - (s - 0.2) * 6);
-        textRef.current.style.opacity = String(textOpacity);
-        textRef.current.style.transform = `translateY(${(1 - s) * 20}px)`;
-      }
-
-      // CTA: fades in at 70% (uses smoothed s)
-      if (ctaRef.current) {
-        const ctaOpacity = Math.max(0, (s - 0.7) * 4);
-        ctaRef.current.style.opacity = String(ctaOpacity);
-        ctaRef.current.style.transform = `translateY(${Math.max(0, (1 - s) * 15)}px)`;
-      }
-
-      // Scroll indicator: gone by 5% (uses smoothed s)
-      if (scrollIndicatorRef.current) {
-        scrollIndicatorRef.current.style.opacity = String(Math.max(0, 1 - s * 10));
-      }
+      // Video plays at normal speed, scroll controls the wrapper opacity
+      // This creates the "scroll reveals the video" effect
+      const opacity = Math.min(1, p * 3); // fully visible by 33%
+      wrapper.style.opacity = String(opacity);
 
       rafId = requestAnimationFrame(tick);
     };
 
-    const onScroll = () => {
-      const rect = section.getBoundingClientRect();
-      const sectionHeight = section.offsetHeight - window.innerHeight;
-      const scrolled = Math.max(0, -rect.top);
-      targetPct.current = Math.min(1, Math.max(0, scrolled / sectionHeight));
-    };
-
     rafId = requestAnimationFrame(tick);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
+    window.addEventListener("scroll", () => requestAnimationFrame(tick), { passive: true });
 
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", onScroll);
-    };
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   return (
-    <section ref={sectionRef} className="relative" style={{ height: "300vh" }}>
-      <div className="sticky top-0 h-screen w-full overflow-hidden">
+    <section ref={sectionRef} className="relative" style={{ height: "200vh" }}>
+      <div ref={wrapperRef} className="sticky top-0 h-screen w-full overflow-hidden opacity-0">
         <video
           ref={videoRef}
           className="absolute inset-0 h-full w-full object-cover"
+          autoPlay
+          loop
           muted
           playsInline
           preload="auto"
           src="/stack-bg.mp4"
         />
-
-        <div ref={overlayRef} className="absolute inset-0 bg-black/55" aria-hidden />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" aria-hidden />
-
-        <div ref={textRef} className="absolute inset-0 flex items-center justify-center opacity-0">
-          <div className="text-center">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[12px] font-medium uppercase tracking-[0.2em] text-white/80 backdrop-blur-sm">
-              <Sparkles className="h-3.5 w-3.5" />
-              Pre-launch security · Built for vibe-coded apps
-            </div>
-            <h1 className="text-5xl font-semibold leading-[1.02] tracking-tight text-white sm:text-7xl">
-              Vibe-coded it fast?<br />
-              <span className="text-gradient">StackShield checks it before launch.</span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-xl text-[16px] leading-relaxed text-white/70">
-              One scan. Every surface. Before your first real user does.
-            </p>
-          </div>
-        </div>
-
-        <div ref={ctaRef} className="absolute inset-x-0 bottom-0 pb-16 opacity-0">
-          <div className="flex flex-col items-center gap-4">
-            <Link
-              to="/scan"
-              className="group inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] hover:shadow-[0_12px_36px_-10px_oklch(0.85_0.18_165/0.75)]"
-            >
-              <Zap className="h-4 w-4" />
-              Scan my stack
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-white/50">
-              <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-primary" /> Least-privilege tokens</span>
-              <span className="inline-flex items-center gap-1.5"><GitPullRequest className="h-3.5 w-3.5 text-primary" /> PRs, never silent merges</span>
-              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" /> First scan under 90 seconds</span>
-            </div>
-          </div>
-        </div>
-
-        <div ref={scrollIndicatorRef} className="absolute inset-x-0 bottom-8 flex justify-center opacity-0">
-          <div className="flex flex-col items-center gap-2 text-xs text-white/50">
-            <span>Scroll to explore</span>
-            <div className="h-8 w-5 rounded-full border border-white/30 p-1">
-              <div className="mx-auto h-2 w-1 animate-bounce rounded-full bg-white/60" />
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );
