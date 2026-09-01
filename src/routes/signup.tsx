@@ -79,6 +79,39 @@ function SignupPage() {
     }
   }, []);
 
+  // Load Turnstile script dynamically — React does not execute <script> tags in JSX
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY) return;
+    if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
+      turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: onTurnstileSuccess,
+        theme: "dark",
+        "error-callback": () => {
+          setError("Security check failed to load. Please refresh and try again.");
+        },
+      });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
+        turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          callback: onTurnstileSuccess,
+          theme: "dark",
+          "error-callback": () => {
+            setError("Security check failed to load. Please refresh and try again.");
+          },
+        });
+      }
+    };
+    document.head.appendChild(script);
+  }, [onTurnstileSuccess]);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -184,24 +217,6 @@ function SignupPage() {
                       data-sitekey={TURNSTILE_SITE_KEY}
                       data-theme="dark"
                     />
-                    {/* Load Turnstile script */}
-                    <script
-                      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-                      async
-                      defer
-                      onLoad={() => {
-                        if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
-                          turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
-                            sitekey: TURNSTILE_SITE_KEY,
-                            callback: onTurnstileSuccess,
-                            theme: "dark",
-                            "error-callback": () => {
-                              setError("Security check failed to load. Please refresh and try again.");
-                            },
-                          });
-                        }
-                      }}
-                    />
                   </div>
                 )}
                 {error && (
@@ -268,6 +283,39 @@ function WaitlistPanel({ cap, initialEmail }: { cap: number; initialEmail: strin
     }
   }, []);
 
+  // Load Turnstile script dynamically — React does not execute <script> tags in JSX
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY) return;
+    if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
+      turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: onTurnstileSuccess,
+        theme: "dark",
+        "error-callback": () => {
+          setError("Security check failed to load. Please refresh and try again.");
+        },
+      });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
+        turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          callback: onTurnstileSuccess,
+          theme: "dark",
+          "error-callback": () => {
+            setError("Security check failed to load. Please refresh and try again.");
+          },
+        });
+      }
+    };
+    document.head.appendChild(script);
+  }, [onTurnstileSuccess]);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -325,23 +373,6 @@ function WaitlistPanel({ cap, initialEmail }: { cap: number; initialEmail: strin
               className="cf-turnstile"
               data-sitekey={TURNSTILE_SITE_KEY}
               data-theme="dark"
-            />
-            <script
-              src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-              async
-              defer
-              onLoad={() => {
-                if (window.turnstile && turnstileRef.current && !turnstileWidgetId.current) {
-                  turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
-                    sitekey: TURNSTILE_SITE_KEY,
-                    callback: onTurnstileSuccess,
-                    theme: "dark",
-                    "error-callback": () => {
-                      setError("Security check failed to load. Please refresh and try again.");
-                    },
-                  });
-                }
-              }}
             />
           </div>
         )}
