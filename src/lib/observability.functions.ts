@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logError, logWarn } from "./observability";
+import { checkIpRateLimit, extractClientIp, IP_API_LIMIT, IP_API_WINDOW_SECONDS } from "./rate-limit.server";
+import { getRequest } from "@tanstack/react-start/server";
 
 /**
  * Records auth-flow failures (sign-in, sign-up, password reset, verification)
@@ -30,6 +32,15 @@ export const logAuthFailure = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    // Per-IP rate limit: same as general API to prevent logging spam
+    try {
+      const ip = extractClientIp(getRequest());
+      const rl = await checkIpRateLimit(ip, "ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS);
+      if (!rl.ok) return { ok: true as const }; // Silently drop to avoid giving attackers info
+    } catch {
+      // If rate limiting is unavailable, proceed
+    }
+
     // Log the email domain only — enough to correlate without storing PII in logs.
     const emailDomain = data.email?.includes("@") ? data.email.split("@").pop() : undefined;
     const ctx = {

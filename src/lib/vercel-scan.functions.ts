@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 
 export type VercelFixOption = {
@@ -68,7 +69,10 @@ function teamQs(teamId?: string) {
 }
 
 export const scanVercel = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:scan", IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => Input.parse(input))
   .handler(
     withOpLog("scan.vercel", async ({ data, context }) => {
@@ -320,7 +324,10 @@ const ApplyInput = z.object({
 });
 
 export const applyVercelFix = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:scan", IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS } from "./rate-limit.server";
 import { logError, logInfo } from "./observability";
 
 const usernameRe = /^[a-zA-Z0-9_.-]{3,32}$/;
@@ -66,7 +67,10 @@ export const updateProfile = createServerFn({ method: "POST" })
   });
 
 export const deleteMyAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:account", 5, 60 * 60), // 5 deletions per hour per IP
+  ])
   .inputValidator((data: { confirm: string }) =>
     z.object({ confirm: z.literal("DELETE") }).parse(data),
   )

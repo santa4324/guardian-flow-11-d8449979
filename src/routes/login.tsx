@@ -10,7 +10,7 @@ import { StackShieldFooter } from "@/components/sentinel/Footer";
  * Cloudflare Turnstile CAPTCHA helper.
  * Site key is public by design and baked into the client bundle.
  */
-const TURNSTILE_SITE_KEY = "0x4AAAAAAEbdefZ_7qKXJFnm";
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
 
 declare global {
   interface Window {
@@ -176,7 +176,6 @@ function LoginPage() {
                   ref={turnstileRef}
                   className="cf-turnstile"
                   data-sitekey={TURNSTILE_SITE_KEY}
-                  data-callback="onTurnstileSuccess"
                   data-theme="dark"
                 />
                 <script
@@ -189,6 +188,9 @@ function LoginPage() {
                         sitekey: TURNSTILE_SITE_KEY,
                         callback: onTurnstileSuccess,
                         theme: "dark",
+                        "error-callback": () => {
+                          setError("Security check failed to load. Please refresh and try again.");
+                        },
                       });
                     }
                   }}

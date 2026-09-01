@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logInfo, logWarn } from "./observability";
+import { checkIpRateLimit, extractClientIp, IP_WAITLIST_LIMIT, IP_WAITLIST_WINDOW_SECONDS } from "./rate-limit.server";
+import { getRequest } from "@tanstack/react-start/server";
 
 /**
  * Hard beta cap.
@@ -94,6 +96,17 @@ export const joinWaitlist = createServerFn({ method: "POST" })
       }
     } catch {
       // If rate limiting is unavailable, proceed (fail open for waitlist)
+    }
+
+    // Per-IP rate limit: 3 waitlist joins per hour per IP
+    try {
+      const ip = extractClientIp(getRequest());
+      const ipRl = await checkIpRateLimit(ip, "ip:waitlist", IP_WAITLIST_LIMIT, IP_WAITLIST_WINDOW_SECONDS);
+      if (!ipRl.ok) {
+        return { ok: false as const, error: "Too many requests from your network. Please try again later." };
+      }
+    } catch {
+      // If IP rate limiting is unavailable, proceed (fail open for waitlist)
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

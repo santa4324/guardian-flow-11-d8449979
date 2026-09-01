@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 
 export type SupabaseFinding = {
@@ -168,7 +169,10 @@ function referencesRoleCheck(text: string | null | undefined): boolean {
 // ------- Scan -------
 
 export const scanSupabase = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:scan", IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => ConnInput.parse(input))
   .handler(
     withOpLog("scan.supabase", async ({ data, context }) => {
@@ -475,7 +479,10 @@ type ApplySupabaseFixResult =
     };
 
 export const applySupabaseFix = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:scan", IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");

@@ -1,10 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 import { isAdmin } from "./roles";
 
 export const startPolarCheckout = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:billing", IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS),
+  ])
   .inputValidator((input) =>
     z
       .object({
@@ -67,7 +71,10 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
   });
 
 export const syncPolarCheckout = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:billing", IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => z.object({ checkoutId: z.string().min(3) }).parse(input))
   .handler(async ({ data, context }) => {
     const { polarGetCheckout, polarPlanKeyFromProductId } = await import("./polar.server");
@@ -134,7 +141,10 @@ export const openPolarPortal = createServerFn({ method: "POST" })
   });
 
 export const cancelMyPolarSubscription = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:billing", IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS),
+  ])
   .handler(async ({ context }) => {
     const { data: row } = await context.supabase
       .from("subscriptions")

@@ -16,7 +16,7 @@ import { StackShieldFooter } from "@/components/sentinel/Footer";
  * Renders a hidden widget that verifies the user is human.
  * Site key is public by design and baked into the client bundle.
  */
-const TURNSTILE_SITE_KEY = "0x4AAAAAAEbdefZ_7qKXJFnm";
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
 
 declare global {
   interface Window {
@@ -182,7 +182,6 @@ function SignupPage() {
                       ref={turnstileRef}
                       className="cf-turnstile"
                       data-sitekey={TURNSTILE_SITE_KEY}
-                      data-callback="onTurnstileSuccess"
                       data-theme="dark"
                     />
                     {/* Load Turnstile script */}
@@ -196,6 +195,9 @@ function SignupPage() {
                             sitekey: TURNSTILE_SITE_KEY,
                             callback: onTurnstileSuccess,
                             theme: "dark",
+                            "error-callback": () => {
+                              setError("Security check failed to load. Please refresh and try again.");
+                            },
                           });
                         }
                       }}

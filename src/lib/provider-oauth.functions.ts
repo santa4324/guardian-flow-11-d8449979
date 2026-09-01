@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_API_LIMIT, IP_API_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 
 /**
@@ -47,7 +48,10 @@ export const getProviderConnections = createServerFn({ method: "GET" })
 
 /** Starts the provider consent flow and returns the URL to send the user to. */
 export const startProviderOAuth = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:oauth", 10, 60), // 10 OAuth initiations per minute per IP
+  ])
   .inputValidator((input) =>
     ProviderInput.extend({ redirectPath: z.string().max(200).optional() }).parse(input),
   )
@@ -76,7 +80,10 @@ export const startProviderOAuth = createServerFn({ method: "POST" })
  * Returns a list of { full_name, name, private } for the repo picker.
  */
 export const listGithubRepos = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .handler(async ({ context }) => {
     const { getValidAccessToken } = await import("./provider-oauth.server");
     const { fetchWithTimeout, TIMEOUT_MS } = await import("./fetch-timeout");
@@ -120,7 +127,10 @@ export const listGithubRepos = createServerFn({ method: "GET" })
  * Returns a list of { id, name } for the project picker.
  */
 export const listSupabaseProjects = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .handler(async ({ context }) => {
     const { getValidAccessToken } = await import("./provider-oauth.server");
     const { fetchWithTimeout, TIMEOUT_MS } = await import("./fetch-timeout");

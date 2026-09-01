@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_API_LIMIT, IP_API_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 import { isAdmin } from "./roles";
 
@@ -34,7 +35,10 @@ export const listConnectedProjects = createServerFn({ method: "GET" })
   });
 
 export const registerConnectedProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .inputValidator((input) =>
     z
       .object({
@@ -75,7 +79,10 @@ export const registerConnectedProject = createServerFn({ method: "POST" })
   });
 
 export const removeConnectedProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await context.supabase.from("connected_projects").delete().eq("id", data.id).eq("user_id", context.userId);

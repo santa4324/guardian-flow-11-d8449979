@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_API_LIMIT, IP_API_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 import { logInfo, logWarn } from "./observability";
 import {
@@ -140,7 +141,10 @@ async function fetchModels(provider: AiProvider, key: string): Promise<ModelOpti
 /* --- Server functions ----------------------------------------------------- */
 
 export const validateAndListModels = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:byok", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .inputValidator((input) =>
     z
       .object({
@@ -191,7 +195,10 @@ export const validateAndListModels = createServerFn({ method: "POST" })
 
 
 export const saveApiKey = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:byok", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .inputValidator((input) =>
     z
       .object({
@@ -262,7 +269,10 @@ export const setActiveModel = createServerFn({ method: "POST" })
   });
 
 export const listMyModels = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:byok", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .handler(async ({ context }) => {
     const { data } = await context.supabase
       .from("api_keys")

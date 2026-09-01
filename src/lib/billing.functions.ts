@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 import { isAdmin } from "./roles";
 import { logInfo, logWarn } from "./observability";
@@ -8,7 +9,10 @@ import { logInfo, logWarn } from "./observability";
 // go through real checkout / cancellation. Only admin accounts (per
 // public.user_roles) can freely switch plans for testing.
 export const mockUpgrade = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:billing", IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS),
+  ])
   .inputValidator((input) =>
     z.object({ plan: z.enum(["free", "starter", "pro", "team"]) }).parse(input),
   )

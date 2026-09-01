@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 
 export type GithubFixOption = {
@@ -119,7 +120,10 @@ function redact(s: string) {
 }
 
 export const scanGithub = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:scan", IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => Input.parse(input))
   .handler(
     withOpLog("scan.github", async ({ data, context }) => {
@@ -369,7 +373,10 @@ type ApplyGithubFixResult =
   | { ok: false; error: string; reason?: string };
 
 export const applyGithubFix = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:scan", IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");

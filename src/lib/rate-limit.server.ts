@@ -169,3 +169,100 @@ export function scanLimitMessage(retryAfterSeconds: number): string {
   const mins = Math.ceil(retryAfterSeconds / 60);
   return `Scan rate limit reached (${SCAN_LIMIT} scans per hour). Try again in ${mins} minute${mins === 1 ? "" : "s"}.`;
 }
+
+/* -------------------------------------------------------------------------- */
+/* IP-based rate limiting                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Extract the client IP from request headers. Cloudflare sets cf-connecting-ip; fallback to x-forwarded-for. */
+export function extractClientIp(request?: Request | null): string {
+  if (!request) return "unknown";
+  const cf = request.headers.get("cf-connecting-ip");
+  if (cf) return cf;
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return "unknown";
+}
+
+/**
+ * Fixed-window rate limit keyed on client IP.
+ * Uses the same `rate_limits` table with an `ip:` prefix on the user_id column.
+ */
+export async function checkIpRateLimit(
+  ip: string,
+  bucket: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<RateResult> {
+  try {
+    const db = await admin();
+    const now = Date.now();
+    const { data: row, error: readError } = await db
+      .from("rate_limits")
+      .select("window_start,count")
+      .eq("user_id", `ip:${ip}`)
+      .eq("bucket", bucket)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+
+    const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
+    const expired = !row || now - windowStart >= windowSeconds * 1000;
+    const count = expired ? 0 : (row?.count ?? 0);
+
+    if (count >= limit) {
+      const retry = Math.max(1, Math.ceil((windowStart + windowSeconds * 1000 - now) / 1000));
+      return { ok: false, retryAfterSeconds: retry, limit };
+    }
+
+    const { error: writeError } = await db.from("rate_limits").upsert(
+      {
+        user_id: `ip:${ip}`,
+        bucket,
+        count: count + 1,
+        window_start: new Date(expired ? now : windowStart).toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,bucket" },
+    );
+    if (writeError) throw new Error(writeError.message);
+
+    return { ok: true, remaining: limit - (count + 1) };
+  } catch (e) {
+    console.error("[rate-limit] IP check failed, blocking request", e);
+    return { ok: false, retryAfterSeconds: 60, limit, error: RATE_LIMITER_UNAVAILABLE };
+  }
+}
+
+/** Per-IP rate limit constants */
+export const IP_SCAN_LIMIT = 10;
+export const IP_SCAN_WINDOW_SECONDS = 60 * 60; // 10 scans per hour per IP
+export const IP_API_LIMIT = 30;
+export const IP_API_WINDOW_SECONDS = 60; // 30 requests per minute per IP (general API)
+export const IP_CONTACT_LIMIT = 3;
+export const IP_CONTACT_WINDOW_SECONDS = 60 * 60; // 3 contact forms per hour per IP
+export const IP_BILLING_LIMIT = 10;
+export const IP_BILLING_WINDOW_SECONDS = 60; // 10 billing ops per minute per IP
+export const IP_WAITLIST_LIMIT = 3;
+export const IP_WAITLIST_WINDOW_SECONDS = 60 * 60; // 3 waitlist joins per hour per IP
+
+/**
+ * Factory that creates a TanStack middleware for per-IP rate limiting.
+ * Usage: `.middleware([createIpRateLimitMiddleware("scan", 10, 3600)])`
+ */
+export function createIpRateLimitMiddleware(bucket: string, limit: number, windowSeconds: number) {
+  // Lazy import to avoid circular deps at module load time
+  return async function ipRateLimitMiddleware({ next }: { next: any }) {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const request = getRequest();
+    const ip = extractClientIp(request);
+    const rl = await checkIpRateLimit(ip, bucket, limit, windowSeconds);
+    if (!rl.ok) {
+      const mins = Math.ceil(rl.retryAfterSeconds / 60);
+      throw new Error(
+        rl.error ??
+          `Too many requests. Please try again in ${mins} minute${mins === 1 ? "" : "s"}.`,
+      );
+    }
+    return next({ context: { clientIp: ip } });
+  };
+}

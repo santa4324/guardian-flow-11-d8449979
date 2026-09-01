@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { checkIpRateLimit, extractClientIp, IP_CONTACT_LIMIT, IP_CONTACT_WINDOW_SECONDS } from "./rate-limit.server";
+import { getRequest } from "@tanstack/react-start/server";
 
 /**
  * Verify a Cloudflare Turnstile token server-side.
@@ -33,6 +35,14 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    // Per-IP rate limit: 3 contact forms per hour
+    const ip = extractClientIp(getRequest());
+    const rl = await checkIpRateLimit(ip, "ip:contact", IP_CONTACT_LIMIT, IP_CONTACT_WINDOW_SECONDS);
+    if (!rl.ok) {
+      const mins = Math.ceil(rl.retryAfterSeconds / 60);
+      return { ok: false as const, error: rl.error ?? `Too many requests. Please try again in ${mins} minute${mins === 1 ? "" : "s"}.` };
+    }
+
     // Verify Turnstile token if configured
     if (process.env.TURNSTILE_SECRET_KEY && !data.turnstileToken) {
       return { ok: false as const, error: "Security check required." };

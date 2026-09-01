@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createIpRateLimitMiddleware, IP_API_LIMIT, IP_API_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 import { isAdmin } from "./roles";
 import type { GalleryItem } from "./gallery.server";
@@ -40,7 +41,10 @@ export const adminListGallery = createServerFn({ method: "GET" })
 
 /** Admin: upload a screenshot (base64) and create the gallery row. */
 export const adminUploadGalleryItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .inputValidator((input) =>
     z
       .object({
@@ -95,7 +99,10 @@ export const adminUploadGalleryItem = createServerFn({ method: "POST" })
   });
 
 export const adminUpdateGalleryItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .inputValidator((input) =>
     z
       .object({
@@ -128,7 +135,10 @@ export const adminUpdateGalleryItem = createServerFn({ method: "POST" })
   });
 
 export const adminDeleteGalleryItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isAdmin(context.supabase, context.userId))) {
