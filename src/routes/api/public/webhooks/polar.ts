@@ -83,9 +83,18 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
           }
         }
 
-        // Map Polar product id -> internal plan key. Users set these env vars
-        // to the product IDs they created in Polar for each tier.
-        const productPlanMap: Record<string, "starter" | "pro"> = {};
+        // Map Polar product id -> internal plan key. Env vars take priority;
+        // hardcoded fallbacks cover both production and sandbox product IDs so
+        // the mapping never silently returns "free" when the env is missing.
+        const productPlanMap: Record<string, "starter" | "pro"> = {
+          // Production product IDs (hardcoded fallback)
+          "2f015e18-a024-4561-8293-77c8acb4cd95": "starter",
+          "93dc6139-1c7f-448f-8307-61e7756504fe": "pro",
+          // Sandbox product IDs (hardcoded fallback)
+          "3f36f3cb-b223-4b55-8388-1c7df0f28546": "starter",
+          "a927e7c5-5ab8-41a7-bd3d-624b812e7593": "pro",
+        };
+        // Env vars override defaults (for when products are recreated)
         if (process.env.POLAR_PRODUCT_STARTER) productPlanMap[process.env.POLAR_PRODUCT_STARTER] = "starter";
         if (process.env.POLAR_PRODUCT_PRO) productPlanMap[process.env.POLAR_PRODUCT_PRO] = "pro";
         if (process.env.POLAR_PRODUCT_STARTER_SANDBOX) productPlanMap[process.env.POLAR_PRODUCT_STARTER_SANDBOX] = "starter";
