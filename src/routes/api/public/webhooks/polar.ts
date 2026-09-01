@@ -11,8 +11,14 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         // Checkout is forced to Polar production (see polar.server.ts::polarIsSandbox).
         // Verify webhooks with the production signing secret to match; fall back to the
         // sandbox secret only if the production one isn't configured.
-        const secret = process.env.POLAR_WEBHOOK_SECRET ?? process.env.POLAR_WEBHOOK_SECRET_SANDBOX;
-        if (!secret) {
+        // Collect all available secrets — try each until one verifies.
+        // POLAR_WEBHOOK_SECRET is the production secret; POLAR_WEBHOOK_SECRET_SANDBOX
+        // is the sandbox secret. Sandbox webhooks are signed with the sandbox secret,
+        // production webhooks with the production secret.
+        const secrets: string[] = [];
+        if (process.env.POLAR_WEBHOOK_SECRET) secrets.push(process.env.POLAR_WEBHOOK_SECRET);
+        if (process.env.POLAR_WEBHOOK_SECRET_SANDBOX) secrets.push(process.env.POLAR_WEBHOOK_SECRET_SANDBOX);
+        if (secrets.length === 0) {
           logError({ event: "polar.webhook.missing_secret" }, new Error("POLAR_WEBHOOK_SECRET not configured"));
           return new Response("Server not configured", { status: 500 });
         }
@@ -26,17 +32,26 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
 
         // Standard Webhooks: signature is over `${id}.${timestamp}.${payload}` with the
         // base64-decoded secret. The `standardwebhooks` package expects the plain secret
-        // to be base64-encoded before it decodes internally.
-        try {
-          const { Webhook } = await import("standardwebhooks");
-          const wh = new Webhook(Buffer.from(secret).toString("base64"));
-          wh.verify(raw, {
-            "webhook-id": webhookId,
-            "webhook-timestamp": webhookTimestamp,
-            "webhook-signature": webhookSignature,
-          });
-        } catch (err) {
-          logError({ event: "polar.webhook.sig_invalid" }, err);
+        // to be base64-encoded before it decodes internally. Try each secret until one
+        // verifies — this lets the same endpoint accept both sandbox and production webhooks.
+        const { Webhook } = await import("standardwebhooks");
+        let verified = false;
+        for (const secret of secrets) {
+          try {
+            const wh = new Webhook(Buffer.from(secret).toString("base64"));
+            wh.verify(raw, {
+              "webhook-id": webhookId,
+              "webhook-timestamp": webhookTimestamp,
+              "webhook-signature": webhookSignature,
+            });
+            verified = true;
+            break;
+          } catch {
+            // Wrong secret — try next one
+          }
+        }
+        if (!verified) {
+          logError({ event: "polar.webhook.sig_invalid" }, new Error(`No secret matched (tried ${secrets.length} secret(s))`));
           return new Response("Invalid signature", { status: 401 });
         }
 
