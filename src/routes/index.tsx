@@ -172,37 +172,37 @@ function CinematicHero() {
     let rafId: number;
 
     const tick = () => {
-      // Smooth interpolation (lerp) — removes jitter from scroll events
-      currentPct.current += (targetPct.current - currentPct.current) * 0.15;
-      const p = currentPct.current;
-
-      // Scrub video smoothly
+      // Video scrubs directly to scroll position — instant, no lag
+      const p = targetPct.current;
       if (video.duration && isFinite(video.duration)) {
         video.currentTime = p * video.duration;
       }
+      // Smooth lerp only for overlay/text opacity (prevents flicker)
+      currentPct.current += (targetPct.current - currentPct.current) * 0.12;
+      const s = currentPct.current;
 
-      // Overlay: full dark at start, clear by 25%
+      // Overlay: full dark at start, clear by 25% (uses smoothed s)
       if (overlayRef.current) {
-        overlayRef.current.style.opacity = String(Math.max(0, 0.55 - p * 2.2));
+        overlayRef.current.style.opacity = String(Math.max(0, 0.55 - s * 2.2));
       }
 
-      // Text: fades in 0-5%, visible 5-20%, fades out 20-35%
+      // Text: fades in 0-5%, visible 5-20%, fades out 20-35% (uses smoothed s)
       if (textRef.current) {
-        const textOpacity = Math.min(1, p * 12) * Math.max(0, 1 - (p - 0.2) * 6);
+        const textOpacity = Math.min(1, s * 12) * Math.max(0, 1 - (s - 0.2) * 6);
         textRef.current.style.opacity = String(textOpacity);
-        textRef.current.style.transform = `translateY(${(1 - p) * 20}px)`;
+        textRef.current.style.transform = `translateY(${(1 - s) * 20}px)`;
       }
 
-      // CTA: fades in at 70%
+      // CTA: fades in at 70% (uses smoothed s)
       if (ctaRef.current) {
-        const ctaOpacity = Math.max(0, (p - 0.7) * 4);
+        const ctaOpacity = Math.max(0, (s - 0.7) * 4);
         ctaRef.current.style.opacity = String(ctaOpacity);
-        ctaRef.current.style.transform = `translateY(${Math.max(0, (1 - p) * 15)}px)`;
+        ctaRef.current.style.transform = `translateY(${Math.max(0, (1 - s) * 15)}px)`;
       }
 
-      // Scroll indicator: gone by 5%
+      // Scroll indicator: gone by 5% (uses smoothed s)
       if (scrollIndicatorRef.current) {
-        scrollIndicatorRef.current.style.opacity = String(Math.max(0, 1 - p * 10));
+        scrollIndicatorRef.current.style.opacity = String(Math.max(0, 1 - s * 10));
       }
 
       rafId = requestAnimationFrame(tick);
