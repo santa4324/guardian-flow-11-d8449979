@@ -68,11 +68,11 @@ function addSecurityHeaders(response: Response): Response {
     "Content-Security-Policy",
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.polar.sh",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.polar.sh https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: https:",
-      "connect-src 'self' https://*.supabase.co https://api.vercel.com https://api.github.com https://ollama.com https://api.polar.sh",
+      "connect-src 'self' https://*.supabase.co https://api.vercel.com https://api.github.com https://ollama.com https://api.polar.sh https://challenges.cloudflare.com",
       "frame-src 'self' https://js.stripe.com https://checkout.polar.sh",
       "object-src 'none'",
       "base-uri 'self'",
