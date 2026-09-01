@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useEffect } from "react";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
@@ -157,45 +157,77 @@ function Nav() {
 function CinematicHero() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const [scrollPct, setScrollPct] = useState(0);
-  const [videoReady, setVideoReady] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    // Load metadata so duration is available
-    video.addEventListener("loadedmetadata", () => setVideoReady(true));
-    return () => video.removeEventListener("loadedmetadata", () => setVideoReady(true));
-  }, []);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const scrollIndicatorRef = useRef<HTMLDivElement>(null);
+  const targetPct = useRef(0);
+  const currentPct = useRef(0);
 
   useEffect(() => {
     const section = sectionRef.current;
     const video = videoRef.current;
     if (!section || !video) return;
 
+    let rafId: number;
+
+    const tick = () => {
+      // Smooth interpolation (lerp) — removes jitter from scroll events
+      currentPct.current += (targetPct.current - currentPct.current) * 0.15;
+      const p = currentPct.current;
+
+      // Scrub video smoothly
+      if (video.duration && isFinite(video.duration)) {
+        video.currentTime = p * video.duration;
+      }
+
+      // Overlay: full dark at start, clear by 25%
+      if (overlayRef.current) {
+        overlayRef.current.style.opacity = String(Math.max(0, 0.55 - p * 2.2));
+      }
+
+      // Text: fades in 0-5%, visible 5-20%, fades out 20-35%
+      if (textRef.current) {
+        const textOpacity = Math.min(1, p * 12) * Math.max(0, 1 - (p - 0.2) * 6);
+        textRef.current.style.opacity = String(textOpacity);
+        textRef.current.style.transform = `translateY(${(1 - p) * 20}px)`;
+      }
+
+      // CTA: fades in at 70%
+      if (ctaRef.current) {
+        const ctaOpacity = Math.max(0, (p - 0.7) * 4);
+        ctaRef.current.style.opacity = String(ctaOpacity);
+        ctaRef.current.style.transform = `translateY(${Math.max(0, (1 - p) * 15)}px)`;
+      }
+
+      // Scroll indicator: gone by 5%
+      if (scrollIndicatorRef.current) {
+        scrollIndicatorRef.current.style.opacity = String(Math.max(0, 1 - p * 10));
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
     const onScroll = () => {
       const rect = section.getBoundingClientRect();
       const sectionHeight = section.offsetHeight - window.innerHeight;
-      // How far we've scrolled into the section (0 = top, 1 = bottom)
       const scrolled = Math.max(0, -rect.top);
-      const pct = Math.min(1, Math.max(0, scrolled / sectionHeight));
-      setScrollPct(pct);
-
-      if (video.duration) {
-        video.currentTime = pct * video.duration;
-      }
+      targetPct.current = Math.min(1, Math.max(0, scrolled / sectionHeight));
     };
 
+    rafId = requestAnimationFrame(tick);
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [videoReady]);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   return (
     <section ref={sectionRef} className="relative" style={{ height: "300vh" }}>
-      {/* Sticky video container — stays pinned while user scrolls through */}
       <div className="sticky top-0 h-screen w-full overflow-hidden">
-        {/* Video background */}
         <video
           ref={videoRef}
           className="absolute inset-0 h-full w-full object-cover"
@@ -205,25 +237,11 @@ function CinematicHero() {
           src="/stack-bg.mp4"
         />
 
-        {/* Dark overlay — fades out quickly so video is clear */}
-        <div
-          className="absolute inset-0 transition-opacity duration-100"
-          style={{ opacity: Math.max(0, 0.6 - scrollPct * 3) }}
-          aria-hidden
-        />
+        <div ref={overlayRef} className="absolute inset-0 bg-black/55" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" aria-hidden />
 
-        {/* Bottom gradient for text readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" aria-hidden />
-
-        {/* Centered branding text — appears briefly at start, then fades out completely */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div
-            className="text-center transition-all duration-200"
-            style={{
-              opacity: Math.min(1, scrollPct * 6) * Math.max(0, 1 - scrollPct * 8),
-              transform: `translateY(${(1 - scrollPct) * 40}px) scale(${0.96 + scrollPct * 0.04})`,
-            }}
-          >
+        <div ref={textRef} className="absolute inset-0 flex items-center justify-center opacity-0">
+          <div className="text-center">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[12px] font-medium uppercase tracking-[0.2em] text-white/80 backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5" />
               Pre-launch security · Built for vibe-coded apps
@@ -238,14 +256,7 @@ function CinematicHero() {
           </div>
         </div>
 
-        {/* Bottom CTA — fades in near end of scroll */}
-        <div
-          className="absolute inset-x-0 bottom-0 pb-16 transition-all duration-300"
-          style={{
-            opacity: Math.max(0, (scrollPct - 0.55) * 3),
-            transform: `translateY(${Math.max(0, (1 - scrollPct) * 20)}px)`,
-          }}
-        >
+        <div ref={ctaRef} className="absolute inset-x-0 bottom-0 pb-16 opacity-0">
           <div className="flex flex-col items-center gap-4">
             <Link
               to="/scan"
@@ -263,11 +274,7 @@ function CinematicHero() {
           </div>
         </div>
 
-        {/* Scroll indicator — fades out as user starts scrolling */}
-        <div
-          className="absolute inset-x-0 bottom-8 flex justify-center transition-opacity duration-300"
-          style={{ opacity: Math.max(0, 1 - scrollPct * 5) }}
-        >
+        <div ref={scrollIndicatorRef} className="absolute inset-x-0 bottom-8 flex justify-center opacity-0">
           <div className="flex flex-col items-center gap-2 text-xs text-white/50">
             <span>Scroll to explore</span>
             <div className="h-8 w-5 rounded-full border border-white/30 p-1">
