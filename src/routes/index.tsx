@@ -171,6 +171,13 @@ function CinematicHero() {
 
     let rafId: number;
 
+    // Browser requires play() to be called before currentTime renders frames
+    const initVideo = () => {
+      video.play().then(() => { video.pause(); }).catch(() => {});
+    };
+    if (video.readyState >= 1) initVideo();
+    else video.addEventListener("loadeddata", initVideo, { once: true });
+
     const tick = () => {
       // Video scrubs directly to scroll position — instant, no lag
       const p = targetPct.current;
