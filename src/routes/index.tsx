@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
+import { useRef, useState, useEffect } from "react";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
@@ -95,8 +96,7 @@ function Landing() {
   return (
     <div className="min-h-screen text-foreground">
       <Nav />
-      <Hero />
-      <Logos />
+      <CinematicHero />
       <HowItWorks />
       <FixCatalog />
       <Receipts />
@@ -153,170 +153,134 @@ function Nav() {
   );
 }
 
-/* ---------------- Hero ---------------- */
-function Hero() {
+/* ---------------- Cinematic scroll-driven Hero ---------------- */
+function CinematicHero() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const [scrollPct, setScrollPct] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    // Load metadata so duration is available
+    video.addEventListener("loadedmetadata", () => setVideoReady(true));
+    return () => video.removeEventListener("loadedmetadata", () => setVideoReady(true));
+  }, []);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    const video = videoRef.current;
+    if (!section || !video) return;
+
+    const onScroll = () => {
+      const rect = section.getBoundingClientRect();
+      const sectionHeight = section.offsetHeight - window.innerHeight;
+      // How far we've scrolled into the section (0 = top, 1 = bottom)
+      const scrolled = Math.max(0, -rect.top);
+      const pct = Math.min(1, Math.max(0, scrolled / sectionHeight));
+      setScrollPct(pct);
+
+      if (video.duration) {
+        video.currentTime = pct * video.duration;
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [videoReady]);
+
   return (
-    <section className="relative overflow-hidden">
-      <div className="absolute inset-0 grid-bg opacity-40" aria-hidden />
-      <div className="pointer-events-none absolute inset-x-0 -top-32 h-[480px] bg-[radial-gradient(ellipse_at_center,oklch(0.85_0.18_165/0.18),transparent_60%)]" aria-hidden />
+    <section ref={sectionRef} className="relative" style={{ height: "300vh" }}>
+      {/* Sticky video container — stays pinned while user scrolls through */}
+      <div className="sticky top-0 h-screen w-full overflow-hidden">
+        {/* Video background */}
+        <video
+          ref={videoRef}
+          className="absolute inset-0 h-full w-full object-cover"
+          muted
+          playsInline
+          preload="auto"
+          src="/stack-bg.mp4"
+        />
 
-      <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-20 sm:px-8 sm:pt-28">
-        <div className="grid items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
-          <div>
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary"
-            >
-              <Sparkles className="h-3 w-3" />
+        {/* Dark overlay — fades out as scroll progresses */}
+        <div
+          className="absolute inset-0 bg-black/60 transition-opacity duration-100"
+          style={{ opacity: 1 - scrollPct * 0.7 }}
+          aria-hidden
+        />
+
+        {/* Bottom gradient for text readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" aria-hidden />
+
+        {/* Centered branding text — fades in then out as you scroll */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div
+            className="text-center transition-all duration-200"
+            style={{
+              opacity: Math.min(1, scrollPct * 4) * Math.max(0, 1 - (scrollPct - 0.6) * 2.5),
+              transform: `translateY(${(1 - scrollPct) * 30}px) scale(${0.95 + scrollPct * 0.05})`,
+            }}
+          >
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[12px] font-medium uppercase tracking-[0.2em] text-white/80 backdrop-blur-sm">
+              <Sparkles className="h-3.5 w-3.5" />
               Pre-launch security · Built for vibe-coded apps
-            </motion.div>
-
-            <motion.h1
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.05 }}
-              className="text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl"
-            >
+            </div>
+            <h1 className="text-5xl font-semibold leading-[1.02] tracking-tight text-white sm:text-7xl">
               Vibe-coded it fast?<br />
               <span className="text-gradient">StackShield checks it before launch.</span>
-            </motion.h1>
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-[16px] leading-relaxed text-white/70">
+              One scan. Every surface. Before your first real user does.
+            </p>
+          </div>
+        </div>
 
-            <motion.p
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.12 }}
-              className="mt-5 max-w-xl text-[16px] leading-relaxed text-muted-foreground"
+        {/* Bottom CTA — fades in near end of scroll */}
+        <div
+          className="absolute inset-x-0 bottom-0 pb-16 transition-all duration-300"
+          style={{
+            opacity: Math.max(0, (scrollPct - 0.55) * 3),
+            transform: `translateY(${Math.max(0, (1 - scrollPct) * 20)}px)`,
+          }}
+        >
+          <div className="flex flex-col items-center gap-4">
+            <Link
+              to="/scan"
+              className="group inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] hover:shadow-[0_12px_36px_-10px_oklch(0.85_0.18_165/0.75)]"
             >
-              StackShield is a pre-launch safety net for apps you've shipped fast with
-              vibe-coding tools like Lovable, Bolt, v0, Cursor, or Replit. Connect your
-              Supabase, GitHub, or Vercel — one of them or all three — and it runs the
-              simple checkups that catch the boring stuff (leaked keys, broken RLS, open
-              CORS) before your first real user does. Not a full pentest — just the basics,
-              done before you go live.
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="mt-8 flex flex-wrap items-center gap-3"
-            >
-              <Link
-                to="/scan"
-                className="group inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] hover:shadow-[0_12px_36px_-10px_oklch(0.85_0.18_165/0.75)]"
-              >
-                <Zap className="h-4 w-4" />
-                Scan my stack
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-              <a
-                href="#how"
-                className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-surface/60 px-5 py-3 text-sm font-semibold text-foreground transition-all hover:bg-surface"
-              >
-                See how it works
-              </a>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.4 }}
-              className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground"
-            >
+              <Zap className="h-4 w-4" />
+              Scan my stack
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-white/50">
               <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-primary" /> Least-privilege tokens</span>
               <span className="inline-flex items-center gap-1.5"><GitPullRequest className="h-3.5 w-3.5 text-primary" /> PRs, never silent merges</span>
               <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" /> First scan under 90 seconds</span>
-            </motion.div>
-          </div>
-
-          <HeroTerminal />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function HeroTerminal() {
-  const lines = [
-    { c: "text-muted-foreground", t: "$ stackshield scan --surfaces=supabase" },
-    { c: "text-foreground/80",   t: "⚡ [Agent] Authenticating with service role…" },
-    { c: "text-foreground/80",   t: "⚡ [Agent] Enumerating public schema (12 tables)" },
-    { c: "text-[oklch(0.78_0.22_22)]", t: "🚨 [Alert] 'profiles' has RLS DISABLED" },
-    { c: "text-[oklch(0.78_0.22_22)]", t: "🚨 [Alert] 'orders' grants anon SELECT" },
-    { c: "text-primary",         t: "🛡️ [Fixed] Added owner-scope policy on profiles" },
-    { c: "text-primary",         t: "🛡️ [Fixed] Revoked anon, applied admin-only on orders" },
-    { c: "text-primary",         t: "✓ Scan complete — receipt rcpt_8f2a1c4 ready" },
-  ];
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 24, rotateX: 6 }}
-      animate={{ opacity: 1, y: 0, rotateX: 0 }}
-      transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="relative"
-      style={{ perspective: 1000 }}
-    >
-      <div className="overflow-hidden rounded-2xl border border-border/60 bg-[oklch(0.13_0.02_260)] shadow-[0_40px_120px_-30px_oklch(0.85_0.18_165/0.35)]">
-        <div className="flex items-center justify-between border-b border-border/40 bg-background/40 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.68_0.25_18)]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.82_0.17_75)]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.78_0.18_155)]" />
-            <span className="ml-3 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-              <Terminal className="h-3 w-3" />
-              stackshield-agent
-            </span>
-          </div>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-primary">live</span>
-        </div>
-        <div className="p-5 font-mono text-[12.5px] leading-[1.85]">
-          {lines.map((l, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.6 + i * 0.12 }}
-              className={l.c}
-            >
-              {l.t}
-            </motion.div>
-          ))}
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2 }}
-            className="mt-1 inline-block h-3 w-2 animate-caret bg-primary"
-          />
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-/* ---------------- Logos / surfaces strip ---------------- */
-function Logos() {
-  const items = [
-    { icon: Database, label: "Supabase" },
-    { icon: Github,   label: "GitHub" },
-    { icon: Cloud,    label: "Vercel" },
-  ];
-  return (
-    <section className="border-y border-border/40 bg-surface/30">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-6 sm:px-8">
-        <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">Connects to the surfaces you already use</p>
-        <div className="flex items-center gap-8">
-          {items.map(({ icon: Icon, label }) => (
-            <div key={label} className="flex items-center gap-2 text-sm text-foreground/80">
-              <Icon className="h-4 w-4" />
-              <span className="font-medium tracking-tight">{label}</span>
             </div>
-          ))}
+          </div>
+        </div>
+
+        {/* Scroll indicator — fades out as user starts scrolling */}
+        <div
+          className="absolute inset-x-0 bottom-8 flex justify-center transition-opacity duration-300"
+          style={{ opacity: Math.max(0, 1 - scrollPct * 5) }}
+        >
+          <div className="flex flex-col items-center gap-2 text-xs text-white/50">
+            <span>Scroll to explore</span>
+            <div className="h-8 w-5 rounded-full border border-white/30 p-1">
+              <div className="mx-auto h-2 w-1 animate-bounce rounded-full bg-white/60" />
+            </div>
+          </div>
         </div>
       </div>
     </section>
   );
 }
+
+
 
 /* ---------------- How it works ---------------- */
 function HowItWorks() {
