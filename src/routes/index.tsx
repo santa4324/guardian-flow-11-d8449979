@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { useRef, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
@@ -17,7 +17,10 @@ import {
   ArrowRight,
   CheckCircle2,
   Lock,
+  Sparkles,
   Activity,
+  GitPullRequest,
+  Clock,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -154,42 +157,45 @@ function Nav() {
 function CinematicHero() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
+  const [scrollPct, setScrollPct] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    // Load metadata so duration is available
+    video.addEventListener("loadedmetadata", () => setVideoReady(true));
+    return () => video.removeEventListener("loadedmetadata", () => setVideoReady(true));
+  }, []);
 
   useEffect(() => {
     const section = sectionRef.current;
     const video = videoRef.current;
     if (!section || !video) return;
 
-    let lastScroll = 0;
-
-    // Force browser to decode frames by play-then-pause
-    const activateVideo = () => {
-      video.play().then(() => { video.pause(); }).catch(() => {});
-    };
-    if (video.readyState >= 2) activateVideo();
-    else video.addEventListener("canplay", activateVideo, { once: true });
-
     const onScroll = () => {
       const rect = section.getBoundingClientRect();
-      const sectionH = section.offsetHeight - window.innerHeight;
+      const sectionHeight = section.offsetHeight - window.innerHeight;
+      // How far we've scrolled into the section (0 = top, 1 = bottom)
       const scrolled = Math.max(0, -rect.top);
-      const p = Math.min(1, Math.max(0, scrolled / sectionH));
+      const pct = Math.min(1, Math.max(0, scrolled / sectionHeight));
+      setScrollPct(pct);
 
-      // Only update video when scroll actually changed
-      if (p !== lastScroll && video.duration && isFinite(video.duration)) {
-        video.currentTime = p * video.duration;
-        lastScroll = p;
+      if (video.duration) {
+        video.currentTime = pct * video.duration;
       }
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [videoReady]);
 
   return (
     <section ref={sectionRef} className="relative" style={{ height: "300vh" }}>
+      {/* Sticky video container — stays pinned while user scrolls through */}
       <div className="sticky top-0 h-screen w-full overflow-hidden">
+        {/* Video background */}
         <video
           ref={videoRef}
           className="absolute inset-0 h-full w-full object-cover"
@@ -198,6 +204,77 @@ function CinematicHero() {
           preload="auto"
           src="/stack-bg.mp4"
         />
+
+        {/* Dark overlay — fades out as scroll progresses */}
+        <div
+          className="absolute inset-0 bg-black/60 transition-opacity duration-100"
+          style={{ opacity: 1 - scrollPct * 0.7 }}
+          aria-hidden
+        />
+
+        {/* Bottom gradient for text readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" aria-hidden />
+
+        {/* Centered branding text — fades in then out as you scroll */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div
+            className="text-center transition-all duration-200"
+            style={{
+              opacity: Math.min(1, scrollPct * 4) * Math.max(0, 1 - (scrollPct - 0.6) * 2.5),
+              transform: `translateY(${(1 - scrollPct) * 30}px) scale(${0.95 + scrollPct * 0.05})`,
+            }}
+          >
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[12px] font-medium uppercase tracking-[0.2em] text-white/80 backdrop-blur-sm">
+              <Sparkles className="h-3.5 w-3.5" />
+              Pre-launch security · Built for vibe-coded apps
+            </div>
+            <h1 className="text-5xl font-semibold leading-[1.02] tracking-tight text-white sm:text-7xl">
+              Vibe-coded it fast?<br />
+              <span className="text-gradient">StackShield checks it before launch.</span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-[16px] leading-relaxed text-white/70">
+              One scan. Every surface. Before your first real user does.
+            </p>
+          </div>
+        </div>
+
+        {/* Bottom CTA — fades in near end of scroll */}
+        <div
+          className="absolute inset-x-0 bottom-0 pb-16 transition-all duration-300"
+          style={{
+            opacity: Math.max(0, (scrollPct - 0.55) * 3),
+            transform: `translateY(${Math.max(0, (1 - scrollPct) * 20)}px)`,
+          }}
+        >
+          <div className="flex flex-col items-center gap-4">
+            <Link
+              to="/scan"
+              className="group inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] hover:shadow-[0_12px_36px_-10px_oklch(0.85_0.18_165/0.75)]"
+            >
+              <Zap className="h-4 w-4" />
+              Scan my stack
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-white/50">
+              <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-primary" /> Least-privilege tokens</span>
+              <span className="inline-flex items-center gap-1.5"><GitPullRequest className="h-3.5 w-3.5 text-primary" /> PRs, never silent merges</span>
+              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" /> First scan under 90 seconds</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Scroll indicator — fades out as user starts scrolling */}
+        <div
+          className="absolute inset-x-0 bottom-8 flex justify-center transition-opacity duration-300"
+          style={{ opacity: Math.max(0, 1 - scrollPct * 5) }}
+        >
+          <div className="flex flex-col items-center gap-2 text-xs text-white/50">
+            <span>Scroll to explore</span>
+            <div className="h-8 w-5 rounded-full border border-white/30 p-1">
+              <div className="mx-auto h-2 w-1 animate-bounce rounded-full bg-white/60" />
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );
