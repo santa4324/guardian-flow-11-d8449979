@@ -205,23 +205,23 @@ function CinematicHero() {
           src="/stack-bg.mp4"
         />
 
-        {/* Dark overlay — fades out as scroll progresses */}
+        {/* Dark overlay — fades out quickly so video is clear */}
         <div
-          className="absolute inset-0 bg-black/60 transition-opacity duration-100"
-          style={{ opacity: 1 - scrollPct * 0.7 }}
+          className="absolute inset-0 transition-opacity duration-100"
+          style={{ opacity: Math.max(0, 0.6 - scrollPct * 3) }}
           aria-hidden
         />
 
         {/* Bottom gradient for text readability */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" aria-hidden />
 
-        {/* Centered branding text — fades in then out as you scroll */}
+        {/* Centered branding text — appears briefly at start, then fades out completely */}
         <div className="absolute inset-0 flex items-center justify-center">
           <div
             className="text-center transition-all duration-200"
             style={{
-              opacity: Math.min(1, scrollPct * 4) * Math.max(0, 1 - (scrollPct - 0.6) * 2.5),
-              transform: `translateY(${(1 - scrollPct) * 30}px) scale(${0.95 + scrollPct * 0.05})`,
+              opacity: Math.min(1, scrollPct * 6) * Math.max(0, 1 - scrollPct * 8),
+              transform: `translateY(${(1 - scrollPct) * 40}px) scale(${0.96 + scrollPct * 0.04})`,
             }}
           >
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[12px] font-medium uppercase tracking-[0.2em] text-white/80 backdrop-blur-sm">
