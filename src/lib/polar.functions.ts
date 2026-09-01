@@ -146,23 +146,75 @@ export const cancelMyPolarSubscription = createServerFn({ method: "POST" })
     createIpRateLimitMiddleware("ip:billing", IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS),
   ])
   .handler(async ({ context }) => {
+    // Strategy: try the DB subscription ID first. If it's stale or already
+    // cancelled, fall back to querying Polar directly for the user's active
+    // subscription. This prevents cancelling a wrong/old subscription when
+    // the DB row has a stale polar_subscription_id.
     const { data: row } = await context.supabase
       .from("subscriptions")
       .select("polar_subscription_id,provider")
       .eq("user_id", context.userId)
       .maybeSingle();
-    const subId = (row as any)?.polar_subscription_id;
-    if (!subId) return { ok: false as const, error: "No Polar subscription found." };
-    const { polarRevokeSubscription } = await import("./polar.server");
-    try {
-      await polarRevokeSubscription(subId);
-    } catch (e: any) {
-      return { ok: false as const, error: e?.message ?? "Cancel failed." };
+    let subId = (row as any)?.polar_subscription_id;
+
+    const { polarRevokeSubscription, polarBaseUrl, polarAccessToken } = await import("./polar.server");
+
+    // If we have a DB subscription ID, try to cancel it first
+    if (subId) {
+      try {
+        // Check if this subscription is actually active before cancelling
+        const checkRes = await fetch(`${polarBaseUrl()}/v1/subscriptions/${subId}`, {
+          headers: { Authorization: `Bearer ${polarAccessToken()}` },
+        });
+        if (checkRes.ok) {
+          const sub = await checkRes.json() as any;
+          if (sub.status === "active" && !sub.cancel_at_period_end) {
+            await polarRevokeSubscription(subId);
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            await supabaseAdmin
+              .from("subscriptions")
+              .update({ status: "canceled" })
+              .eq("user_id", context.userId);
+            return { ok: true as const };
+          }
+          // Subscription is already cancelled or not active — fall through to find the real active one
+        }
+      } catch {
+        // DB ID is invalid — fall through to find the real active one
+      }
     }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin
-      .from("subscriptions")
-      .update({ status: "canceled" })
-      .eq("user_id", context.userId);
-    return { ok: true as const };
+
+    // DB ID was stale/invalid — query Polar for the user's active subscription
+    try {
+      const listRes = await fetch(
+        `${polarBaseUrl()}/v1/subscriptions/?limit=20`,
+        { headers: { Authorization: `Bearer ${polarAccessToken()}` } },
+      );
+      if (listRes.ok) {
+        const list = await listRes.json() as any;
+        const active = (list.items ?? []).find(
+          (s: any) =>
+            s.status === "active" &&
+            !s.cancel_at_period_end &&
+            (s.customer?.external_id === context.userId ||
+             s.metadata?.user_id === context.userId),
+        );
+        if (active) {
+          await polarRevokeSubscription(active.id);
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          await supabaseAdmin
+            .from("subscriptions")
+            .update({
+              status: "canceled",
+              polar_subscription_id: active.id,
+            })
+            .eq("user_id", context.userId);
+          return { ok: true as const };
+        }
+      }
+    } catch {
+      // Fall through to error
+    }
+
+    return { ok: false as const, error: "No active Polar subscription found to cancel." };
   });
