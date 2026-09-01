@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logInfo, logWarn, logError } from "@/lib/observability";
+import { sendTelegramAlert, formatSubscriptionAlert } from "@/lib/telegram";
 
 // Polar sends Standard Webhooks headers (webhook-id, webhook-timestamp, webhook-signature).
 // We verify with POLAR_WEBHOOK_SECRET, then upsert subscription state in our DB.
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         if (process.env.POLAR_WEBHOOK_SECRET_SANDBOX) secrets.push(process.env.POLAR_WEBHOOK_SECRET_SANDBOX);
         if (secrets.length === 0) {
           logError({ event: "polar.webhook.missing_secret" }, new Error("POLAR_WEBHOOK_SECRET not configured"));
+          sendTelegramAlert(`🚨 <b>Webhook not configured</b>\nPOLAR_WEBHOOK_SECRET is not set`);
           return new Response("Server not configured", { status: 500 });
         }
 
@@ -52,6 +54,7 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         }
         if (!verified) {
           logError({ event: "polar.webhook.sig_invalid" }, new Error(`No secret matched (tried ${secrets.length} secret(s))`));
+          sendTelegramAlert(`🚨 <b>Webhook auth failed</b>\nInvalid signature — ${secrets.length} secret(s) tried`);
           return new Response("Invalid signature", { status: 401 });
         }
 
@@ -185,7 +188,17 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
           }
         } catch (err) {
           logError({ event: "polar.webhook.handler_error", type }, err);
+          // Send alert on processing errors
+          sendTelegramAlert(`🚨 <b>Webhook error</b>\nEvent: ${type}\nError: ${String(err)}`);
           // Still 200 so Polar doesn't hammer us; we've logged for debugging.
+        }
+
+        // Send Telegram alert for subscription events
+        try {
+          const alertMsg = formatSubscriptionAlert(type, data);
+          if (alertMsg) sendTelegramAlert(alertMsg);
+        } catch {
+          // Never let alert failure break the handler
         }
 
         return new Response("ok");
