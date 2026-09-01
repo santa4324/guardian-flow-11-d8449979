@@ -358,7 +358,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }
-      const newTargets = data.currentTargets.filter((t) => t !== "preview");
+      const newTargets = data.currentTargets.filter((t: string) => t !== "preview");
       if (newTargets.length === 0) {
         const r = await fetchWithTimeout(
           base,
