@@ -312,8 +312,8 @@ function HeroSection() {
       <div className="flex-1 min-h-px relative rounded-2xl w-full z-[1]">
         {/* Warm amber glow above dashboard */}
         <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[800px] h-[300px] pointer-events-none z-[2]">
-          <div className="absolute inset-0 rounded-full bg-gradient-to-b from-amber-500/20 via-orange-500/10 to-transparent blur-3xl" />
-          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[200px] rounded-full bg-amber-400/15 blur-2xl" />
+          <div className="absolute inset-0 rounded-full bg-gradient-to-b from-emerald-500/20 via-primary/10 to-transparent blur-3xl" />
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[200px] rounded-full bg-emerald-400/15 blur-2xl" />
         </div>
         {/* SVG glow layer */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
