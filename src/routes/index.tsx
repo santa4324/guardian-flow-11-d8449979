@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { startPolarCheckout } from "@/lib/polar.functions";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
-
 import {
   ShieldCheck,
   Zap,
@@ -12,6 +15,7 @@ import {
   ChevronDown,
   Check,
   Terminal,
+  Loader2,
 } from "lucide-react";
 
 /* ── asset paths (public/) ── */
@@ -844,9 +848,15 @@ function TerminalPreview() {
 
 /* ═══════════════════════ Pricing (matches /pricing page) ═══════════════════════ */
 
+const LIVE_POLAR_PRODUCT_IDS: Record<"starter" | "pro", string> = {
+  starter: "2f015e18-a024-4561-8293-77c8acb4cd95",
+  pro: "93dc6139-1c7f-448f-8307-61e7756504fe",
+};
+
 const pricingPlans = [
   {
     name: "Free",
+    shortName: "Free",
     desc: "For everyone starting out — no card needed, no expiry.",
     price: "0",
     priceLabel: "free",
@@ -866,6 +876,7 @@ const pricingPlans = [
   },
   {
     name: "Starter",
+    shortName: "Starter",
     desc: "For indie devs and solo founders shipping their first product.",
     price: "20",
     priceLabel: "per month",
@@ -886,6 +897,7 @@ const pricingPlans = [
   },
   {
     name: "Pro",
+    shortName: "Pro",
     desc: "For teams and agencies shipping multiple products.",
     price: "69",
     priceLabel: "per month",
@@ -907,6 +919,53 @@ const pricingPlans = [
 ];
 
 function PricingSection() {
+  const navigate = useNavigate();
+  const startCheckout = useServerFn(startPolarCheckout);
+  const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedInEmail(data.session?.user.email ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setSignedInEmail(session?.user.email ?? null);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  async function handleUpgrade(shortName: string) {
+    if (shortName === "Free") {
+      navigate({ to: signedInEmail ? "/scan" : "/signup" });
+      return;
+    }
+    const plan = shortName.toLowerCase() as "starter" | "pro";
+    setError(null);
+    setLoading(plan);
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      if (!sess.session) {
+        navigate({ to: "/login", search: { next: "/pricing" } as any });
+        return;
+      }
+      const res: any = await startCheckout({
+        data: { plan, origin: window.location.origin, productId: LIVE_POLAR_PRODUCT_IDS[plan] },
+      });
+      if (!res?.ok) {
+        setError(res?.error ?? "Could not start checkout.");
+        setLoading(null);
+        return;
+      }
+      if (res.upgraded) {
+        window.location.href = "/billing?polar=success&upgraded=1";
+        return;
+      }
+      window.location.href = res.url;
+    } catch (e: any) {
+      setError(e?.message ?? "Checkout failed.");
+      setLoading(null);
+    }
+  }
+
   return (
     <section className="flex flex-col gap-12 items-center max-w-[1312px] mx-auto px-8 py-20 w-full">
       <div className="flex flex-col gap-4 items-center text-center">
@@ -955,16 +1014,22 @@ function PricingSection() {
             </div>
 
             {/* CTA */}
-            <Link
-              to="/signup"
-              className={`flex gap-2 items-center justify-center px-4 py-2.5 rounded-lg w-full transition-all hover:translate-y-[-1px] ${
+            <button
+              type="button"
+              disabled={loading !== null}
+              onClick={() => handleUpgrade(plan.shortName)}
+              className={`flex gap-2 items-center justify-center px-4 py-2.5 rounded-lg w-full transition-all hover:translate-y-[-1px] disabled:opacity-60 ${
                 plan.ctaStyle === "primary"
                   ? "bg-primary text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)]"
                   : "border border-border/60 bg-surface/40 text-foreground hover:bg-surface/60"
               }`}
             >
+              {loading === plan.shortName.toLowerCase() && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span className="font-medium text-sm leading-5">{plan.cta}</span>
-            </Link>
+            </button>
+            {error && loading === null && plan.shortName !== "Free" && (
+              <p className="text-[11px] text-red-400">{error}</p>
+            )}
 
             <p className="text-muted-foreground text-sm leading-6 w-full">
               {plan.note}
