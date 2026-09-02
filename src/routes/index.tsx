@@ -375,6 +375,157 @@ function LogosSection() {
 
 /* ═══════════════════════ Bento Features ═══════════════════════ */
 
+/* ── Bento illustration components ── */
+
+function BentoGlobe() {
+  return (
+    <div className="flex-1 min-h-px relative w-full flex items-center justify-center overflow-hidden">
+      <div className="relative size-[260px]">
+        {/* Ambient glow */}
+        <div className="absolute inset-0 rounded-full bg-primary/8 blur-3xl" />
+        {/* SVG wireframe globe */}
+        <svg viewBox="0 0 260 260" fill="none" className="absolute inset-0 size-full">
+          {/* Outer ring */}
+          <circle cx="130" cy="130" r="110" stroke="oklch(0.78 0.18 165 / 0.3)" strokeWidth="1" />
+          <circle cx="130" cy="130" r="90" stroke="oklch(0.78 0.18 165 / 0.2)" strokeWidth="0.8" />
+          <circle cx="130" cy="130" r="60" stroke="oklch(0.78 0.18 165 / 0.15)" strokeWidth="0.6" />
+          {/* Latitude lines */}
+          <ellipse cx="130" cy="130" rx="110" ry="40" stroke="oklch(0.78 0.18 165 / 0.25)" strokeWidth="0.8" />
+          <ellipse cx="130" cy="130" rx="110" ry="80" stroke="oklch(0.78 0.18 165 / 0.2)" strokeWidth="0.8" />
+          <ellipse cx="130" cy="130" rx="40" ry="110" stroke="oklch(0.78 0.18 165 / 0.25)" strokeWidth="0.8" />
+          <ellipse cx="130" cy="130" rx="80" ry="110" stroke="oklch(0.78 0.18 165 / 0.2)" strokeWidth="0.8" />
+          {/* Diagonal orbit ring */}
+          <ellipse cx="130" cy="130" rx="130" ry="50" transform="rotate(-30 130 130)" stroke="oklch(0.85 0.18 165 / 0.35)" strokeWidth="1.2" strokeDasharray="4 6" />
+          {/* Highlight arc */}
+          <path d="M 60 80 Q 130 20 200 80" stroke="oklch(0.9 0.15 165 / 0.4)" strokeWidth="1.5" fill="none" />
+          {/* Key dot markers */}
+          <circle cx="95" cy="90" r="3" fill="oklch(0.85 0.18 165 / 0.6)" />
+          <circle cx="160" cy="110" r="2.5" fill="oklch(0.78 0.18 165 / 0.5)" />
+          <circle cx="120" cy="150" r="2" fill="oklch(0.85 0.18 165 / 0.4)" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function BentoShield() {
+  return (
+    <div className="flex-1 min-h-px relative w-full flex items-center justify-center overflow-hidden">
+      <div className="relative size-[260px]">
+        {/* Concentric ripple circles */}
+        <svg viewBox="0 0 260 260" fill="none" className="absolute inset-0 size-full">
+          {[120, 100, 80, 60].map((r, i) => (
+            <circle key={i} cx="130" cy="130" r={r} stroke="oklch(0.5 0.02 165 / 0.12)" strokeWidth="0.8" />
+          ))}
+          {/* Glow center */}
+          <circle cx="130" cy="130" r="45" fill="oklch(0.85 0.18 165 / 0.08)" />
+        </svg>
+        {/* Shield with checkmark */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="relative">
+            <div className="absolute -inset-6 rounded-full bg-primary/10 blur-2xl" />
+            <svg viewBox="0 0 64 72" fill="none" className="relative size-16">
+              <path
+                d="M32 4L6 16v20c0 16.6 11.1 32.1 26 36 14.9-3.9 26-19.4 26-36V16L32 4z"
+                fill="oklch(0.85 0.18 165 / 0.15)"
+                stroke="oklch(0.85 0.18 165 / 0.5)"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M22 36l7 7 14-14"
+                stroke="oklch(0.85 0.18 165 / 0.9)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BentoTechStack() {
+  const icons = [
+    { label: "JS", color: "bg-amber-500/20 text-amber-400" },
+    { label: "TS", color: "bg-blue-500/20 text-blue-400" },
+    { label: "RE", color: "bg-cyan-500/20 text-cyan-400" },
+    { label: "SB", color: "bg-emerald-500/20 text-emerald-400" },
+    { label: "TW", color: "bg-sky-500/20 text-sky-400" },
+    { label: "PY", color: "bg-yellow-500/20 text-yellow-400" },
+    { label: "GO", color: "bg-teal-500/20 text-teal-400" },
+    { label: "VB", color: "bg-purple-500/20 text-purple-400" },
+    { label: "RX", color: "bg-rose-500/20 text-rose-400" },
+  ];
+
+  return (
+    <div className="flex-1 min-h-px relative w-full flex items-center justify-center overflow-hidden">
+      <div className="relative">
+        <div className="absolute -inset-8 rounded-full bg-primary/5 blur-3xl" />
+        <div className="grid grid-cols-3 gap-3 relative">
+          {icons.map(({ label, color }) => (
+            <div
+              key={label}
+              className={`size-14 rounded-xl flex items-center justify-center font-mono text-xs font-bold border border-white/5 ${color}`}
+            >
+              {label}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BentoChatBubbles() {
+  return (
+    <div className="flex-1 min-h-px relative w-full flex items-center justify-center overflow-hidden">
+      <div className="relative w-full max-w-[300px] h-[200px]">
+        {/* Ambient glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 size-40 rounded-full bg-amber-500/8 blur-3xl" />
+
+        {/* Chat bubble: left top */}
+        <div className="absolute top-2 left-0">
+          <div className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
+            <p className="text-[11px] text-muted-foreground whitespace-nowrap">
+              We need to update this heading before launch
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 mt-1.5 ml-1">
+            <div className="size-5 rounded-full bg-amber-500/30 flex items-center justify-center">
+              <span className="text-[8px] font-bold text-amber-300">SG</span>
+            </div>
+            <span className="text-[10px] font-medium text-amber-400/80">Sofia G.</span>
+          </div>
+        </div>
+
+        {/* Chat bubble: right middle */}
+        <div className="absolute top-16 right-0">
+          <div className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
+            <p className="text-[11px] text-muted-foreground whitespace-nowrap">
+              Let me quickly jump in and fix it
+            </p>
+          </div>
+        </div>
+
+        {/* Chat bubble: right bottom */}
+        <div className="absolute top-28 right-4">
+          <div className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
+            <p className="text-[11px] text-muted-foreground">Done!</p>
+          </div>
+          <div className="flex items-center gap-1.5 mt-1.5 ml-auto justify-end mr-1">
+            <span className="text-[10px] font-medium text-primary/70">Erik D.</span>
+            <div className="size-5 rounded-full bg-primary/20 flex items-center justify-center">
+              <span className="text-[8px] font-bold text-primary/80">ED</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function BentoSection() {
   return (
     <section className="flex flex-col gap-12 items-start max-w-[1312px] mx-auto px-8 py-20 w-full">
@@ -395,9 +546,7 @@ function BentoSection() {
                 app.
               </p>
             </div>
-            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
-              <div className="size-48 rounded-full bg-primary/10 blur-3xl" />
-            </div>
+            <BentoGlobe />
           </div>
           <div className="glass-panel flex flex-col gap-6 items-start min-w-[320px] overflow-hidden p-6 rounded-2xl flex-1 min-h-[400px]">
             <div className="flex flex-col gap-2 items-start w-full">
@@ -410,9 +559,7 @@ function BentoSection() {
                 or deployment.
               </p>
             </div>
-            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
-              <div className="size-48 rounded-full bg-accent/10 blur-3xl" />
-            </div>
+            <BentoShield />
           </div>
         </div>
         {/* Row 2 */}
@@ -430,9 +577,7 @@ function BentoSection() {
                 <p>Connect in one click, scan in seconds.</p>
               </div>
             </div>
-            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
-              <div className="size-48 rounded-full bg-primary/8 blur-3xl" />
-            </div>
+            <BentoTechStack />
           </div>
           <div
             className="glass-panel flex flex-col gap-6 items-start min-w-[320px] overflow-hidden p-6 rounded-2xl flex-1 min-h-[400px]"
@@ -450,9 +595,7 @@ function BentoSection() {
                 <p>Your data is yours.</p>
               </div>
             </div>
-            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
-              <div className="size-48 rounded-full bg-success/8 blur-3xl" />
-            </div>
+            <BentoChatBubbles />
           </div>
         </div>
       </div>
