@@ -11,6 +11,7 @@ import {
   ArrowRight,
   ChevronDown,
   Check,
+  Terminal,
 } from "lucide-react";
 
 /* ── asset paths (public/) ── */
@@ -307,12 +308,18 @@ function HeroSection() {
         </div>
       </div>
 
-      {/* Dashboard mockup */}
+      {/* Dashboard mockup with warm glow accent */}
       <div className="flex-1 min-h-px relative rounded-2xl w-full z-[1]">
+        {/* Warm amber glow above dashboard */}
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[800px] h-[300px] pointer-events-none z-[2]">
+          <div className="absolute inset-0 rounded-full bg-gradient-to-b from-amber-500/20 via-orange-500/10 to-transparent blur-3xl" />
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[200px] rounded-full bg-amber-400/15 blur-2xl" />
+        </div>
+        {/* SVG glow layer */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <img
             alt=""
-            className="absolute block max-w-none size-full opacity-40"
+            className="absolute block max-w-none size-full opacity-50"
             src={imgGlows1}
           />
         </div>
@@ -640,29 +647,56 @@ function HowItWorksSection() {
             </button>
           ))}
         </div>
-        {/* Tab panel — dashboard preview */}
-        <div className="glass-panel flex flex-col items-start flex-1 min-h-[300px] min-w-[280px] overflow-hidden p-6 rounded-2xl relative">
-          <div className="relative rounded-xl shrink-0 w-full overflow-hidden">
-            <div className="absolute inset-0 overflow-hidden pointer-events-none">
-              <img
-                alt=""
-                className="absolute block max-w-none size-full opacity-30"
-                src={imgGlows2}
-              />
-            </div>
-            <div className="relative bg-surface/40 flex flex-col items-start pt-2 px-2 rounded-2xl border border-border/30">
-              <div className="border border-border/20 relative rounded-xl w-full overflow-hidden">
-                <img
-                  alt="StackShield dashboard"
-                  className="w-full h-auto object-cover"
-                  src="/dashboard-mockup.png"
-                />
-              </div>
-            </div>
-          </div>
+        {/* Tab panel — terminal scan preview */}
+        <div className="glass-panel flex flex-col items-start flex-1 min-h-[300px] min-w-[280px] overflow-hidden rounded-2xl relative">
+          <TerminalPreview />
         </div>
       </div>
     </section>
+  );
+}
+
+/* ═══════════════════════ Terminal Preview ═══════════════════════ */
+
+function TerminalPreview() {
+  const lines = [
+    { prefix: "$", text: "stackshield scan --surfaces=supabase", color: "text-foreground" },
+    { prefix: "⚡", text: "[Agent] Authenticating with service role...", color: "text-muted-foreground" },
+    { prefix: "⚡", text: "[Agent] Enumerating public schema (12 tables)", color: "text-muted-foreground" },
+    { prefix: "🔴", text: "[Alert] 'profiles' has RLS DISABLED", color: "text-red-400" },
+    { prefix: "🔴", text: "[Alert] 'orders' grants anon SELECT", color: "text-red-400" },
+    { prefix: "🟢", text: "[Fixed] Added owner-scope policy on profiles", color: "text-emerald-400" },
+    { prefix: "🟢", text: "[Fixed] Revoked anon, applied admin-only on orders", color: "text-emerald-400" },
+    { prefix: "✓", text: "Scan complete \u2014 receipt rcpt_8f2a1c4 ready", color: "text-emerald-400" },
+  ];
+
+  return (
+    <div className="w-full h-full">
+      {/* Title bar */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1.5">
+            <div className="size-3 rounded-full bg-red-500/80" />
+            <div className="size-3 rounded-full bg-yellow-500/80" />
+            <div className="size-3 rounded-full bg-green-500/80" />
+          </div>
+          <div className="flex items-center gap-1.5 ml-2 text-muted-foreground text-xs font-mono">
+            <Terminal className="h-3 w-3" />
+            <span>stackshield-agent</span>
+          </div>
+        </div>
+        <span className="text-[10px] font-bold tracking-widest text-emerald-400 uppercase">Live</span>
+      </div>
+      {/* Terminal body */}
+      <div className="p-5 font-mono text-[13px] leading-7 space-y-1">
+        {lines.map((line, i) => (
+          <div key={i} className="flex gap-2">
+            <span className="text-muted-foreground/60 select-none w-4 text-right shrink-0">{line.prefix}</span>
+            <span className={line.color}>{line.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
