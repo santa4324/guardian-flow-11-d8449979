@@ -342,7 +342,6 @@ function HeroSection() {
 
 function LogosSection() {
   const tools = [
-    { icon: imgFigma, name: "Figma" },
     { icon: imgReact, name: "React.js", version: "19" },
     { icon: imgTypescript, name: "Typescript", version: "5.7" },
     { icon: imgShadcn, name: "Shadcn", version: "2.0" },
