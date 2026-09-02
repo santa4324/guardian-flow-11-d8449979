@@ -1,42 +1,103 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
 
 import {
   ShieldCheck,
-  ShieldAlert,
-  Database,
-  Github,
-  Cloud,
-  KeyRound,
-  Terminal,
   Zap,
   ArrowRight,
-  CheckCircle2,
-  Lock,
-  Activity,
+  ChevronDown,
+  Check,
 } from "lucide-react";
+
+/* ── asset paths (public/) ── */
+const A = (name: string) => `/${name}`;
+
+const imgFavicon = A("1b671.svg");
+const imgArrowRight = A("c2564.svg");
+const imgGlows1 = A("24d4f.svg");
+const imgGlows2 = A("29a4a.svg");
+const imgEllipse1 = A("ab1e0.svg");
+const imgEllipse2 = A("da8df.svg");
+const imgIllustrationRipple = A("f8bbf.svg");
+const imgEllipse33 = A("37dbc.svg");
+const imgGroup5 = A("e28cd.svg");
+const imgEllipse32 = A("6b155.svg");
+const imgFigma = A("7f4f1.svg");
+const imgReact = A("b33a5.svg");
+const imgTypescript = A("40044.svg");
+const imgShadcn = A("8b549.svg");
+const imgTailwind = A("2630c.svg");
+const imgScanFace = A("01921.svg");
+const imgMonitorSmartphone = A("2054b.svg");
+const imgEclipse = A("15900.svg");
+const imgBlocks = A("4244b.svg");
+const imgFastForward = A("30984.svg");
+const imgRocket = A("f6e2d.svg");
+const imgLanguages = A("2e4ce.svg");
+const imgSquarePen = A("dc89c.svg");
+const imgBlocks1 = A("39384.svg");
+const imgSquarePen1 = A("975fd.svg");
+const imgPalette = A("82243.svg");
+const imgCircleCheckBig = A("f6045.svg");
+const imgVector1 = A("eb678.svg");
+const imgVector2 = A("fde16.svg");
+const imgShine = A("26000.svg");
+const imgShine1 = A("83e59.svg");
+const imgGlow = A("ef12c.svg");
+const imgGlow1 = A("0d6d6.svg");
+const imgUser = A("34fbb.svg");
+const imgChevronDown1 = A("88f2a.svg");
 
 export const Route = createFileRoute("/")({
   head: ({ loaderData }) => ({
     meta: [
-      { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { name: "description", content: "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping." },
-      { property: "og:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { property: "og:description", content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship. Connect Supabase, GitHub, or Vercel." },
-      { property: "og:url", content: `${loaderData?.origin ?? ""}/` },
-      { property: "og:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
+      {
+        title:
+          "StackShield — Pre-launch security checks for vibe-coded apps",
+      },
+      {
+        name: "description",
+        content:
+          "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping.",
+      },
+      {
+        property: "og:title",
+        content:
+          "StackShield — Pre-launch security checks for vibe-coded apps",
+      },
+      {
+        property: "og:description",
+        content:
+          "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship. Connect Supabase, GitHub, or Vercel.",
+      },
+      {
+        property: "og:url",
+        content: `${loaderData?.origin ?? ""}/`,
+      },
+      {
+        property: "og:image",
+        content: `${loaderData?.origin ?? ""}${ogImageAsset.url}`,
+      },
       { property: "og:image:width", content: "1383" },
       { property: "og:image:height", content: "564" },
-      { property: "og:image:alt", content: "StackShield — Pre-launch security for vibe-coded apps" },
+      {
+        property: "og:image:alt",
+        content: "StackShield — Pre-launch security for vibe-coded apps",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
+      {
+        name: "twitter:image",
+        content: `${loaderData?.origin ?? ""}${ogImageAsset.url}`,
+      },
     ],
-    links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/` }],
+    links: [
+      { rel: "canonical", href: `${loaderData?.origin ?? ""}/` },
+    ],
     scripts: [
       {
         type: "application/ld+json",
@@ -46,7 +107,13 @@ export const Route = createFileRoute("/")({
           name: "StackShield",
           url: `${loaderData?.origin ?? ""}/`,
           logo: `${loaderData?.origin ?? ""}${logoAsset.url}`,
-          contactPoint: [{ "@type": "ContactPoint", email: "contact@stackshield.org", contactType: "customer support" }],
+          contactPoint: [
+            {
+              "@type": "ContactPoint",
+              email: "contact@stackshield.org",
+              contactType: "customer support",
+            },
+          ],
         }),
       },
       {
@@ -67,7 +134,9 @@ export const Route = createFileRoute("/")({
   errorComponent: ({ error, reset }: { error: Error; reset: () => void }) => (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="text-center">
-        <p className="text-sm text-red-500">Failed to load page: {error.message}</p>
+        <p className="text-sm text-red-500">
+          Failed to load page: {error.message}
+        </p>
         <button
           onClick={reset}
           className="mt-3 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
@@ -87,406 +156,955 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-
+/* ═══════════════════════ Landing ═══════════════════════ */
 
 function Landing() {
   return (
-    <div className="min-h-screen text-foreground">
-      <Nav />
-      <CinematicHero />
-      <HowItWorks />
-      <FixCatalog />
-      <Receipts />
-      <CTA />
-      <Footer />
+    <div className="w-full min-h-screen flex flex-col items-center overflow-x-hidden bg-background">
+      <div className="w-full">
+        <FloatingNav />
+        <HeroSection />
+        <LogosSection />
+        <BentoSection />
+        <FeaturesSection />
+        <QualitySection />
+        <HowItWorksSection />
+        <PricingSection />
+        <FAQSection />
+        <CTASection />
+        <Footer />
+      </div>
     </div>
   );
 }
 
-/* ---------------- Nav ---------------- */
-function Nav() {
+/* ═══════════════════════ Floating Glass Nav ═══════════════════════ */
+
+function FloatingNav() {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 bg-background/60 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 sm:px-8">
-        <Link to="/" className="flex items-center gap-2.5">
-          <div className="relative grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <ShieldCheck className="h-4.5 w-4.5" strokeWidth={2.5} />
-            <span className="absolute inset-0 rounded-lg ring-1 ring-primary/40" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight">StackShield</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Pre-launch checkup</p>
-          </div>
-        </Link>
-
-        <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-          <a href="#how" className="transition-colors hover:text-foreground">How it works</a>
-          <a href="#fixes" className="transition-colors hover:text-foreground">What it fixes</a>
-          <a href="#receipts" className="transition-colors hover:text-foreground">Receipts</a>
-          <Link to="/pricing" className="transition-colors hover:text-foreground">Pricing</Link>
-        </nav>
-
-        <div className="flex items-center gap-3">
-          <Link
-            to="/receipt-gallery"
-            className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Receipt gallery
+    <header
+      className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[1312px] rounded-2xl transition-all duration-300 ${
+        scrolled
+          ? "bg-background/70 backdrop-blur-xl border border-border/60 shadow-lg"
+          : "bg-background/40 backdrop-blur-md border border-transparent"
+      }`}
+    >
+      <nav className="flex items-center justify-between px-6 py-3">
+        {/* Left: Logo + nav links */}
+        <div className="flex gap-4 items-center">
+          <Link to="/" className="flex gap-2 items-center">
+            <div className="relative rounded-md shrink-0 size-7 bg-primary/15 flex items-center justify-center">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+            </div>
+            <span className="font-semibold text-foreground text-base tracking-tight hidden sm:inline">
+              StackShield
+            </span>
           </Link>
-          <Link to="/login" className="hidden text-xs text-muted-foreground hover:text-foreground sm:inline">
+          <div className="hidden md:flex gap-1 items-center">
+            <a
+              href="#how"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
+            >
+              Pre-launch checkup
+            </a>
+            <a
+              href="#how"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
+            >
+              How it works
+              <ChevronDown className="h-3 w-3" />
+            </a>
+            <a
+              href="#fixes"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
+            >
+              What it fixes
+            </a>
+          </div>
+        </div>
+
+        {/* Right: Auth + CTA */}
+        <div className="flex gap-3 items-center">
+          <Link
+            to="/login"
+            className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
             Sign in
           </Link>
-
           <Link
             to="/signup"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
           >
             <Zap className="h-3.5 w-3.5" />
             Get started
           </Link>
         </div>
-      </div>
+      </nav>
     </header>
   );
 }
 
-/* ---------------- Cinematic scroll-driven Hero ---------------- */
-function CinematicHero() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const sectionRef = useRef<HTMLDivElement>(null);
+/* ═══════════════════════ Hero ═══════════════════════ */
 
-  useEffect(() => {
-    const section = sectionRef.current;
-    const video = videoRef.current;
-    if (!section || !video) return;
-
-    let lastScroll = 0;
-
-    // Force browser to decode frames by play-then-pause
-    const activateVideo = () => {
-      video.play().then(() => { video.pause(); }).catch(() => {});
-    };
-    if (video.readyState >= 2) activateVideo();
-    else video.addEventListener("canplay", activateVideo, { once: true });
-
-    const onScroll = () => {
-      const rect = section.getBoundingClientRect();
-      const sectionH = section.offsetHeight - window.innerHeight;
-      const scrolled = Math.max(0, -rect.top);
-      const p = Math.min(1, Math.max(0, scrolled / sectionH));
-
-      // Only update video when scroll actually changed
-      if (p !== lastScroll && video.duration && isFinite(video.duration)) {
-        video.currentTime = p * video.duration;
-        lastScroll = p;
-      }
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
+function HeroSection() {
   return (
-    <section ref={sectionRef} className="relative" style={{ height: "300vh" }}>
-      <div className="sticky top-0 h-screen w-full overflow-hidden">
-        <video
-          ref={videoRef}
-          className="absolute inset-0 h-full w-full object-cover"
-          muted
-          playsInline
-          preload="auto"
-          src="/stack-bg.mp4"
-        />
+    <section className="flex flex-col gap-20 items-center max-w-[1312px] mx-auto pt-32 px-8 w-full isolate">
+      {/* Badge */}
+      <div className="flex flex-col gap-12 items-center w-full z-[2]">
+        <div className="border border-border/60 flex gap-2 items-center justify-center px-3 py-1 rounded-full bg-surface/40">
+          <span className="font-medium text-muted-foreground text-xs">
+            Now scanning Vercel deployments.
+          </span>
+          <a
+            href="https://stackshield.org"
+            className="flex gap-1 items-center"
+          >
+            <span className="font-semibold text-foreground text-xs hover:underline">
+              Learn more
+            </span>
+            <ArrowRight className="h-3 w-3 text-primary" />
+          </a>
+        </div>
+
+        {/* Headline */}
+        <h1 className="font-semibold text-[clamp(40px,6vw,80px)] text-center leading-[1.05] tracking-tight max-w-[1100px]">
+          <span className="block text-gradient">Vibe-coded it fast?</span>
+          <span className="block text-foreground">
+            StackShield checks it before launch.
+          </span>
+        </h1>
+
+        {/* Subhead */}
+        <p className="font-medium leading-7 text-muted-foreground text-lg text-center max-w-[544px]">
+          Pre-launch security for apps built with Lovable, Bolt, v0, Cursor, or
+          Replit. Catch leaked keys, broken RLS, and open CORS before your first
+          real user does.
+        </p>
+
+        {/* CTAs */}
+        <div className="flex gap-4 items-center">
+          <Link
+            to="/signup"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
+          >
+            <Zap className="h-4 w-4" />
+            Scan my stack
+          </Link>
+          <a
+            href="#how"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-surface/40 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface/60 transition-colors"
+          >
+            See how it works
+          </a>
+        </div>
+      </div>
+
+      {/* Dashboard mockup */}
+      <div className="flex-1 min-h-px relative rounded-2xl w-full z-[1]">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <img
+            alt=""
+            className="absolute block max-w-none size-full opacity-40"
+            src={imgGlows1}
+          />
+        </div>
+        <div className="relative bg-surface/40 flex flex-col items-start pt-2 px-2 rounded-2xl border border-border/40">
+          <div className="border border-border/30 relative rounded-xl w-full overflow-hidden">
+            <img
+              alt="StackShield autonomous agent dashboard"
+              className="w-full h-auto object-cover"
+              src="/dashboard-mockup.png"
+            />
+          </div>
+        </div>
+        <div className="absolute bg-gradient-to-b from-background/0 inset-0 to-background pointer-events-none rounded-2xl" />
       </div>
     </section>
   );
 }
 
+/* ═══════════════════════ Logos ═══════════════════════ */
 
-
-/* ---------------- How it works ---------------- */
-function HowItWorks() {
-  const steps = [
-    { n: "01", icon: Lock,       title: "Connect what you've got",   body: "One surface or all three. Database only? Fine. Just the repo? Also fine. StackShield scopes to what you authorize." },
-    { n: "02", icon: Terminal,   title: "Watch the agent work",      body: "A live terminal streams every check, finding, and patch. No mystery. No black box." },
-    { n: "03", icon: ShieldCheck,title: "Get a signed receipt",      body: "Every change is atomic, reversible, and recorded. Audit-ready out of the box." },
-    { n: "04", icon: CheckCircle2,title: "Verify with your own eyes", body: "Step-by-step instructions to confirm each fix inside Supabase, GitHub, and Vercel — no trust required." },
+function LogosSection() {
+  const tools = [
+    { icon: imgFigma, name: "Figma" },
+    { icon: imgReact, name: "React.js", version: "19" },
+    { icon: imgTypescript, name: "Typescript", version: "5.7" },
+    { icon: imgShadcn, name: "Shadcn", version: "2.0" },
+    { icon: imgTailwind, name: "Tailwind CSS", version: "4" },
   ];
+
   return (
-    <section id="how" className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
-      <div className="mb-14 max-w-2xl">
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/60 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-          <Activity className="h-3 w-3 text-primary" /> How it works
+    <section className="flex flex-col gap-12 items-center max-w-[1312px] mx-auto px-8 py-20 w-full">
+      <p className="font-semibold text-foreground text-sm tracking-wide text-center">
+        Built with the best tools
+      </p>
+      <div className="flex flex-wrap gap-8 items-center justify-center w-full">
+        {tools.map(({ icon, name, version }) => (
+          <div key={name} className="flex gap-2 items-center opacity-70 hover:opacity-100 transition-opacity">
+            <img alt={name} className="size-6" src={icon} />
+            <span className="font-medium text-foreground text-sm">
+              {name}
+            </span>
+            {version && (
+              <span className="font-medium text-muted-foreground text-sm">
+                {version}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ═══════════════════════ Bento Features ═══════════════════════ */
+
+function BentoSection() {
+  return (
+    <section className="flex flex-col gap-12 items-start max-w-[1312px] mx-auto px-8 py-20 w-full">
+      <h2 className="font-semibold text-foreground text-[clamp(28px,4vw,44px)] leading-tight tracking-tight">
+        Ship secure apps, faster.
+      </h2>
+      <div className="flex flex-col gap-4 w-full">
+        {/* Row 1 */}
+        <div className="flex flex-wrap gap-4 items-stretch">
+          <div className="glass-panel flex flex-col gap-6 items-start min-w-[320px] overflow-hidden p-6 rounded-2xl flex-1 min-h-[400px]">
+            <div className="flex flex-col gap-2 items-start w-full">
+              <p className="font-semibold text-foreground text-xl leading-7">
+                Leaked keys, caught instantly
+              </p>
+              <p className="text-muted-foreground text-sm leading-6">
+                Scans your GitHub repo, Supabase env, and Vercel config for
+                exposed API keys, tokens, and secrets before any user hits your
+                app.
+              </p>
+            </div>
+            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
+              <div className="size-48 rounded-full bg-primary/10 blur-3xl" />
+            </div>
+          </div>
+          <div className="glass-panel flex flex-col gap-6 items-start min-w-[320px] overflow-hidden p-6 rounded-2xl flex-1 min-h-[400px]">
+            <div className="flex flex-col gap-2 items-start w-full">
+              <p className="font-semibold text-foreground text-xl leading-7">
+                You review, we fix
+              </p>
+              <p className="text-muted-foreground text-sm leading-6">
+                Every finding comes with an AI-generated fix. You review and
+                approve — StackShield applies it directly to your repo, database,
+                or deployment.
+              </p>
+            </div>
+            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
+              <div className="size-48 rounded-full bg-accent/10 blur-3xl" />
+            </div>
+          </div>
         </div>
-        <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Four steps. No surprises.
-        </h2>
-        <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-          StackShield isn't a dashboard you have to learn. It's an agent you turn on, watch, and verify.
+        {/* Row 2 */}
+        <div className="flex flex-wrap gap-4 items-stretch">
+          <div className="glass-panel flex flex-col gap-6 items-start min-w-[320px] overflow-hidden p-6 rounded-2xl flex-1 min-h-[400px]">
+            <div className="flex flex-col gap-2 items-start w-full">
+              <p className="font-semibold text-foreground text-xl leading-7">
+                Fits your vibe-coded stack
+              </p>
+              <div className="text-muted-foreground text-sm leading-6">
+                <p className="mb-2">
+                  Built for Lovable, Bolt, v0, Cursor, and Replit projects — no
+                  custom setup or complicated integrations.
+                </p>
+                <p>Connect in one click, scan in seconds.</p>
+              </div>
+            </div>
+            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
+              <div className="size-48 rounded-full bg-primary/8 blur-3xl" />
+            </div>
+          </div>
+          <div
+            className="glass-panel flex flex-col gap-6 items-start min-w-[320px] overflow-hidden p-6 rounded-2xl flex-1 min-h-[400px]"
+            style={{ maxWidth: "560px" }}
+          >
+            <div className="flex flex-col gap-2 items-start w-full">
+              <p className="font-semibold text-foreground text-xl leading-7">
+                Your credentials, never stored
+              </p>
+              <div className="text-muted-foreground text-sm leading-6">
+                <p className="mb-2">
+                  Credentials stay in your browser session only — sent to scan,
+                  never persisted. Refresh the page and they're gone.
+                </p>
+                <p>Your data is yours.</p>
+              </div>
+            </div>
+            <div className="flex-1 min-h-px relative w-full flex items-center justify-center">
+              <div className="size-48 rounded-full bg-success/8 blur-3xl" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ═══════════════════════ Features Grid ═══════════════════════ */
+
+const featureItems = [
+  {
+    icon: imgScanFace,
+    title: "Supabase RLS audits",
+    desc: "Automatically checks every Postgres table for missing or broken Row-Level Security policies.",
+  },
+  {
+    icon: imgMonitorSmartphone,
+    title: "GitHub secrets sweep",
+    desc: "Scans your entire repository for leaked API keys, tokens, passwords, and other sensitive strings.",
+  },
+  {
+    icon: imgEclipse,
+    title: "Vercel env inspection",
+    desc: "Reviews your Vercel deployment environment variables for exposed secrets and misconfigurations.",
+  },
+  {
+    icon: imgBlocks,
+    title: "CORS misconfiguration",
+    desc: "Catches open CORS headers that would let any site read your API responses.",
+  },
+  {
+    icon: imgFastForward,
+    title: "AI-powered auto-fixes",
+    desc: "Every finding ships with a one-click AI fix — review it, approve it, and it's applied instantly.",
+  },
+  {
+    icon: imgRocket,
+    title: "Production Readiness PDF",
+    desc: "Get a step-by-step hardening checklist you can share with your team or investors.",
+  },
+  {
+    icon: imgLanguages,
+    title: "Works with any AI provider",
+    desc: "Bring your own Ollama Cloud, OpenAI, or Anthropic key — AI costs stay yours.",
+  },
+  {
+    icon: imgSquarePen,
+    title: "Full audit receipt",
+    desc: "Download a complete log of every scan, finding, and fix applied for your records.",
+  },
+];
+
+function FeaturesSection() {
+  return (
+    <section className="flex flex-col gap-20 items-center max-w-[1312px] mx-auto px-8 py-20 w-full">
+      <h2 className="font-semibold text-foreground text-[clamp(28px,4vw,44px)] text-center leading-tight tracking-tight">
+        Everything you need.
+        <br />
+        Nothing you don't.
+      </h2>
+      <div className="flex flex-wrap gap-12 items-start w-full">
+        {featureItems.map(({ icon, title, desc }) => (
+          <div
+            key={title}
+            className="flex flex-col gap-3 items-start min-w-[240px] flex-1"
+          >
+            <div className="flex gap-2 items-center w-full">
+              <img alt="" className="size-5 opacity-80" src={icon} />
+              <p className="font-semibold text-foreground text-base leading-6 flex-1 min-w-px">
+                {title}
+              </p>
+            </div>
+            <p className="text-muted-foreground text-sm leading-6 w-full">
+              {desc}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ═══════════════════════ Quality / Trust ═══════════════════════ */
+
+function QualitySection() {
+  return (
+    <section className="flex flex-col gap-20 isolate items-center max-w-[1312px] mx-auto pt-24 px-8 w-full overflow-hidden">
+      <div className="flex flex-col gap-12 items-center text-center w-full z-[2]">
+        <p className="font-semibold leading-tight text-[clamp(32px,5vw,64px)] tracking-tight max-w-[1100px]">
+          <span className="text-gradient">Security you can trust.</span>
+          <br />
+          <span className="text-foreground">And ship on.</span>
+        </p>
+        <p className="font-medium leading-7 text-muted-foreground text-lg max-w-[580px]">
+          Every scan is thorough, every fix is reviewed by you, and every
+          receipt is yours to keep. StackShield is built on trust — no
+          surprises, no lock-in.
         </p>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-        {steps.map((s, i) => {
-          const Icon = s.icon;
-          return (
-            <motion.div
-              key={s.n}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
-              transition={{ delay: i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              className="group relative overflow-hidden rounded-2xl border border-border/60 bg-surface/60 p-6 backdrop-blur-xl transition-all hover:border-border"
-            >
-              <div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-primary/10 blur-2xl opacity-0 transition-opacity group-hover:opacity-100" />
-              <div className="relative">
-                <div className="flex items-center justify-between">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-background/60 ring-1 ring-border/60">
-                    <Icon className="h-4.5 w-4.5 text-primary" />
-                  </div>
-                  <span className="font-mono text-[11px] text-muted-foreground">{s.n}</span>
-                </div>
-                <h3 className="mt-5 text-[15px] font-semibold tracking-tight">{s.title}</h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{s.body}</p>
-              </div>
-            </motion.div>
-          );
-        })}
+      {/* Decorative rising illustration */}
+      <div className="h-[400px] relative shrink-0 w-full z-[1]">
+        <div className="absolute inset-0 overflow-hidden">
+          <img
+            alt=""
+            className="absolute block max-w-none size-full opacity-30"
+            src={imgEllipse33}
+          />
+          <img
+            alt=""
+            className="absolute block inset-0 max-w-none size-full opacity-40"
+            src={imgGroup5}
+          />
+          <div className="absolute inset-[-12%_-6%_-12%_-6%]">
+            <img
+              alt=""
+              className="block max-w-none size-full opacity-25"
+              src={imgEllipse32}
+            />
+          </div>
+        </div>
+        <div className="absolute bg-gradient-to-b from-background/0 h-full inset-0 to-background pointer-events-none" />
       </div>
     </section>
   );
 }
 
-/* ---------------- What it fixes ---------------- */
-function FixCatalog() {
-  const groups = [
+/* ═══════════════════════ How It Works ═══════════════════════ */
+
+function HowItWorksSection() {
+  const [activeTab, setActiveTab] = useState(0);
+  const tabs = [
     {
-      surface: "Supabase",
-      icon: Database,
-      items: [
-        "RLS disabled on user-facing tables",
-        "Anon SELECT on PII columns",
-        "Missing has_role() admin policies",
-        "Public storage buckets",
-      ],
+      icon: imgBlocks1,
+      title: "Connect your integrations",
+      desc: "Link Supabase, GitHub, and Vercel in one click using secure sign-in. Your credentials stay in-browser only.",
     },
     {
-      surface: "GitHub",
-      icon: Github,
-      items: [
-        "Hardcoded Stripe / OpenAI / AWS keys",
-        "Committed .env files",
-        "PRs opened — never silent rewrites",
-        "Branch protection misconfigs",
-      ],
+      icon: imgSquarePen1,
+      title: "Run a scan",
+      desc: "StackShield sweeps your stack for leaked keys, broken RLS, open CORS, and exposed env vars.",
     },
     {
-      surface: "Vercel",
-      icon: Cloud,
-      items: [
-        "Wildcard CORS in vercel.json",
-        "Missing CSP / strict-origin headers",
-        "Secrets exposed to the client bundle",
-        "Stale exposed preview deployments",
-      ],
+      icon: imgPalette,
+      title: "Review & apply fixes",
+      desc: "Each finding gets an AI-generated fix. Approve the ones you want — we apply them directly.",
     },
   ];
 
   return (
-    <section id="fixes" className="border-t border-border/40 bg-surface/20">
-      <div className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
-        <div className="mb-14 max-w-2xl">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/60 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            <ShieldAlert className="h-3 w-3 text-[oklch(0.78_0.22_22)]" /> What it actually catches
-          </div>
-          <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            The pre-launch checkup vibe-coded apps skip.
-          </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            When you build fast with an AI tool, the boring security basics are what get
-            missed — RLS left off, an API key pasted into a component, CORS wide open.
-            StackShield runs the simple checks before launch so those don't ship with you.
-          </p>
+    <section
+      id="how"
+      className="flex flex-col gap-20 isolate items-center max-w-[1312px] mx-auto px-8 py-20 w-full"
+    >
+      <div className="flex flex-col gap-8 items-center text-center w-full z-[2]">
+        <p className="font-semibold leading-tight text-[clamp(28px,4vw,44px)] tracking-tight max-w-[1100px]">
+          <span className="text-gradient">Make the right impression</span>
+        </p>
+        <p className="font-medium leading-7 text-muted-foreground text-lg max-w-[578px]">
+          StackShield runs pre-launch security checks so you can ship your
+          vibe-coded app with confidence — no pentest required.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-6 items-start justify-center w-full z-[1]">
+        {/* Tab list */}
+        <div className="flex flex-col gap-3 items-start min-w-[240px] w-[373px]">
+          {tabs.map((tab, i) => (
+            <button
+              key={i}
+              onClick={() => setActiveTab(i)}
+              className={`flex gap-3 items-start pl-3 pr-5 py-3 rounded-xl w-full text-left transition-all ${
+                i === activeTab
+                  ? "glass-panel"
+                  : "hover:bg-surface/40"
+              }`}
+            >
+              <div className="flex items-center p-1 shrink-0 mt-0.5">
+                <img alt="" className="size-4 opacity-80" src={tab.icon} />
+              </div>
+              <div className="flex flex-col items-start flex-1 min-w-px">
+                <p
+                  className={`font-semibold text-sm leading-5 ${
+                    i === activeTab ? "text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {tab.title}
+                </p>
+                <p className="font-medium text-xs leading-4 text-muted-foreground mt-0.5">
+                  {tab.desc}
+                </p>
+              </div>
+            </button>
+          ))}
         </div>
-
-        <div className="grid gap-5 lg:grid-cols-3">
-          {groups.map((g, i) => {
-            const Icon = g.icon;
-            return (
-              <motion.div
-                key={g.surface}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-80px" }}
-                transition={{ delay: i * 0.08, duration: 0.5 }}
-                className="rounded-2xl border border-border/60 bg-surface/60 p-6 backdrop-blur-xl"
-              >
-                <div className="mb-5 flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-background/60 ring-1 ring-border/60">
-                    <Icon className="h-4.5 w-4.5 text-primary" />
-                  </div>
-                  <h3 className="text-[15px] font-semibold tracking-tight">{g.surface}</h3>
-                </div>
-                <ul className="space-y-2.5">
-                  {g.items.map((it) => (
-                    <li key={it} className="flex items-start gap-2.5 text-[13.5px] text-foreground/85">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      {it}
-                    </li>
-                  ))}
-                </ul>
-              </motion.div>
-            );
-          })}
+        {/* Tab panel — dashboard preview */}
+        <div className="glass-panel flex flex-col items-start flex-1 min-h-[300px] min-w-[280px] overflow-hidden p-6 rounded-2xl relative">
+          <div className="relative rounded-xl shrink-0 w-full overflow-hidden">
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <img
+                alt=""
+                className="absolute block max-w-none size-full opacity-30"
+                src={imgGlows2}
+              />
+            </div>
+            <div className="relative bg-surface/40 flex flex-col items-start pt-2 px-2 rounded-2xl border border-border/30">
+              <div className="border border-border/20 relative rounded-xl w-full overflow-hidden">
+                <img
+                  alt="StackShield dashboard"
+                  className="w-full h-auto object-cover"
+                  src="/dashboard-mockup.png"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-/* ---------------- Receipts ---------------- */
-function Receipts() {
+/* ═══════════════════════ Pricing (matches /pricing page) ═══════════════════════ */
+
+const pricingPlans = [
+  {
+    name: "Free",
+    desc: "For everyone starting out — no card needed, no expiry.",
+    price: "0",
+    priceLabel: "free",
+    priceSub: "forever",
+    cta: "Start free",
+    ctaStyle: "secondary" as const,
+    note: "No credit card required",
+    divider: imgVector1,
+    shine: imgShine,
+    glow: null,
+    features: [
+      "Supabase, GitHub & Vercel scanning",
+      "Manual on-demand scans",
+      "Security findings report",
+      "No AI auto-fixing",
+    ],
+  },
+  {
+    name: "Starter",
+    desc: "For indie devs and solo founders shipping their first product.",
+    price: "20",
+    priceLabel: "per month",
+    priceSub: "billed monthly",
+    cta: "Upgrade to Starter",
+    ctaStyle: "primary" as const,
+    note: "Cancel anytime",
+    divider: imgVector2,
+    shine: imgShine1,
+    glow: imgGlow,
+    features: [
+      "Unlimited scanning, all integrations",
+      "20 AI auto-fixes per month",
+      "Bring your own AI provider key",
+      "Email support",
+      "Production Readiness Checklist PDF",
+    ],
+  },
+  {
+    name: "Pro",
+    desc: "For teams and agencies shipping multiple products.",
+    price: "69",
+    priceLabel: "per month",
+    priceSub: "billed monthly",
+    cta: "Upgrade to Pro",
+    ctaStyle: "secondary" as const,
+    note: "Cancel anytime",
+    divider: imgVector1,
+    shine: imgShine,
+    glow: imgGlow1,
+    features: [
+      "Unlimited scanning, all integrations",
+      "200 AI auto-fixes per month",
+      "Bring your own AI provider key",
+      "Priority processing & support",
+      "Production Readiness Checklist PDF",
+    ],
+  },
+];
+
+function PricingSection() {
   return (
-    <section id="receipts" className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
-      <div className="grid items-center gap-12 lg:grid-cols-2">
-        <div>
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/60 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            <KeyRound className="h-3 w-3 text-primary" /> Atomic, auditable, reversible
-          </div>
-          <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            Every change comes with a receipt.
-          </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            No silent merges. No mystery diffs. StackShield shows you what it changed,
-            why, where, and how to roll back — in plain language.
-          </p>
-
-          <ul className="mt-8 space-y-3 text-[14px]">
-            {[
-              "Before / after state for every fix",
-              "Reversible inside a single transaction",
-              "Receipt ID you can share with your team",
-              "Signed and timestamped for audit trails",
-            ].map((t) => (
-              <li key={t} className="flex items-center gap-2.5 text-foreground/90">
-                <CheckCircle2 className="h-4 w-4 text-primary" /> {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="overflow-hidden rounded-2xl border border-border/60 bg-surface/40 shadow-2xl"
-        >
-          <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
-            <p className="text-sm font-semibold tracking-tight">Remediation Receipt</p>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-primary">all resolved</span>
-          </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border/60 bg-background/30 text-left text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-2.5">Target</th>
-                <th className="px-4 py-2.5">Before</th>
-                <th className="px-4 py-2.5">After</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { t: "public.profiles", b: "RLS Disabled", a: "RLS Enforced" },
-                { t: "public.orders",   b: "Anon SELECT",  a: "Admin Only" },
-                { t: "Checkout.tsx",    b: "Key Exposed",  a: "PR Opened" },
-                { t: "vercel.json",     b: "CORS: *",      a: "Strict CORS" },
-              ].map((r) => (
-                <tr key={r.t} className="border-b border-border/40 last:border-0">
-                  <td className="px-4 py-3 font-mono text-[12px] text-foreground/90">{r.t}</td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[oklch(0.68_0.25_18/0.12)] px-2 py-0.5 text-[10.5px] font-semibold text-[oklch(0.78_0.22_22)] ring-1 ring-[oklch(0.68_0.25_18/0.35)]">
-                      <ShieldAlert className="h-3 w-3" /> {r.b}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-0.5 text-[10.5px] font-semibold text-primary ring-1 ring-primary/35">
-                      <ShieldCheck className="h-3 w-3" /> {r.a}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </motion.div>
+    <section className="flex flex-col gap-12 items-center max-w-[1312px] mx-auto px-8 py-20 w-full">
+      <div className="flex flex-col gap-4 items-center text-center">
+        <h2 className="font-semibold text-foreground text-[clamp(28px,4vw,44px)] leading-tight tracking-tight">
+          Simple, transparent pricing.
+        </h2>
+        <p className="font-medium leading-7 text-muted-foreground text-lg max-w-[594px]">
+          Scan for free, fix with AI on a plan. No hidden fees. AI costs stay
+          with your provider.
+        </p>
       </div>
-    </section>
-  );
-}
+      <div className="flex flex-wrap gap-4 items-start justify-center w-full">
+        {pricingPlans.map((plan) => (
+          <div
+            key={plan.name}
+            className="glass-panel flex flex-col gap-6 items-start max-w-[420px] min-w-[240px] overflow-hidden p-6 relative rounded-2xl flex-1"
+          >
+            {/* Plan header */}
+            <div className="flex flex-col gap-2 items-start w-full">
+              <p className="font-semibold text-foreground text-lg leading-7">
+                {plan.name}
+              </p>
+              <p className="text-muted-foreground text-sm leading-6 w-full">
+                {plan.desc}
+              </p>
+            </div>
 
-/* ---------------- CTA ---------------- */
-function CTA() {
-  return (
-    <section className="mx-auto max-w-7xl px-6 pb-24 sm:px-8">
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 via-surface/60 to-accent/10 p-10 sm:p-14"
-      >
-        <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-primary/20 blur-3xl" aria-hidden />
-        <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
-          <div className="max-w-xl">
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Check it before you launch it.
-            </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Run your first pre-launch scan in under two minutes — even if all you've got
-              so far is a Supabase project with the RLS toggle still off.
+            {/* Price */}
+            <div className="flex gap-2 items-center w-full">
+              <div className="flex gap-1 items-baseline font-semibold whitespace-nowrap">
+                <span className="text-muted-foreground text-base leading-6">
+                  $
+                </span>
+                <span className="text-foreground text-[52px] leading-none tracking-tight">
+                  {plan.price}
+                </span>
+              </div>
+              <div className="flex flex-col flex-1 min-w-px items-start pt-1.5 text-sm leading-6">
+                <span className="text-foreground w-full">
+                  {plan.priceLabel}
+                </span>
+                <span className="text-muted-foreground w-full">
+                  {plan.priceSub}
+                </span>
+              </div>
+            </div>
+
+            {/* CTA */}
+            <Link
+              to="/signup"
+              className={`flex gap-2 items-center justify-center px-4 py-2.5 rounded-lg w-full transition-all hover:translate-y-[-1px] ${
+                plan.ctaStyle === "primary"
+                  ? "bg-primary text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)]"
+                  : "border border-border/60 bg-surface/40 text-foreground hover:bg-surface/60"
+              }`}
+            >
+              <span className="font-medium text-sm leading-5">{plan.cta}</span>
+            </Link>
+
+            <p className="text-muted-foreground text-sm leading-6 w-full">
+              {plan.note}
             </p>
+
+            {/* Divider */}
+            <div className="h-px w-full bg-border/40" />
+
+            {/* Features */}
+            <div className="flex flex-col gap-2.5 items-start w-full">
+              {plan.features.map((f) => (
+                <div key={f} className="flex gap-2 items-center w-full">
+                  <Check className="h-4 w-4 text-primary shrink-0" />
+                  <p className="text-foreground/90 text-sm leading-6 flex-1 min-w-px">
+                    {f}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Glow decoration */}
+            {plan.glow && (
+              <div className="absolute -top-16 left-0 right-0 h-32 pointer-events-none opacity-50">
+                <img
+                  alt=""
+                  className="block max-w-none size-full"
+                  src={plan.glow}
+                />
+              </div>
+            )}
+
+            {/* Shine decoration */}
+            <div className="absolute h-px left-[20%] right-[20%] top-0 pointer-events-none opacity-60">
+              <img
+                alt=""
+                className="block max-w-none size-full"
+                src={plan.shine}
+              />
+            </div>
           </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ═══════════════════════ FAQ ═══════════════════════ */
+
+const faqItems = [
+  {
+    q: "Is StackShield easy to set up?",
+    a: "Yes — connect Supabase, GitHub, or Vercel using secure sign-in. No API keys to manage, no config files. You can run your first scan in under two minutes.",
+  },
+  {
+    q: "Does StackShield modify my code directly?",
+    a: "Only when you approve it. Every fix is proposed by the AI and shown to you before anything is applied. You control what gets changed.",
+  },
+  {
+    q: "How does StackShield compare to a full pentest?",
+    a: "A pentest covers a much broader surface area and requires a human expert. StackShield focuses specifically on the automated, repeatable checks that catch the most common vibe-coding vulnerabilities — leaked keys, broken RLS, open CORS — and does it in seconds.",
+  },
+  {
+    q: "What AI providers does it support?",
+    a: "You bring your own key. StackShield works with Ollama Cloud, OpenAI, and Anthropic. AI usage costs go directly to your provider account — StackShield doesn't bundle or mark up AI costs.",
+  },
+  {
+    q: "Can I cancel my plan anytime?",
+    a: "Yes. You can cancel from your billing dashboard at any time. Your plan stays active until the end of the billing period.",
+  },
+  {
+    q: "What's included in the Production Readiness Checklist PDF?",
+    a: "A step-by-step guide to hardening your app beyond automated scanning — covering areas like auth, rate limiting, error handling, and monitoring. Included in Starter and Pro plans.",
+  },
+];
+
+function FAQSection() {
+  const [open, setOpen] = useState<number | null>(null);
+
+  return (
+    <section className="flex flex-col isolate items-center max-w-[1312px] mx-auto px-8 py-20 w-full">
+      <div className="flex flex-col gap-12 items-center max-w-[720px] w-full z-[1]">
+        <h2 className="font-semibold leading-tight text-foreground text-[clamp(28px,4vw,44px)] text-center tracking-tight w-full">
+          Questions and Answers
+        </h2>
+        <div className="flex flex-col items-start w-full">
+          {faqItems.map(({ q, a }, i) => (
+            <div
+              key={i}
+              className="border-b border-border/30 flex flex-col items-start overflow-hidden py-4 w-full"
+            >
+              <button
+                className="flex gap-3 items-center w-full text-left"
+                onClick={() => setOpen(open === i ? null : i)}
+              >
+                <div className="flex flex-col flex-1 min-w-px items-start">
+                  <p className="font-medium text-foreground text-sm leading-6">
+                    {q}
+                  </p>
+                </div>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                    open === i ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {open === i && (
+                <p className="text-muted-foreground text-sm leading-6 mt-3 w-full">
+                  {a}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ═══════════════════════ CTA ═══════════════════════ */
+
+function CTASection() {
+  return (
+    <section className="flex flex-col gap-24 isolate items-center max-w-[1312px] mx-auto overflow-hidden px-8 w-full">
+      <div className="flex flex-col gap-12 items-center pb-48 pt-32 w-full z-[2]">
+        <h2 className="font-semibold text-foreground text-[clamp(28px,4vw,44px)] text-center leading-tight tracking-tight max-w-[1248px]">
+          Start building
+        </h2>
+        <div className="flex gap-4 items-center">
           <Link
-            to="/scan"
-            className="group inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.7)] transition-all hover:translate-y-[-1px]"
+            to="/signup"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
           >
             <Zap className="h-4 w-4" />
-            Start a scan
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            Scan my stack
           </Link>
+          <a
+            href="#how"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-surface/40 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface/60 transition-colors"
+          >
+            See how it works
+          </a>
         </div>
-      </motion.div>
+      </div>
+      {/* Bottom glow ellipses */}
+      <div className="absolute bottom-0 h-[280px] left-0 overflow-hidden right-0 z-[1]">
+        <div className="-translate-x-1/2 absolute bottom-[-307px] h-[289px] left-1/2 w-[963px]">
+          <div className="absolute inset-[-108%_-32%]">
+            <img
+              alt=""
+              className="block max-w-none size-full opacity-20"
+              src={imgEllipse1}
+            />
+          </div>
+        </div>
+        <div className="-translate-x-1/2 absolute bottom-[-171px] h-[148px] left-1/2 w-[963px]">
+          <div className="absolute inset-[-43%_-7%]">
+            <img
+              alt=""
+              className="block max-w-none size-full opacity-15"
+              src={imgEllipse2}
+            />
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
+
+/* ═══════════════════════ Footer ═══════════════════════ */
 
 function Footer() {
   return (
-    <footer className="border-t border-border/40">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:px-8">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-          <span>StackShield · Pre-launch security checkup</span>
+    <footer className="w-full border-t border-border/30 bg-background">
+      <div className="max-w-[1312px] mx-auto px-8 py-12">
+        <div className="flex flex-wrap gap-12 items-start pb-12 border-b border-border/30">
+          {/* Logo */}
+          <div className="flex gap-2 items-center min-w-[160px]">
+            <div className="relative rounded-md shrink-0 size-7 bg-primary/15 flex items-center justify-center">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+            </div>
+            <span className="font-bold text-foreground text-base tracking-tight">
+              StackShield
+            </span>
+          </div>
+
+          {/* Product */}
+          <div className="flex flex-col gap-3 items-start min-w-[120px]">
+            <p className="font-semibold text-foreground text-sm">Product</p>
+            <Link
+              to="/"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Changelog
+            </Link>
+            <Link
+              to="/receipt-gallery"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Receipts
+            </Link>
+            <a
+              href="#"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Roadmap
+            </a>
+          </div>
+
+          {/* Company */}
+          <div className="flex flex-col gap-3 items-start min-w-[120px]">
+            <p className="font-semibold text-foreground text-sm">Company</p>
+            <Link
+              to="/about"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              About
+            </Link>
+            <a
+              href="#"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Blog
+            </a>
+            <a
+              href="#"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Careers
+            </a>
+          </div>
+
+          {/* Contact */}
+          <div className="flex flex-col gap-3 items-start min-w-[120px]">
+            <p className="font-semibold text-foreground text-sm">Contact</p>
+            <Link
+              to="/pricing"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Pricing
+            </Link>
+            <a
+              href="#"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Discord
+            </a>
+            <a
+              href="#"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Twitter
+            </a>
+          </div>
+
+          {/* Support */}
+          <div className="flex flex-col gap-3 items-start min-w-[120px]">
+            <p className="font-semibold text-foreground text-sm">Support</p>
+            <Link
+              to="/contact"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Contact
+            </Link>
+            <Link
+              to="/terms"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Terms
+            </Link>
+            <Link
+              to="/privacy"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Privacy
+            </Link>
+            <Link
+              to="/cookies"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Cookies
+            </Link>
+            <Link
+              to="/refund"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Refund
+            </Link>
+            <Link
+              to="/accessibility"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Accessibility
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link to="/about" className="hover:text-foreground">About</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/terms" className="hover:text-foreground">Terms</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/cookies" className="hover:text-foreground">Cookies</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/contact" className="hover:text-foreground">Contact</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/refund" className="hover:text-foreground">Refund</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/accessibility" className="hover:text-foreground">Accessibility</Link>
-          <span className="opacity-40">·</span>
-          <Link to="/receipt-gallery" className="hover:text-foreground">Receipt Gallery</Link>
+
+        {/* Bottom bar */}
+        <div className="flex flex-wrap gap-4 items-center pt-6 text-xs text-muted-foreground">
+          <p className="flex-1 min-w-px">
+            © {new Date().getFullYear()} StackShield. All rights reserved.
+          </p>
+          <div className="flex gap-4 items-center whitespace-nowrap">
+            <Link
+              to="/privacy"
+              className="hover:text-foreground transition-colors"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              to="/terms"
+              className="hover:text-foreground transition-colors"
+            >
+              Terms of Service
+            </Link>
+          </div>
         </div>
-        <span className="font-mono">© {new Date().getFullYear()} StackShield</span>
       </div>
     </footer>
   );
