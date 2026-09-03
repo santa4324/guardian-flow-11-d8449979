@@ -26,10 +26,16 @@ export const getProviderConnections = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { OAUTH_PROVIDERS, providerConfig } = await import("./provider-oauth.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await (supabaseAdmin as any)
+    const { data, error: selErr } = await (supabaseAdmin as any)
       .from("provider_oauth_connections")
       .select("provider,scope,account_label,expires_at,created_at,scan_schedule")
       .eq("user_id", context.userId);
+
+    const { logInfo } = await import("@/lib/observability");
+    logInfo(
+      { event: "provider.connections.query", endpoint: "getProviderConnections", userId: context.userId },
+      { rowCount: (data ?? []).length, providers: (data ?? []).map((r: any) => r.provider), error: selErr?.message ?? null },
+    );
 
     return OAUTH_PROVIDERS.map((p) => {
       const cfg = providerConfig(p);
