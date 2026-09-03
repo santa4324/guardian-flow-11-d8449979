@@ -50,6 +50,7 @@ import {
   listVercelProjects,
   saveConnectionProjectRef,
   loadConnectionProjectRef,
+  saveScanSchedule,
 } from "@/lib/provider-oauth.functions";
 import { Link } from "@tanstack/react-router";
 import { UserMenu } from "@/components/sentinel/UserMenu";
@@ -543,11 +544,14 @@ function ConnectView({
           onSave={(v) => setCreds((c) => ({ ...c, supabase: v }))}
           onClear={() => setCreds((c) => ({ ...c, supabase: undefined }))}
         />
-        <GithubCard
-          value={creds.github}
-          onSave={(v) => setCreds((c) => ({ ...c, github: v }))}
-          onClear={() => setCreds((c) => ({ ...c, github: undefined }))}
-        />
+        <div className="space-y-5">
+          <GithubCard
+            value={creds.github}
+            onSave={(v) => setCreds((c) => ({ ...c, github: v }))}
+            onClear={() => setCreds((c) => ({ ...c, github: undefined }))}
+          />
+          <ScanScheduleCard />
+        </div>
         <div className="space-y-5">
           <VercelCard
             value={creds.vercel}
@@ -997,7 +1001,7 @@ function SupabaseCard({
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
         provider="supabase"
-        blurb="Sign in to Supabase and approve access for the organisation you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
+        blurb="Sign in and approve access to scan your Supabase organisation."
       />
     </CardShell>
   );
@@ -1208,9 +1212,75 @@ function GithubCard({
       )}
       <SecureSignIn
         provider="github"
-        blurb="Sign in with GitHub and approve access for the repository you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
+        blurb="Sign in and approve access to scan your repositories."
       />
     </CardShell>
+  );
+}
+
+function ScanScheduleCard() {
+  const [schedule, setSchedule] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const listFn = useServerFn(getProviderConnections);
+  const saveScheduleFn = useServerFn(saveScanSchedule);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const rows = await listFn();
+        // Use whichever connected provider has a schedule set
+        const scheduled = rows.find((r: any) => r.scanSchedule);
+        if (scheduled) setSchedule(scheduled.scanSchedule);
+      } catch {}
+    };
+    void load();
+  }, []);
+
+  const handleChange = async (val: string) => {
+    setSaving(true);
+    try {
+      const newSchedule = val === "off" ? null : val;
+      await saveScheduleFn({ data: { schedule: newSchedule } });
+      setSchedule(newSchedule);
+    } catch {}
+    setSaving(false);
+  };
+
+  return (
+    <div className="rounded-2xl border border-border/60 bg-surface/40 p-4">
+      <div className="flex items-start gap-3">
+        <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <RefreshCw className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Scheduled Scans</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Automatically re-scan connected projects and get Telegram alerts when new issues appear.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
+        {["off", "daily", "weekly"].map((opt) => (
+          <button
+            key={opt}
+            disabled={saving}
+            onClick={() => handleChange(opt)}
+            className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-medium transition-all ${
+              (schedule ?? "off") === opt
+                ? "bg-primary text-primary-foreground"
+                : "border border-border/60 bg-background/60 text-muted-foreground hover:bg-muted/50"
+            }`}
+          >
+            {opt === "off" ? "Off" : opt === "daily" ? "Daily" : "Weekly"}
+          </button>
+        ))}
+      </div>
+      {schedule && (
+        <p className="mt-2 text-[10px] text-muted-foreground/70">
+          Requires a cron trigger. Connect at least one provider to activate.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -1520,7 +1590,7 @@ function VercelCard({
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
         provider="vercel"
-        blurb="Sign in with Vercel and approve access for the project you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
+        blurb="Sign in and approve access to scan your Vercel projects."
       />
       {/* Fallback shown when SecureSignIn returns null (provider not configured) */}
       {oauthConnected === false && (

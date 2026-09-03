@@ -26,9 +26,9 @@ export const getProviderConnections = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { OAUTH_PROVIDERS, providerConfig } = await import("./provider-oauth.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
+    const { data } = await (supabaseAdmin as any)
       .from("provider_oauth_connections")
-      .select("provider,scope,account_label,expires_at,created_at")
+      .select("provider,scope,account_label,expires_at,created_at,scan_schedule")
       .eq("user_id", context.userId);
 
     return OAUTH_PROVIDERS.map((p) => {
@@ -43,6 +43,7 @@ export const getProviderConnections = createServerFn({ method: "GET" })
         accountLabel: row?.account_label ?? null,
         expiresAt: row?.expires_at ?? null,
         connectedAt: row?.created_at ?? null,
+        scanSchedule: (row as any)?.scan_schedule ?? null,
       };
     });
   });
@@ -242,4 +243,20 @@ export const disconnectProvider = createServerFn({ method: "POST" })
     } catch (e: any) {
       return { ok: false as const, error: e?.message ?? "Could not disconnect." };
     }
+  });
+
+/** Save or clear the scan schedule for all of a user's connected providers. */
+export const saveScanSchedule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ schedule: z.string().nullable() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any)
+      .from("provider_oauth_connections")
+      .update({ scan_schedule: data.schedule })
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
   });
