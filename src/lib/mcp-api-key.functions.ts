@@ -1,0 +1,108 @@
+/**
+ * StackShield MCP API key management.
+ *
+ * Keys are used to authenticate with the MCP server.
+ * Raw key is shown once on creation, then only the hash is stored.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createHash, randomBytes } from "crypto";
+import { z } from "zod";
+
+/** Hash a raw API key with SHA-256 */
+function hashKey(raw: string): string {
+  return createHash("sha256").update(raw).digest("hex");
+}
+
+/** Generate a random API key with prefix */
+function generateRawKey(): string {
+  const bytes = randomBytes(32);
+  const key = bytes.toString("base64url");
+  return `ss_${key}`;
+}
+
+/** List all API keys for the current user (masked) */
+export const listApiKeys = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any)
+      .from("stackshield_api_keys")
+      .select("id, key_prefix, name, last_used_at, created_at, expires_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return { keys: data ?? [] };
+  });
+
+/** Generate a new API key — returns the raw key exactly once */
+export const generateApiKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ name: z.string().max(100).optional() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const rawKey = generateRawKey();
+    const keyHash = hashKey(rawKey);
+    const keyPrefix = rawKey.slice(0, 11); // "ss_abcdefgh"
+
+    const { error } = await (supabaseAdmin as any).from("stackshield_api_keys").insert({
+      user_id: context.userId,
+      key_hash: keyHash,
+      key_prefix: keyPrefix,
+      name: data.name ?? "default",
+    });
+
+    if (error) throw new Error(error.message);
+
+    return {
+      ok: true as const,
+      rawKey,       // Shown once — client must save it
+      keyPrefix,
+      name: data.name ?? "default",
+    };
+  });
+
+/** Revoke (delete) an API key */
+export const revokeApiKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ keyId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any)
+      .from("stackshield_api_keys")
+      .delete()
+      .eq("id", data.keyId)
+      .eq("user_id", context.userId);
+
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
+/**
+ * Verify an API key (used by the MCP server).
+ * Returns the userId if valid, null otherwise.
+ */
+export async function verifyApiKey(rawKey: string): Promise<string | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const keyHash = hashKey(rawKey);
+
+  const { data } = await (supabaseAdmin as any)
+    .from("stackshield_api_keys")
+    .select("user_id")
+    .eq("key_hash", keyHash)
+    .maybeSingle();
+
+  if (!data) return null;
+
+  // Update last_used_at
+  await (supabaseAdmin as any)
+    .from("stackshield_api_keys")
+    .update({ last_used_at: new Date().toISOString() })
+    .eq("key_hash", keyHash);
+
+  return (data as any).user_id;
+}

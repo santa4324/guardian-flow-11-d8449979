@@ -95,7 +95,14 @@ export function UserMenu() {
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 px-3 py-2 text-zinc-200 hover:bg-white/5"
             >
-              <KeyRound className="h-3.5 w-3.5" /> API Key
+              <KeyRound className="h-3.5 w-3.5" /> AI Provider Key
+            </Link>
+            <Link
+              to={"/settings/mcp-keys" as any}
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-zinc-200 hover:bg-white/5"
+            >
+              <KeyRound className="h-3.5 w-3.5" /> MCP API Keys
             </Link>
             <Link
               to="/billing"
