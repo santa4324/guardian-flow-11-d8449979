@@ -40,6 +40,7 @@ import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-sca
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
 import { getAiFixQuota } from "@/lib/ai-fix-quota.functions";
+import { generateBadge } from "@/lib/badge.functions";
 import {
   getProviderConnections,
   startProviderOAuth,
@@ -2689,6 +2690,9 @@ function ReceiptView({
         </div>
       )}
 
+      {/* ---- Badge Generator ---- */}
+      <BadgeGenerator />
+
       <div className="mt-8 flex justify-end">
         <button
           onClick={onVerify}
@@ -2699,6 +2703,105 @@ function ReceiptView({
         </button>
       </div>
     </section>
+  );
+}
+
+function BadgeGenerator() {
+  const [grade, setGrade] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [badgeSvg, setBadgeSvg] = useState("");
+  const [embedCode, setEmbedCode] = useState("");
+  const [copied, setCopied] = useState(false);
+  const generateBadgeFn = useServerFn(generateBadge);
+
+  const handleGenerate = async () => {
+    if (!grade.trim()) return;
+    try {
+      const r = await generateBadgeFn({
+        data: { grade: grade.trim(), projectName: projectName.trim() || undefined },
+      });
+      if (r.ok) {
+        setBadgeSvg(r.svg);
+        setEmbedCode(r.embedCode);
+      }
+    } catch {}
+  };
+
+  return (
+    <div className="mt-8 rounded-2xl border border-border/60 bg-surface/40 p-5">
+      <div className="flex items-start gap-3">
+        <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <ShieldCheck className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Shareable Security Badge</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Generate a badge to show your security grade on your landing page.
+          </p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <div className="flex-1 min-w-[140px]">
+          <FieldLabel>Grade</FieldLabel>
+          <select
+            value={grade}
+            onChange={(e) => setGrade(e.target.value)}
+            className="w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm text-foreground"
+          >
+            <option value="">Select grade…</option>
+            <option value="A">A — Secure</option>
+            <option value="B+">B+ — Good</option>
+            <option value="B">B — Good</option>
+            <option value="C">C — Fair</option>
+            <option value="D">D — Needs Work</option>
+            <option value="F">F — Critical</option>
+          </select>
+        </div>
+        <div className="flex-1 min-w-[140px]">
+          <FieldLabel>Project name (optional)</FieldLabel>
+          <input
+            value={projectName}
+            onChange={(e) => setProjectName(e.target.value)}
+            placeholder="my-app"
+            className="w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm text-foreground"
+          />
+        </div>
+        <div className="flex items-end">
+          <button
+            onClick={handleGenerate}
+            disabled={!grade.trim()}
+            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            Generate
+          </button>
+        </div>
+      </div>
+      {badgeSvg && (
+        <div className="mt-4 space-y-3">
+          <div className="flex justify-center rounded-lg border border-border/40 bg-background/60 p-4">
+            <div dangerouslySetInnerHTML={{ __html: badgeSvg }} />
+          </div>
+          <div>
+            <FieldLabel>Embed code</FieldLabel>
+            <div className="flex gap-2">
+              <pre className="flex-1 overflow-auto rounded-lg border border-border/40 bg-background/60 p-2 font-mono text-[10px] text-muted-foreground">
+                {embedCode}
+              </pre>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(embedCode);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+                className="shrink-0 rounded-lg border border-border/60 px-3 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50"
+              >
+                {copied ? "Copied!" : "Copy"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
