@@ -51,6 +51,13 @@ async function resolveVercelContext(userId: string): Promise<{ token: string; te
   return ctx;
 }
 
+/** Builds a Vercel API URL with the teamId query param when under a team. */
+function vercelUrl(base: string, teamId: string | null): string {
+  if (!teamId) return base;
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}teamId=${encodeURIComponent(teamId)}`;
+}
+
 // Names that look like secrets even if exposed as public
 const SECRET_NAME = /(SECRET|TOKEN|PASSWORD|PRIVATE|API_KEY|SERVICE_ROLE)/i;
 const PUBLIC_PREFIX = /^(NEXT_PUBLIC_|VITE_|PUBLIC_|REACT_APP_)/;
@@ -75,10 +82,12 @@ export const scanVercel = createServerFn({ method: "POST" })
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
       const { token, teamId } = await resolveVercelContext(context.userId);
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      if (teamId) headers["x-vercel-team-id"] = teamId;
+      const headers = { Authorization: `Bearer ${token}` };
 
-      const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env`;
+      const url = vercelUrl(
+        `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env`,
+        teamId,
+      );
       const r = await fetchWithTimeout(
         url,
         { headers },
@@ -151,9 +160,11 @@ export const scanVercel = createServerFn({ method: "POST" })
       const cutoff = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
       let scannedPreviews = 0;
       try {
-        const depUrl =
+        const depUrl = vercelUrl(
           `https://api.vercel.com/v6/deployments?limit=100&state=READY&target=preview` +
-          `&projectId=${encodeURIComponent(data.projectId)}`;
+          `&projectId=${encodeURIComponent(data.projectId)}`,
+          teamId,
+        );
         const dr = await fetchWithTimeout(
           depUrl,
           { headers },
@@ -200,7 +211,10 @@ export const scanVercel = createServerFn({ method: "POST" })
       // inspection — no vercel.json parsing required.
       let headerAuditUrl: string | null = null;
       try {
-        const projUrl = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}`;
+        const projUrl = vercelUrl(
+          `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}`,
+          teamId,
+        );
         const pr = await fetchWithTimeout(
           projUrl,
           { headers },
@@ -319,13 +333,15 @@ export const applyVercelFix = createServerFn({ method: "POST" })
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
     const run = async (): Promise<{ ok: true } | { ok: false; error: string }> => {
       const { token, teamId } = await resolveVercelContext(context.userId);
-      const hdrs: Record<string, string> = { Authorization: `Bearer ${token}` };
-      if (teamId) hdrs["x-vercel-team-id"] = teamId;
+      const hdrs = { Authorization: `Bearer ${token}` };
       if (data.action === "advisory") {
         return { ok: true };
       }
       if (data.action === "delete_preview_deployment") {
-        const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}`;
+        const url = vercelUrl(
+          `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}`,
+          teamId,
+        );
         const r = await fetchWithTimeout(
           url,
           { method: "DELETE", headers: hdrs },
@@ -335,7 +351,10 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         if (!r.ok) return { ok: false, error: `Vercel ${r.status}: ${await r.text()}` };
         return { ok: true };
       }
-      const base = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}`;
+      const base = vercelUrl(
+        `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env/${encodeURIComponent(data.envId)}`,
+        teamId,
+      );
       if (data.action === "delete_env") {
         const r = await fetchWithTimeout(
           base,

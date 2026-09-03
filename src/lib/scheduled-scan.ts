@@ -212,10 +212,10 @@ async function runScanForConnection(
         logWarn({ event: "scheduled_scan.no_token" }, { userId, provider, projectRef });
         return null;
       }
-      const headers: Record<string, string> = { Authorization: `Bearer ${ctx.token}` };
-      if (ctx.teamId) headers["x-vercel-team-id"] = ctx.teamId;
+      const headers = { Authorization: `Bearer ${ctx.token}` };
+      const teamQs = ctx.teamId ? `?teamId=${encodeURIComponent(ctx.teamId)}` : "";
       const r = await fetchWithTimeout(
-        `https://api.vercel.com/v9/projects/${encodeURIComponent(projectRef)}/env`,
+        `https://api.vercel.com/v9/projects/${encodeURIComponent(projectRef)}/env${teamQs}`,
         { headers },
         TIMEOUT_MS.vercel, "Vercel scheduled scan",
       );

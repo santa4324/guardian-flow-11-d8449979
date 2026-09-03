@@ -167,10 +167,10 @@ export const listVercelProjects = createServerFn({ method: "GET" })
     const ctx = await getVercelContext(context.userId);
     if (!ctx) return { projects: [] as { id: string; name: string }[] };
 
-    const headers: Record<string, string> = { Authorization: `Bearer ${ctx.token}` };
-    if (ctx.teamId) headers["x-vercel-team-id"] = ctx.teamId;
+    const headers = { Authorization: `Bearer ${ctx.token}` };
+    const teamQs = ctx.teamId ? `?teamId=${encodeURIComponent(ctx.teamId)}` : "";
     const r = await fetchWithTimeout(
-      "https://api.vercel.com/v9/projects",
+      `https://api.vercel.com/v9/projects${teamQs}`,
       { headers },
       TIMEOUT_MS.vercel,
       "Vercel API",
