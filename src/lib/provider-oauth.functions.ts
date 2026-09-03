@@ -152,6 +152,36 @@ export const listSupabaseProjects = createServerFn({ method: "GET" })
     };
   });
 
+/** Persists the project/repo the user picked for a connected provider. */
+export const saveConnectionProjectRef = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    ProviderInput.extend({ projectRef: z.string().min(1).max(200) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { saveConnectionProjectRef: save } = await import("./provider-oauth.server");
+    try {
+      await save(context.userId, data.provider, data.projectRef);
+      return { ok: true as const };
+    } catch (e: any) {
+      return { ok: false as const, error: e?.message ?? "Could not save selection." };
+    }
+  });
+
+/** Loads the saved project/repo for a connected provider, or null. */
+export const loadConnectionProjectRef = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => ProviderInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { getConnectionProjectRef } = await import("./provider-oauth.server");
+    try {
+      const projectRef = await getConnectionProjectRef(context.userId, data.provider);
+      return { ok: true as const, projectRef };
+    } catch {
+      return { ok: false as const, projectRef: null as string | null };
+    }
+  });
+
 /** Revokes the grant with the provider, then removes our stored tokens. */
 export const disconnectProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
