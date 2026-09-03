@@ -294,22 +294,7 @@ function HeroSection() {
           real user does.
         </p>
 
-        {/* CTAs */}
-        <div className="flex gap-4 items-center">
-          <Link
-            to="/signup"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
-          >
-            <Zap className="h-4 w-4" />
-            Scan my stack
-          </Link>
-          <a
-            href="#how"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-surface/40 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface/60 transition-colors"
-          >
-            See how it works
-          </a>
-        </div>
+
       </div>
 
       {/* Dashboard mockup with warm glow accent */}
@@ -1157,21 +1142,6 @@ function CTASection() {
         <h2 className="font-semibold text-foreground text-[clamp(28px,4vw,44px)] text-center leading-tight tracking-tight max-w-[1248px]">
           Start building
         </h2>
-        <div className="flex gap-4 items-center">
-          <Link
-            to="/signup"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px]"
-          >
-            <Zap className="h-4 w-4" />
-            Scan my stack
-          </Link>
-          <a
-            href="#how"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-surface/40 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface/60 transition-colors"
-          >
-            See how it works
-          </a>
-        </div>
       </div>
       {/* Bottom glow ellipses */}
       <div className="absolute bottom-0 h-[280px] left-0 overflow-hidden right-0 z-[1]">
