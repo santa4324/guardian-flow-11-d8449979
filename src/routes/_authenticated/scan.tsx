@@ -46,6 +46,8 @@ import {
   disconnectProvider,
   listGithubRepos,
   listSupabaseProjects,
+  saveConnectionProjectRef,
+  loadConnectionProjectRef,
 } from "@/lib/provider-oauth.functions";
 import { Link } from "@tanstack/react-router";
 import { UserMenu } from "@/components/sentinel/UserMenu";
@@ -598,14 +600,17 @@ function CardShell({
   connector,
   connected,
   onClear,
+  onDisconnect,
   children,
 }: {
   connector: (typeof CONNECTORS)[number];
   connected: boolean;
   onClear: () => void;
+  onDisconnect?: () => void;
   children: React.ReactNode;
 }) {
   const Icon = connector.icon;
+  const [disconnecting, setDisconnecting] = useState(false);
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -633,10 +638,16 @@ function CardShell({
 
         {connected && (
           <button
-            onClick={onClear}
-            className="mt-3 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            disabled={disconnecting}
+            onClick={async () => {
+              setDisconnecting(true);
+              onDisconnect?.();
+              onClear();
+              setDisconnecting(false);
+            }}
+            className="mt-3 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60"
           >
-            Disconnect
+            {disconnecting ? "Disconnecting…" : "Disconnect"}
           </button>
         )}
       </div>
@@ -818,7 +829,11 @@ function SupabaseCard({
   const [dcDisconnected, setDcDisconnected] = useState(false);
   const [revokeUrl, setRevokeUrl] = useState<string | null>(null);
 
-  // Check if Supabase OAuth is connected
+  const saveProjectRefFn = useServerFn(saveConnectionProjectRef);
+  const loadProjectRefFn = useServerFn(loadConnectionProjectRef);
+  const [savedProjectRef, setSavedProjectRef] = useState<string | null>(null);
+
+  // Check if Supabase OAuth is connected and load saved project
   useEffect(() => {
     const check = async () => {
       try {
@@ -827,6 +842,15 @@ function SupabaseCard({
         const connected = !!sb?.connected;
         setOauthConnected(connected);
         if (connected) {
+          // Load saved project_ref first
+          const saved = await loadProjectRefFn({ data: { provider: "supabase" } });
+          if (saved.ok && saved.projectRef) {
+            setSavedProjectRef(saved.projectRef);
+            setSelectedProject(saved.projectRef);
+            // Also hydrate the parent creds state
+            onSave({ projectRef: saved.projectRef });
+            return; // Skip project list fetch — already have saved selection
+          }
           setProjectsLoading(true);
           try {
             const { projects: fetched } = await listProjectsFn();
@@ -845,7 +869,9 @@ function SupabaseCard({
 
   if (value) {
     return (
-      <CardShell connector={c} connected onClear={onClear}>
+      <CardShell connector={c} connected onClear={onClear} onDisconnect={async () => {
+        await disconnectFn({ data: { provider: "supabase" } });
+      }}>
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" />{" "}
           {value.accessToken ? "Access token saved" : "Secure sign-in connected"} for project{" "}
@@ -854,6 +880,7 @@ function SupabaseCard({
       </CardShell>
     );
   }
+
 
   // Still checking OAuth status — show skeleton (prevents flash of legacy form)
   if (oauthConnected === null) {
@@ -940,7 +967,13 @@ function SupabaseCard({
               </div>
               <button
                 disabled={!selectedProject}
-                onClick={() => onSave({ projectRef: selectedProject })}
+                onClick={async () => {
+                  // Persist the selection to DB so it survives page reload
+                  if (selectedProject) {
+                    await saveProjectRefFn({ data: { provider: "supabase", projectRef: selectedProject } });
+                  }
+                  onSave({ projectRef: selectedProject });
+                }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
               >
                 <Zap className="h-3.5 w-3.5" /> Scan this project
@@ -985,9 +1018,12 @@ function GithubCard({
   const [dcBusy, setDcBusy] = useState(false);
   const [dcError, setDcError] = useState<string | null>(null);
   const [dcDisconnected, setDcDisconnected] = useState(false);
-  const [revokeUrl, setRevokeUrl] = useState<string | null>(null);
 
-  // Check if GitHub OAuth is connected
+  const saveProjectRefFn = useServerFn(saveConnectionProjectRef);
+  const loadProjectRefFn = useServerFn(loadConnectionProjectRef);
+  const [savedProjectRef, setSavedProjectRef] = useState<string | null>(null);
+
+  // Check if GitHub OAuth is connected and load saved repo
   useEffect(() => {
     const check = async () => {
       try {
@@ -996,6 +1032,14 @@ function GithubCard({
         const connected = !!gh?.connected;
         setOauthConnected(connected);
         if (connected) {
+          // Load saved project_ref first
+          const saved = await loadProjectRefFn({ data: { provider: "github" } });
+          if (saved.ok && saved.projectRef) {
+            setSavedProjectRef(saved.projectRef);
+            setSelectedRepo(saved.projectRef);
+            onSave({ repo: saved.projectRef });
+            return; // Skip repo list fetch — already have saved selection
+          }
           setReposLoading(true);
           try {
             const { repos: fetched } = await listReposFn();
@@ -1014,7 +1058,9 @@ function GithubCard({
 
   if (value) {
     return (
-      <CardShell connector={c} connected onClear={onClear}>
+      <CardShell connector={c} connected onClear={onClear} onDisconnect={async () => {
+        await disconnectFn({ data: { provider: "github" } });
+      }}>
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Ready to scan{" "}
           <span className="font-mono">{value.repo}</span>
@@ -1052,7 +1098,6 @@ function GithubCard({
                 const r = await disconnectFn({ data: { provider: "github" } });
                 if (r.ok) {
                   setDcDisconnected(true);
-                  setRevokeUrl((r as any).revokeUrl ?? null);
                 } else {
                   setDcError(r.error);
                 }
@@ -1066,13 +1111,20 @@ function GithubCard({
             </button>
           </div>
           {dcError && <p className="mt-2 text-[11px] text-destructive">{dcError}</p>}
-          {dcDisconnected && revokeUrl && (
+          {dcDisconnected && (
             <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
-              <p className="font-semibold">Wrong account?</p>
-              <p className="mt-1">If you authorized the wrong account, go to GitHub settings and revoke the app access, then connect again:</p>
-              <a href={revokeUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:text-amber-100">
-                Revoke app on GitHub <ExternalLink className="h-3 w-3" />
-              </a>
+              <p className="font-semibold">Switching accounts?</p>
+              <p className="mt-1">GitHub will auto-connect with your currently signed-in account. To use a different account:</p>
+              <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+                <li>
+                  <a href="https://github.com/logout" target="_blank" rel="noreferrer" className="font-semibold underline hover:text-amber-100">
+                    Log out of GitHub
+                  </a>{" "}
+                  (opens in a new tab)
+                </li>
+                <li>Sign in with the account you want to use</li>
+                <li>Come back here and press "Connect with secure sign-in" again</li>
+              </ol>
             </div>
           )}
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -1110,7 +1162,13 @@ function GithubCard({
               </div>
               <button
                 disabled={!selectedRepo}
-                onClick={() => onSave({ repo: selectedRepo })}
+                onClick={async () => {
+                  // Persist the selection to DB so it survives page reload
+                  if (selectedRepo) {
+                    await saveProjectRefFn({ data: { provider: "github", projectRef: selectedRepo } });
+                  }
+                  onSave({ repo: selectedRepo });
+                }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
               >
                 <Zap className="h-3.5 w-3.5" /> Scan this repository
@@ -1204,10 +1262,43 @@ function VercelCard({
   const [token, setToken] = useState(value?.token ?? "");
   const [projectId, setProjectId] = useState(value?.projectId ?? "");
   const [teamId, setTeamId] = useState(value?.teamId ?? "");
+  const [oauthConnected, setOauthConnected] = useState<boolean | null>(null);
   const c = CONNECTORS[2];
+  const listConnectionsFn = useServerFn(getProviderConnections);
+  const loadProjectRefFn = useServerFn(loadConnectionProjectRef);
+  const saveProjectRefFn = useServerFn(saveConnectionProjectRef);
+  const disconnectFn = useServerFn(disconnectProvider);
+  const [loadedSavedRef, setLoadedSavedRef] = useState(false);
+
+  // Check if Vercel OAuth is connected and load saved project_ref
+  useEffect(() => {
+    const check = async () => {
+      try {
+        const rows = await listConnectionsFn();
+        const v = rows.find((r: any) => r.provider === "vercel");
+        const connected = !!v?.connected;
+        setOauthConnected(connected);
+        if (connected) {
+          const saved = await loadProjectRefFn({ data: { provider: "vercel" } });
+          if (saved.ok && saved.projectRef) {
+            setProjectId(saved.projectRef);
+            onSave({ token: "", projectId: saved.projectRef, teamId: "" });
+          }
+        }
+      } catch {
+        setOauthConnected(false);
+      } finally {
+        setLoadedSavedRef(true);
+      }
+    };
+    void check();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (value) {
     return (
-      <CardShell connector={c} connected onClear={onClear}>
+      <CardShell connector={c} connected onClear={onClear} onDisconnect={async () => {
+        await disconnectFn({ data: { provider: "vercel" } });
+      }}>
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Project{" "}
           <span className="font-mono">{value.projectId}</span> queued
@@ -1221,12 +1312,21 @@ function VercelCard({
         provider="vercel"
         blurb="Sign in with Vercel and approve access for the project you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time — no long-lived personal access token."
       />
+      {!loadedSavedRef && (
+        <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading saved config…
+        </div>
+      )}
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
+          const pid = projectId.trim();
+          if (pid) {
+            await saveProjectRefFn({ data: { provider: "vercel", projectRef: pid } });
+          }
           onSave({
             token: token.trim(),
-            projectId: projectId.trim(),
+            projectId: pid,
             teamId: teamId.trim(),
           });
         }}

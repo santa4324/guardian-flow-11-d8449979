@@ -118,18 +118,12 @@ export async function createAuthorizeUrl(opts: {
   }
 
   if (opts.provider === "github") {
-    // Redirect through GitHub logout so the user can pick a different account.
-    // Without this, GitHub auto-approves with the currently-logged-in account
-    // and never shows the authorization screen.
-    const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
-    authorizeUrl.searchParams.set("client_id", cfg.clientId!);
-    authorizeUrl.searchParams.set("redirect_uri", redirectUri);
-    authorizeUrl.searchParams.set("scope", "repo read:org");
-    authorizeUrl.searchParams.set("state", state);
-
-    const logoutUrl = new URL("https://github.com/logout");
-    logoutUrl.searchParams.set("return_to", authorizeUrl.toString());
-    return logoutUrl.toString();
+    const u = new URL("https://github.com/login/oauth/authorize");
+    u.searchParams.set("client_id", cfg.clientId!);
+    u.searchParams.set("redirect_uri", redirectUri);
+    u.searchParams.set("scope", "repo read:org");
+    u.searchParams.set("state", state);
+    return u.toString();
   }
 
   // Vercel integration install flow — the user picks which projects to grant.
