@@ -311,6 +311,9 @@ export const manualScanTrigger = createServerFn({ method: "POST" })
       { provider, projectRef, totalFindings: findings.length, newFindings: newFindings.length, telegramSent },
     );
 
+    // Purge scan results older than 30 days (data retention policy)
+    await purgeOldScanResults();
+
     return {
       ok: true as const,
       findings,
@@ -372,3 +375,26 @@ export const getTelegramStatus = createServerFn({ method: "GET" })
       chatId: (profile as any)?.telegram_chat_id ?? null,
     };
   });
+
+/**
+ * Delete scan results older than 30 days.
+ * Called automatically after each manual scan to enforce data retention.
+ */
+export async function purgeOldScanResults(): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await (supabaseAdmin as any)
+    .from("scan_results")
+    .delete()
+    .lt("scanned_at", cutoff)
+    .select("id");
+  if (error) {
+    logWarn({ event: "scan_results.purge_failed" }, { error: error.message });
+    return 0;
+  }
+  const count = data?.length ?? 0;
+  if (count > 0) {
+    logInfo({ event: "scan_results.purged" }, { count, cutoff });
+  }
+  return count;
+}

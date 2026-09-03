@@ -299,10 +299,10 @@ function BentoSection() {
           </div>
           <div className="bg-white border border-[rgba(9,9,11,0.2)] flex flex-col gap-6 items-start min-w-[320px] overflow-clip p-6 rounded-xl flex-1 min-h-[400px]" style={{ maxWidth: "560px" }}>
             <div className="flex flex-col gap-2 items-start w-full">
-              <p className="font-['Inter'] font-semibold text-[#09090b] text-2xl leading-8">Your credentials, never stored</p>
+              <p className="font-['Inter'] font-semibold text-[#09090b] text-2xl leading-8">Your credentials, encrypted and scoped</p>
               <div className="font-['Inter'] font-normal text-[#71717a] text-base leading-6">
-                <p className="mb-2">Credentials stay in your browser session only — sent to scan, never persisted. Refresh the page and they're gone.</p>
-                <p>Your data is yours.</p>
+                <p className="mb-2">Credentials are stored encrypted (AES-256-GCM) and used only for scanning. Disconnect anytime to revoke access.</p>
+                <p>Scan results are kept for 30 days to detect security drift. Delete your account to remove all data.</p>
               </div>
             </div>
             <div className="flex-1 min-h-px relative w-full">

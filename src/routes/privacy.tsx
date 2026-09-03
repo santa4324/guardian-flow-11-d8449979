@@ -62,9 +62,9 @@ function PrivacyPage() {
       </table>
       <p>
         We do not request or store more access than is needed to perform the scans and fixes you
-        initiate. For Supabase and GitHub, we connect exclusively via OAuth (short-lived, scoped
-        tokens) — we never ask you to paste a personal access token. For Vercel, we accept an API
-        token and project ID, which are discarded when you disconnect or refresh the page.
+        initiate. For Supabase, GitHub, and Vercel, we connect exclusively via OAuth (short-lived,
+        scoped tokens) — we never ask you to paste a personal access token. Your access tokens
+        are stored encrypted and are discarded when you disconnect.
       </p>
 
       <h2>2. How code and configuration snippets are handled</h2>
@@ -78,6 +78,13 @@ function PrivacyPage() {
         in your browser session, nothing about its contents remains on our servers. (Metadata like
         timestamps and receipt IDs, described in Section 1, may still be retained for your records —
         that's separate from the underlying code/config content itself.)
+      </p>
+      <p>
+        <strong>Scan history for drift detection.</strong> To detect new security issues between scans,
+        we store a summary of each scan run (findings, severity, timestamps) for up to 30 days.
+        This data is linked to your account and automatically deleted after 30 days or when you
+        delete your account. If you prefer not to have scan history stored, you can disconnect
+        and reconnect — this clears your scan history.
       </p>
 
       <h2>3. Storage and security</h2>

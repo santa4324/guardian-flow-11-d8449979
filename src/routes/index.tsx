@@ -574,14 +574,14 @@ function BentoSection() {
           >
             <div className="flex flex-col gap-2 items-start w-full">
               <p className="font-semibold text-foreground text-xl leading-7">
-                Your credentials, never stored
+                Your credentials, encrypted and scoped
               </p>
               <div className="text-muted-foreground text-sm leading-6">
                 <p className="mb-2">
-                  Credentials stay in your browser session only — sent to scan,
-                  never persisted. Refresh the page and they're gone.
+                  Credentials are stored encrypted (AES-256-GCM) and used only
+                  for scanning. Disconnect anytime to revoke access.
                 </p>
-                <p>Your data is yours.</p>
+                <p>Scan results are kept for 30 days to detect security drift. Delete your account to remove all data.</p>
               </div>
             </div>
             <BentoChatBubbles />
@@ -720,7 +720,7 @@ function HowItWorksSection() {
     {
       icon: imgBlocks1,
       title: "Connect your integrations",
-      desc: "Link Supabase, GitHub, and Vercel in one click using secure sign-in. Your credentials stay in-browser only.",
+      desc: "Link Supabase, GitHub, and Vercel in one click using secure sign-in. Credentials are encrypted and scoped.",
     },
     {
       icon: imgSquarePen1,

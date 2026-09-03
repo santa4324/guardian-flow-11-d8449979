@@ -533,8 +533,8 @@ function ConnectView({
           <span className="text-gradient">StackShield reads, you approve, we fix.</span>
         </h1>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-          Credentials stay in this browser session — they are sent to our backend
-          only to run the scan and aren't stored. Refresh the page and they're gone.
+          Credentials are sent to our backend only to run the scan and are stored encrypted until you disconnect.
+          Scan results are saved for 30 days to detect security drift. Delete your account to remove all data.
         </p>
       </div>
 
