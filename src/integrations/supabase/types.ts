@@ -267,6 +267,7 @@ export type Database = {
           plan: string
           report_brand_name: string | null
           report_logo_url: string | null
+          telegram_chat_id: string | null
           username: string | null
         }
         Insert: {
@@ -278,6 +279,7 @@ export type Database = {
           plan?: string
           report_brand_name?: string | null
           report_logo_url?: string | null
+          telegram_chat_id?: string | null
           username?: string | null
         }
         Update: {
@@ -289,6 +291,7 @@ export type Database = {
           plan?: string
           report_brand_name?: string | null
           report_logo_url?: string | null
+          telegram_chat_id?: string | null
           username?: string | null
         }
         Relationships: []
@@ -305,6 +308,7 @@ export type Database = {
           project_ref: string | null
           provider: string
           refresh_token_enc: string | null
+          scan_schedule: string | null
           scope: string | null
           updated_at: string
           user_id: string
@@ -320,6 +324,7 @@ export type Database = {
           project_ref?: string | null
           provider: string
           refresh_token_enc?: string | null
+          scan_schedule?: string | null
           scope?: string | null
           updated_at?: string
           user_id: string
@@ -335,6 +340,7 @@ export type Database = {
           project_ref?: string | null
           provider?: string
           refresh_token_enc?: string | null
+          scan_schedule?: string | null
           scope?: string | null
           updated_at?: string
           user_id?: string
@@ -404,6 +410,39 @@ export type Database = {
           sort_order?: number
           title?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      scan_results: {
+        Row: {
+          created_at: string
+          findings: Json
+          id: string
+          project_ref: string
+          provider: string
+          scanned_at: string
+          severity_summary: Json
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          findings?: Json
+          id?: string
+          project_ref: string
+          provider: string
+          scanned_at?: string
+          severity_summary?: Json
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          findings?: Json
+          id?: string
+          project_ref?: string
+          provider?: string
+          scanned_at?: string
+          severity_summary?: Json
+          user_id?: string
         }
         Relationships: []
       }
