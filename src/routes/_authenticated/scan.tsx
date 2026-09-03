@@ -1522,6 +1522,18 @@ function VercelCard({
         provider="vercel"
         blurb="Sign in with Vercel and approve access for the project you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
       />
+      {/* Fallback shown when SecureSignIn returns null (provider not configured) */}
+      {oauthConnected === false && (
+        <div className="mt-2 rounded-xl border border-border/40 bg-surface/40 p-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 font-medium text-foreground/80">
+            <Lock className="h-3.5 w-3.5" /> Secure sign-in not available
+          </div>
+          <p className="mt-1.5 leading-relaxed">
+            Vercel OAuth is not configured on this instance. You can scan Vercel projects
+            by providing an API token, or ask the admin to set up Vercel OAuth.
+          </p>
+        </div>
+      )}
     </CardShell>
   );
 }
