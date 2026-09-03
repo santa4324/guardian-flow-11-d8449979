@@ -4,7 +4,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "./auth.middleware";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logWarn } from "./observability";
 
 export const saveScanResult = createServerFn({ method: "POST" })

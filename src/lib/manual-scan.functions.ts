@@ -4,7 +4,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "./auth.middleware";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logInfo, logWarn, logError } from "./observability";
 
 /** Severity classification for a single finding. */
