@@ -550,6 +550,7 @@ function ConnectView({
             onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
           />
           <ChecklistCard />
+          <TelegramCard />
         </div>
       </div>
 
@@ -1263,6 +1264,93 @@ function ChecklistCard() {
           </a>
         </div>
       )}
+    </div>
+  );
+}
+
+function TelegramCard() {
+  const [chatLinked, setChatLinked] = useState<boolean | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const listConnectionsFn = useServerFn(getProviderConnections);
+
+  useEffect(() => {
+    const check = async () => {
+      try {
+        // Get current user ID from Supabase
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          setUserId(user.id);
+          // Cast to any because telegram_chat_id column is added via migration
+          const { data: profile } = await (supabase as any)
+            .from("profiles")
+            .select("telegram_chat_id")
+            .eq("id", user.id)
+            .maybeSingle();
+          setChatLinked(!!(profile as any)?.telegram_chat_id);
+        }
+      } catch {
+        setChatLinked(false);
+      }
+    };
+    void check();
+  }, []);
+
+  return (
+    <div className="rounded-2xl border border-border/60 bg-surface/40 p-4">
+      <div className="flex items-start gap-3">
+        <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-400">
+          <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.28-.02-.12.02-2.02 1.28-5.7 3.76-.54.37-1.03.55-1.47.54-.48-.01-1.41-.27-2.1-.5-.85-.29-1.52-.44-1.46-.93.03-.25.38-.51 1.04-.78 4.1-1.78 6.83-2.96 8.13-3.53 3.71-1.62 4.49-1.9 5-1.91.11 0 .36.03.53.16.14.11.18.26.2.45-.01.06.01.24 0 .37z"/>
+          </svg>
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Drift Alerts via Telegram</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Get notified on Telegram when new security issues are detected in your projects.
+          </p>
+        </div>
+      </div>
+
+      {chatLinked === null ? (
+        <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking status…
+        </div>
+      ) : chatLinked ? (
+        <div className="mt-3 flex items-center gap-2 text-xs text-sky-400">
+          <CheckCircle2 className="h-3.5 w-3.5" /> Connected — alerts are active
+        </div>
+      ) : userId ? (
+        <div className="mt-3 space-y-2">
+          <p className="text-[11px] text-muted-foreground">
+            Message the StackShield bot with your user ID to connect:
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 truncate rounded-lg border border-border/60 bg-background/60 px-2 py-1.5 text-[11px] font-mono">
+              /start {userId}
+            </code>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(`/start ${userId}`);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50"
+            >
+              {copied ? "Copied!" : "Copy"}
+            </button>
+          </div>
+          <a
+            href="https://t.me/StackShieldBot"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-400 hover:underline"
+          >
+            Open Telegram Bot →
+          </a>
+        </div>
+      ) : null}
     </div>
   );
 }
