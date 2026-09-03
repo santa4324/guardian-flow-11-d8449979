@@ -40,14 +40,29 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         let verified = false;
         for (const secret of secrets) {
           try {
-            const wh = new Webhook(Buffer.from(secret).toString("base64"));
-            wh.verify(raw, {
-              "webhook-id": webhookId,
-              "webhook-timestamp": webhookTimestamp,
-              "webhook-signature": webhookSignature,
-            });
-            verified = true;
-            break;
+            // The standardwebhooks library expects the raw secret value.
+            // Polar provides the secret as a plain string (no whsec_ prefix).
+            // Try the raw secret first, then try base64-decoded in case it was
+            // stored in whsec_ format.
+            const candidates = [secret];
+            if (secret.startsWith("whsec_")) {
+              candidates.push(secret.slice(6));
+            }
+            for (const candidate of candidates) {
+              try {
+                const wh = new Webhook(candidate);
+                wh.verify(raw, {
+                  "webhook-id": webhookId,
+                  "webhook-timestamp": webhookTimestamp,
+                  "webhook-signature": webhookSignature,
+                });
+                verified = true;
+                break;
+              } catch {
+                // Try next candidate
+              }
+            }
+            if (verified) break;
           } catch {
             // Wrong secret — try next one
           }

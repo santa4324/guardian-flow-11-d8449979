@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ChevronDown,
   Check,
+  CheckCircle2,
   Terminal,
   Loader2,
 } from "lucide-react";
@@ -638,7 +639,7 @@ const featureItems = [
 
 function FeaturesSection() {
   return (
-    <section className="flex flex-col gap-20 items-center max-w-[1312px] mx-auto px-8 py-20 w-full">
+    <section id="fixes" className="flex flex-col gap-20 items-center max-w-[1312px] mx-auto px-8 py-20 w-full">
       <h2 className="font-semibold text-foreground text-[clamp(28px,4vw,44px)] text-center leading-tight tracking-tight">
         Everything you need.
         <br />
@@ -778,9 +779,15 @@ function HowItWorksSection() {
             </button>
           ))}
         </div>
-        {/* Tab panel — terminal scan preview */}
+        {/* Tab panel — changes based on activeTab */}
         <div className="glass-panel flex flex-col items-start flex-1 min-h-[300px] min-w-[280px] overflow-hidden rounded-2xl relative">
-          <TerminalPreview />
+          {activeTab === 0 ? (
+            <IntegrationsPreview />
+          ) : activeTab === 1 ? (
+            <TerminalPreview />
+          ) : (
+            <FixesPreview />
+          )}
         </div>
       </div>
     </section>
@@ -788,6 +795,98 @@ function HowItWorksSection() {
 }
 
 /* ═══════════════════════ Terminal Preview ═══════════════════════ */
+
+/* ═══════════════════════ Integrations Preview ═══════════════════════ */
+
+function IntegrationsPreview() {
+  const providers = [
+    { name: "Supabase", icon: "🟢", status: "Connected", detail: "Project: my-app-prod" },
+    { name: "GitHub", icon: "⚫", status: "Connected", detail: "Repo: santa4324/my-app" },
+    { name: "Vercel", icon: "▲", status: "Connected", detail: "Project: my-app-prod" },
+  ];
+
+  return (
+    <div className="w-full h-full">
+      {/* Title bar */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1.5">
+            <div className="size-3 rounded-full bg-red-500/80" />
+            <div className="size-3 rounded-full bg-yellow-500/80" />
+            <div className="size-3 rounded-full bg-green-500/80" />
+          </div>
+          <span className="text-xs font-medium text-muted-foreground ml-2">Integrations</span>
+        </div>
+        <span className="text-[10px] font-bold tracking-widest text-emerald-400 uppercase">3 connected</span>
+      </div>
+      {/* Provider list */}
+      <div className="p-5 space-y-3">
+        {providers.map((p) => (
+          <div key={p.name} className="flex items-center justify-between rounded-xl border border-border/30 bg-surface/30 p-4">
+            <div className="flex items-center gap-3">
+              <span className="text-lg">{p.icon}</span>
+              <div>
+                <p className="text-sm font-medium text-foreground">{p.name}</p>
+                <p className="text-[11px] text-muted-foreground">{p.detail}</p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
+              <CheckCircle2 className="h-3 w-3" /> {p.status}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════ Fixes Preview ═══════════════════════ */
+
+function FixesPreview() {
+  const fixes = [
+    { file: "lib/supabase.ts", issue: "Exposed service_role key", action: "Redacted key, moved to env", status: "approved" as const },
+    { file: "api/routes.ts", issue: "Open CORS header", action: "Restricted to app domain", status: "approved" as const },
+    { file: "schema.sql", issue: "RLS disabled on profiles", action: "Added owner-only SELECT policy", status: "pending" as const },
+  ];
+
+  return (
+    <div className="w-full h-full">
+      {/* Title bar */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1.5">
+            <div className="size-3 rounded-full bg-red-500/80" />
+            <div className="size-3 rounded-full bg-yellow-500/80" />
+            <div className="size-3 rounded-full bg-green-500/80" />
+          </div>
+          <span className="text-xs font-medium text-muted-foreground ml-2">AI Fixes</span>
+        </div>
+        <span className="text-[10px] font-bold tracking-widest text-amber-400 uppercase">2 approved</span>
+      </div>
+      {/* Fix list */}
+      <div className="p-5 space-y-3">
+        {fixes.map((f, i) => (
+          <div key={i} className="rounded-xl border border-border/30 bg-surface/30 p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-foreground">{f.issue}</p>
+                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">{f.file}</p>
+                <p className="text-[11px] text-emerald-400/80 mt-1">→ {f.action}</p>
+              </div>
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                f.status === "approved"
+                  ? "bg-emerald-500/20 text-emerald-400"
+                  : "bg-amber-500/20 text-amber-400"
+              }`}>
+                {f.status}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function TerminalPreview() {
   const lines = [
