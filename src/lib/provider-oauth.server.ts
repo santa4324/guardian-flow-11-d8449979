@@ -118,12 +118,19 @@ export async function createAuthorizeUrl(opts: {
   }
 
   if (opts.provider === "github") {
-    const u = new URL("https://github.com/login/oauth/authorize");
-    u.searchParams.set("client_id", cfg.clientId!);
-    u.searchParams.set("redirect_uri", redirectUri);
-    u.searchParams.set("scope", "repo read:org");
-    u.searchParams.set("state", state);
-    return u.toString();
+    // GitHub auto-approves with the same account when the user is already
+    // logged in. To let them switch accounts, we redirect through GitHub's
+    // logout page first. The return_to param sends them back to the
+    // authorize URL where they can log in with a different account.
+    const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
+    authorizeUrl.searchParams.set("client_id", cfg.clientId!);
+    authorizeUrl.searchParams.set("redirect_uri", redirectUri);
+    authorizeUrl.searchParams.set("scope", "repo read:org");
+    authorizeUrl.searchParams.set("state", state);
+
+    const logoutUrl = new URL("https://github.com/logout");
+    logoutUrl.searchParams.set("return_to", authorizeUrl.toString());
+    return logoutUrl.toString();
   }
 
   // Vercel integration install flow — the user picks which projects to grant.
@@ -491,4 +498,36 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
     { event: "audit.oauth.disconnected", endpoint: "disconnectProvider", userId },
     { action: "oauth_disconnect", provider, at: new Date().toISOString() },
   );
+}
+
+/* ---------------- project_ref persistence ---------------- */
+
+/** Save the user's selected project/repo for a given provider. */
+export async function saveConnectionProjectRef(
+  userId: string,
+  provider: OAuthProvider,
+  projectRef: string,
+): Promise<void> {
+  const db = await admin();
+  const { error } = await db
+    .from("provider_oauth_connections")
+    .update({ project_ref: projectRef })
+    .eq("user_id", userId)
+    .eq("provider", provider);
+  if (error) throw new Error(error.message);
+}
+
+/** Load the user's saved project_ref for a given provider. Returns null if not set. */
+export async function getConnectionProjectRef(
+  userId: string,
+  provider: OAuthProvider,
+): Promise<string | null> {
+  const db = await admin();
+  const { data } = await db
+    .from("provider_oauth_connections")
+    .select("project_ref")
+    .eq("user_id", userId)
+    .eq("provider", provider)
+    .maybeSingle();
+  return (data?.project_ref as string | null) ?? null;
 }
