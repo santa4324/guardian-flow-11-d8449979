@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { logWarn } from "@/lib/observability";
+import { logInfo, logWarn } from "@/lib/observability";
 
 /**
  * Provider OAuth redirect target.
@@ -37,7 +37,15 @@ export const Route = createFileRoute("/api/public/oauth/callback")({
         );
 
         try {
+          logInfo(
+            { event: "oauth.callback.start", endpoint: "oauthCallback" },
+            { provider: providerParam, hasCode: !!code, hasState: !!state, hasTeamId: !!teamId },
+          );
           const consumed = await consumeState(state);
+          logInfo(
+            { event: "oauth.callback.consumed", endpoint: "oauthCallback", userId: consumed.userId },
+            { provider: consumed.provider, redirectPath: consumed.redirectPath },
+          );
           // Guard against a mismatched/forged provider hint in the URL.
           if (providerParam && providerParam !== consumed.provider) {
             return fail("The provider redirect did not match the request.");
@@ -48,6 +56,10 @@ export const Route = createFileRoute("/api/public/oauth/callback")({
           // Same URL string the authorize step registered.
           void callbackUrl(origin, consumed.provider);
 
+          logInfo(
+            { event: "oauth.callback.exchange", endpoint: "oauthCallback", userId: consumed.userId },
+            { provider: consumed.provider, origin },
+          );
           await completeOAuth({
             provider: consumed.provider,
             code,
@@ -56,6 +68,10 @@ export const Route = createFileRoute("/api/public/oauth/callback")({
             origin,
             teamId,
           });
+          logInfo(
+            { event: "oauth.callback.complete", endpoint: "oauthCallback", userId: consumed.userId },
+            { provider: consumed.provider },
+          );
 
           return new Response(null, {
             status: 302,

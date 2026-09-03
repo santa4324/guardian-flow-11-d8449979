@@ -315,6 +315,10 @@ export async function completeOAuth(opts: {
   teamId?: string | null;
 }): Promise<void> {
   const redirectUri = callbackUrl(opts.origin, opts.provider);
+  logInfo(
+    { event: "oauth.exchange.start", endpoint: "completeOAuth", userId: opts.userId },
+    { provider: opts.provider, hasCodeVerifier: !!opts.codeVerifier, hasTeamId: !!opts.teamId },
+  );
   const tokens =
     opts.provider === "supabase"
       ? await exchangeSupabase(opts.code, opts.codeVerifier ?? "", redirectUri)
@@ -324,6 +328,11 @@ export async function completeOAuth(opts: {
 
   if (!tokens.accessToken) throw new Error("The provider did not return an access token.");
 
+  const meta = { ...(tokens.metadata ?? {}), ...(opts.teamId ? { team_id: opts.teamId } : {}) };
+  logInfo(
+    { event: "oauth.exchange.upsert", endpoint: "completeOAuth", userId: opts.userId },
+    { provider: opts.provider, hasToken: !!tokens.accessToken, scope: tokens.scope, meta },
+  );
   const db = await admin();
   const { error } = await db.from("provider_oauth_connections").upsert(
     {
@@ -337,11 +346,17 @@ export async function completeOAuth(opts: {
       scope: tokens.scope ?? null,
       account_label: tokens.accountLabel ?? null,
       external_id: tokens.externalId ?? null,
-      metadata: { ...(tokens.metadata ?? {}), ...(opts.teamId ? { team_id: opts.teamId } : {}) } as any,
+      metadata: meta as any,
     },
     { onConflict: "user_id,provider" },
   );
-  if (error) throw new Error(error.message);
+  if (error) {
+    logWarn(
+      { event: "oauth.upsert.failed", endpoint: "completeOAuth", userId: opts.userId },
+      { provider: opts.provider, error: error.message, code: error.code },
+    );
+    throw new Error(error.message);
+  }
 
   // GitHub access tokens are short-lived (1 hr). After storing, immediately
   // revoke the OAuth code so it can't be replayed, then note the login.
