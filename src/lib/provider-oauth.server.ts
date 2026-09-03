@@ -312,6 +312,7 @@ export async function completeOAuth(opts: {
   userId: string;
   codeVerifier: string | null;
   origin: string;
+  teamId?: string | null;
 }): Promise<void> {
   const redirectUri = callbackUrl(opts.origin, opts.provider);
   const tokens =
@@ -336,7 +337,7 @@ export async function completeOAuth(opts: {
       scope: tokens.scope ?? null,
       account_label: tokens.accountLabel ?? null,
       external_id: tokens.externalId ?? null,
-      metadata: (tokens.metadata ?? {}) as any,
+      metadata: { ...(tokens.metadata ?? {}), ...(opts.teamId ? { team_id: opts.teamId } : {}) } as any,
     },
     { onConflict: "user_id,provider" },
   );

@@ -17,6 +17,7 @@ export const Route = createFileRoute("/api/public/oauth/callback")({
         const state = url.searchParams.get("state") ?? "";
         const code = url.searchParams.get("code") ?? "";
         const providerParam = url.searchParams.get("provider") ?? "";
+        const teamId = url.searchParams.get("teamId") ?? null;
         const providerError = url.searchParams.get("error");
 
         const fail = (message: string) =>
@@ -53,6 +54,7 @@ export const Route = createFileRoute("/api/public/oauth/callback")({
             userId: consumed.userId,
             codeVerifier: consumed.codeVerifier,
             origin,
+            teamId,
           });
 
           return new Response(null, {
