@@ -152,6 +152,38 @@ export const listSupabaseProjects = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * Fetches the user's Vercel projects using their OAuth token.
+ * Returns a list of { id, name } for the project picker.
+ */
+export const listVercelProjects = createServerFn({ method: "GET" })
+  .middleware([
+    requireSupabaseAuth,
+    createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
+  ])
+  .handler(async ({ context }) => {
+    const { getValidAccessToken } = await import("./provider-oauth.server");
+    const { fetchWithTimeout, TIMEOUT_MS } = await import("./fetch-timeout");
+    const token = await getValidAccessToken(context.userId, "vercel");
+    if (!token) return { projects: [] as { id: string; name: string }[] };
+
+    const r = await fetchWithTimeout(
+      "https://api.vercel.com/v9/projects",
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+      TIMEOUT_MS.vercel,
+      "Vercel API",
+    );
+    if (!r.ok) return { projects: [] as { id: string; name: string }[] };
+    const j: any = await r.json();
+    const projects: { id: string; name: string }[] = (j.projects ?? []).map((p: any) => ({
+      id: p.id ?? p.name,
+      name: p.name,
+    }));
+    return { projects };
+  });
+
 /** Persists the project/repo the user picked for a connected provider. */
 export const saveConnectionProjectRef = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

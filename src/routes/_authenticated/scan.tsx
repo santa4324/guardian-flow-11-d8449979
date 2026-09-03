@@ -46,6 +46,7 @@ import {
   disconnectProvider,
   listGithubRepos,
   listSupabaseProjects,
+  listVercelProjects,
   saveConnectionProjectRef,
   loadConnectionProjectRef,
 } from "@/lib/provider-oauth.functions";
@@ -79,7 +80,7 @@ type Step = "connect" | "scan" | "confirm" | "apply" | "receipt" | "verify";
 
 type SupabaseCreds = { accessToken?: string; projectRef: string };
 type GithubCreds = { token?: string; repo: string };
-type VercelCreds = { token: string; projectId: string; teamId: string };
+type VercelCreds = { projectId: string };
 
 type Creds = {
   supabase?: SupabaseCreds;
@@ -1275,18 +1276,20 @@ function VercelCard({
   onSave: (v: VercelCreds) => void;
   onClear: () => void;
 }) {
-  const [token, setToken] = useState(value?.token ?? "");
-  const [projectId, setProjectId] = useState(value?.projectId ?? "");
-  const [teamId, setTeamId] = useState(value?.teamId ?? "");
   const [oauthConnected, setOauthConnected] = useState<boolean | null>(null);
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [selectedProject, setSelectedProject] = useState("");
   const c = CONNECTORS[2];
   const listConnectionsFn = useServerFn(getProviderConnections);
+  const listProjectsFn = useServerFn(listVercelProjects);
   const loadProjectRefFn = useServerFn(loadConnectionProjectRef);
   const saveProjectRefFn = useServerFn(saveConnectionProjectRef);
   const disconnectFn = useServerFn(disconnectProvider);
-  const [loadedSavedRef, setLoadedSavedRef] = useState(false);
+  const [dcBusy, setDcBusy] = useState(false);
+  const [dcError, setDcError] = useState<string | null>(null);
+  const [dcDisconnected, setDcDisconnected] = useState(false);
 
-  // Check if Vercel OAuth is connected and load saved project_ref
   useEffect(() => {
     const check = async () => {
       try {
@@ -1297,14 +1300,21 @@ function VercelCard({
         if (connected) {
           const saved = await loadProjectRefFn({ data: { provider: "vercel" } });
           if (saved.ok && saved.projectRef) {
-            setProjectId(saved.projectRef);
-            onSave({ token: "", projectId: saved.projectRef, teamId: "" });
+            setSelectedProject(saved.projectRef);
+            onSave({ projectId: saved.projectRef });
+            return;
           }
+          setProjectsLoading(true);
+          try {
+            const { projects: fetched } = await listProjectsFn();
+            setProjects(fetched);
+          } catch {
+            setProjects([]);
+          }
+          setProjectsLoading(false);
         }
       } catch {
         setOauthConnected(false);
-      } finally {
-        setLoadedSavedRef(true);
       }
     };
     void check();
@@ -1322,81 +1332,103 @@ function VercelCard({
       </CardShell>
     );
   }
+
+  if (oauthConnected === null) {
+    return (
+      <CardShell connector={c} connected={false} onClear={onClear}>
+        <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface/40 p-4 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking secure sign-in status…
+        </div>
+      </CardShell>
+    );
+  }
+
+  if (oauthConnected) {
+    return (
+      <CardShell connector={c} connected={false} onClear={onClear}>
+        <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Vercel connected — pick a project
+            </div>
+            <button
+              type="button"
+              disabled={dcBusy}
+              onClick={async () => {
+                setDcBusy(true);
+                setDcError(null);
+                const r = await disconnectFn({ data: { provider: "vercel" } });
+                if (r.ok) {
+                  setDcDisconnected(true);
+                } else {
+                  setDcError(r.error);
+                }
+                setDcBusy(false);
+                setOauthConnected(false);
+                setProjects([]);
+              }}
+              className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50 disabled:opacity-60"
+            >
+              {dcBusy ? "Disconnecting…" : "Disconnect & switch account"}
+            </button>
+          </div>
+          {dcError && <p className="mt-2 text-[11px] text-destructive">{dcError}</p>}
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            Choose which project to scan. Only projects you have access to are shown.
+          </p>
+          {projectsLoading ? (
+            <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading projects…
+            </div>
+          ) : projects.length === 0 ? (
+            <p className="mt-3 text-[11px] text-destructive">
+              No projects found. Make sure you have access to a Vercel project.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              <FieldLabel>Select Project</FieldLabel>
+              <div className="max-h-[180px] overflow-y-auto rounded-lg border border-border/60 bg-background/60">
+                {projects.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedProject(p.id)}
+                    className={`flex w-full items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-muted/50 ${
+                      selectedProject === p.id
+                        ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+                        : "text-foreground"
+                    }`}
+                  >
+                    <span className="font-medium">{p.name}</span>
+                    <span className="text-[10px] text-muted-foreground font-mono">{p.id}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                disabled={!selectedProject}
+                onClick={async () => {
+                  if (selectedProject) {
+                    await saveProjectRefFn({ data: { provider: "vercel", projectRef: selectedProject } });
+                  }
+                  onSave({ projectId: selectedProject });
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+              >
+                <Zap className="h-3.5 w-3.5" /> Scan this project
+              </button>
+            </div>
+          )}
+        </div>
+      </CardShell>
+    );
+  }
+
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
         provider="vercel"
-        blurb="Sign in with Vercel and approve access for the project you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time — no long-lived personal access token."
+        blurb="Sign in with Vercel and approve access for the project you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
       />
-      {!loadedSavedRef && (
-        <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading saved config…
-        </div>
-      )}
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const pid = projectId.trim();
-          if (pid) {
-            await saveProjectRefFn({ data: { provider: "vercel", projectRef: pid } });
-          }
-          onSave({
-            token: token.trim(),
-            projectId: pid,
-            teamId: teamId.trim(),
-          });
-        }}
-        className="space-y-3"
-      >
-        <div>
-          <FieldLabel>Project ID or Name</FieldLabel>
-          <input
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-            placeholder="prj_xxx or my-project"
-            className={inputClass}
-            required
-          />
-        </div>
-        <div>
-          <FieldLabel>Vercel API Token (legacy)</FieldLabel>
-          <input
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            type="password"
-            placeholder="vcp_..."
-            className={inputClass}
-          />
-          <FieldHint>
-            Create one at{" "}
-            <a
-              href="https://vercel.com/account/tokens"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              vercel.com/account/tokens
-            </a>
-            . Leave blank if you connected with secure sign-in above. Stays in this
-            browser session.
-          </FieldHint>
-        </div>
-        <div>
-          <FieldLabel>Team ID (optional)</FieldLabel>
-          <input
-            value={teamId}
-            onChange={(e) => setTeamId(e.target.value)}
-            placeholder="team_xxx"
-            className={inputClass}
-          />
-        </div>
-        <button
-          type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2.5 text-xs font-semibold text-background transition-all hover:bg-foreground"
-        >
-          Save credentials
-        </button>
-      </form>
     </CardShell>
   );
 }
@@ -2214,9 +2246,7 @@ function ApplyView({
         });
         const res = await applyVc({
           data: {
-            token: creds.vercel.token,
             projectId: creds.vercel.projectId,
-            teamId: creds.vercel.teamId || undefined,
             envId: f.envId,
             currentTargets: f.targets,
             action: d.optionId as "delete_env" | "remove_preview_target" | "delete_preview_deployment" | "advisory",
