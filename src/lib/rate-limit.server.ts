@@ -72,9 +72,10 @@ export async function checkRateLimit(
 
     return { ok: true, remaining: limit - (count + 1) };
   } catch (e) {
-    // Fail closed: an unusable limiter must block, not wave requests through.
-    console.error("[rate-limit] check failed, blocking request", e);
-    return { ok: false, retryAfterSeconds: 60, limit, error: RATE_LIMITER_UNAVAILABLE };
+    // Fail open: if the rate limiter is unavailable, let the request through
+    // rather than blocking all users. The limiter is a safety net, not a gate.
+    console.error("[rate-limit] check failed, allowing request through", e);
+    return { ok: true, remaining: limit };
   }
 }
 
@@ -100,9 +101,9 @@ export async function checkLockout(
     }
     return { locked: false };
   } catch (e) {
-    // Fail closed: if we cannot read the lockout state, treat it as locked.
-    console.error("[rate-limit] lockout check failed, blocking request", e);
-    return { locked: true, retryAfterSeconds: 60, error: RATE_LIMITER_UNAVAILABLE };
+    // Fail open: if we cannot read the lockout state, allow the request.
+    console.error("[rate-limit] lockout check failed, allowing request through", e);
+    return { locked: false };
   }
 }
 
@@ -230,8 +231,9 @@ export async function checkIpRateLimit(
 
     return { ok: true, remaining: limit - (count + 1) };
   } catch (e) {
-    console.error("[rate-limit] IP check failed, blocking request", e);
-    return { ok: false, retryAfterSeconds: 60, limit, error: RATE_LIMITER_UNAVAILABLE };
+    // Fail open: if the IP rate limiter is unavailable, let the request through.
+    console.error("[rate-limit] IP check failed, allowing request through", e);
+    return { ok: true, remaining: limit };
   }
 }
 
