@@ -1114,16 +1114,16 @@ function GithubCard({
           {dcDisconnected && (
             <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
               <p className="font-semibold">Switching accounts?</p>
-              <p className="mt-1">GitHub will auto-connect with your currently signed-in account. To use a different account:</p>
-              <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+              <p className="mt-1">GitHub remembers which account authorized this app. To switch:</p>
+              <ol className="mt-1.5 list-decimal space-y-1.5 pl-4">
                 <li>
-                  <a href="https://github.com/logout" target="_blank" rel="noreferrer" className="font-semibold underline hover:text-amber-100">
-                    Log out of GitHub
-                  </a>{" "}
-                  (opens in a new tab)
+                  Revoke the app access for <strong>StackShield</strong> in your GitHub settings:{" "}
+                  <a href="https://github.com/settings/connections/applications" target="_blank" rel="noreferrer" className="font-semibold underline hover:text-amber-100">
+                    GitHub → Settings → Applications
+                  </a>
                 </li>
-                <li>Sign in with the account you want to use</li>
-                <li>Come back here and press "Connect with secure sign-in" again</li>
+                <li>Find <strong>StackShield</strong> and click <strong>Disconnect</strong></li>
+                <li>Come back here and press "Connect with secure sign-in" again — you can now choose a different account</li>
               </ol>
             </div>
           )}
@@ -1183,6 +1183,22 @@ function GithubCard({
   // Not connected — show OAuth sign-in only
   return (
     <CardShell connector={c} connected={false} onClear={onClear}>
+      {dcDisconnected && (
+        <div className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+          <p className="font-semibold">Switching accounts?</p>
+          <p className="mt-1">GitHub remembers which account authorized this app. To switch:</p>
+          <ol className="mt-1.5 list-decimal space-y-1.5 pl-4">
+            <li>
+              Revoke the app access for <strong>StackShield</strong> in your GitHub settings:{" "}
+              <a href="https://github.com/settings/connections/applications" target="_blank" rel="noreferrer" className="font-semibold underline hover:text-amber-100">
+                GitHub → Settings → Applications
+              </a>
+            </li>
+            <li>Find <strong>StackShield</strong> and click <strong>Disconnect</strong></li>
+            <li>Come back here and press "Connect with secure sign-in" again</li>
+          </ol>
+        </div>
+      )}
       <SecureSignIn
         provider="github"
         blurb="Sign in with GitHub and approve access for the repository you want scanned. StackShield stores only a short-lived, encrypted token that refreshes itself and can be revoked here at any time."
