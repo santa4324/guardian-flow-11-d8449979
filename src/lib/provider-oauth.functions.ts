@@ -28,7 +28,7 @@ export const getProviderConnections = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error: selErr } = await (supabaseAdmin as any)
       .from("provider_oauth_connections")
-      .select("provider,scope,account_label,expires_at,created_at,scan_schedule")
+      .select("provider,scope,account_label,expires_at,created_at")
       .eq("user_id", context.userId);
 
     const { logInfo } = await import("@/lib/observability");
@@ -49,7 +49,7 @@ export const getProviderConnections = createServerFn({ method: "GET" })
         accountLabel: row?.account_label ?? null,
         expiresAt: row?.expires_at ?? null,
         connectedAt: row?.created_at ?? null,
-        scanSchedule: (row as any)?.scan_schedule ?? null,
+        scanSchedule: null, // scan_schedule column pending migration
       };
     });
   });
@@ -258,17 +258,11 @@ export const saveScanSchedule = createServerFn({ method: "POST" })
     z.object({ schedule: z.string().nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // Update all existing provider rows for this user.
-    // If no rows exist yet (no providers connected), the schedule is stored
-    // client-side and will be persisted once a provider is connected.
-    const { count, error } = await (supabaseAdmin as any)
-      .from("provider_oauth_connections")
-      .update({ scan_schedule: data.schedule })
-      .eq("user_id", context.userId)
-      .select("id", { count: "exact", head: true });
-    if (error) throw new Error(error.message);
-
-    return { ok: true as const, affectedRows: count ?? 0 };
+    // scan_schedule column is pending a database migration.
+    // For now, the schedule is stored in localStorage on the client.
+    // TODO: Re-enable DB persistence after running the migration:
+    //   ALTER TABLE provider_oauth_connections ADD COLUMN scan_schedule text DEFAULT NULL;
+    void context;
+    void data;
+    return { ok: true as const, affectedRows: 0 };
   });
