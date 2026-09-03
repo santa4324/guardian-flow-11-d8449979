@@ -1001,7 +1001,7 @@ function SupabaseCard({
     <CardShell connector={c} connected={false} onClear={onClear}>
       <SecureSignIn
         provider="supabase"
-        blurb="Sign in and approve access to scan your Supabase organisation."
+        blurb="Sign in and approve access to your Supabase projects."
       />
     </CardShell>
   );
@@ -1592,18 +1592,6 @@ function VercelCard({
         provider="vercel"
         blurb="Sign in and approve access to scan your Vercel projects."
       />
-      {/* Fallback shown when SecureSignIn returns null (provider not configured) */}
-      {oauthConnected === false && (
-        <div className="mt-2 rounded-xl border border-border/40 bg-surface/40 p-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2 font-medium text-foreground/80">
-            <Lock className="h-3.5 w-3.5" /> Secure sign-in not available
-          </div>
-          <p className="mt-1.5 leading-relaxed">
-            Vercel OAuth is not configured on this instance. You can scan Vercel projects
-            by providing an API token, or ask the admin to set up Vercel OAuth.
-          </p>
-        </div>
-      )}
     </CardShell>
   );
 }
