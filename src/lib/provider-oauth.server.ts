@@ -118,12 +118,18 @@ export async function createAuthorizeUrl(opts: {
   }
 
   if (opts.provider === "github") {
-    const u = new URL("https://github.com/login/oauth/authorize");
-    u.searchParams.set("client_id", cfg.clientId!);
-    u.searchParams.set("redirect_uri", redirectUri);
-    u.searchParams.set("scope", "repo read:org");
-    u.searchParams.set("state", state);
-    return u.toString();
+    // Redirect through GitHub logout so the user can pick a different account.
+    // Without this, GitHub auto-approves with the currently-logged-in account
+    // and never shows the authorization screen.
+    const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
+    authorizeUrl.searchParams.set("client_id", cfg.clientId!);
+    authorizeUrl.searchParams.set("redirect_uri", redirectUri);
+    authorizeUrl.searchParams.set("scope", "repo read:org");
+    authorizeUrl.searchParams.set("state", state);
+
+    const logoutUrl = new URL("https://github.com/logout");
+    logoutUrl.searchParams.set("return_to", authorizeUrl.toString());
+    return logoutUrl.toString();
   }
 
   // Vercel integration install flow — the user picks which projects to grant.
@@ -442,6 +448,8 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
       const cfg = providerConfig(provider);
       if (provider === "github") {
         const token = decryptToken(data.access_token_enc as string);
+        const authHeader = `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64")}`;
+
         // 1. Revoke the GitHub App installation so the authorization grant is
         //    fully cleared — otherwise GitHub skips the auth screen on reconnect.
         try {
@@ -457,17 +465,22 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
             TIMEOUT_MS.githubWrite,
             "GitHub installations",
           );
+          const installsBody = await installsRes.text();
+          logInfo(
+            { event: "oauth.github_installations", endpoint: "disconnectProvider", userId },
+            { status: installsRes.status, body: installsBody.slice(0, 500) },
+          );
           if (installsRes.ok) {
-            const { installations } = (await installsRes.json()) as {
+            const { installations } = JSON.parse(installsBody) as {
               installations: { id: number; app_id: number }[];
             };
             for (const inst of installations) {
-              await fetchWithTimeout(
+              const delRes = await fetchWithTimeout(
                 `https://api.github.com/applications/${cfg.clientId}/installation`,
                 {
                   method: "DELETE",
                   headers: {
-                    Authorization: `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64")}`,
+                    Authorization: authHeader,
                     "Content-Type": "application/json",
                   },
                   body: JSON.stringify({ installation_id: inst.id }),
@@ -475,25 +488,36 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
                 TIMEOUT_MS.githubWrite,
                 "GitHub uninstall",
               );
+              logInfo(
+                { event: "oauth.github_uninstall", endpoint: "disconnectProvider", userId },
+                { installationId: inst.id, status: delRes.status },
+              );
             }
           }
-        } catch {
-          // Best-effort: if we can't revoke the installation, the user can do
-          // it manually via GitHub Settings > Applications.
+        } catch (e) {
+          logWarn(
+            { event: "oauth.github_install_revoke_failed", endpoint: "disconnectProvider", userId },
+            { error: (e as Error).message },
+          );
         }
+
         // 2. Revoke the OAuth token itself.
-        await fetchWithTimeout(
+        const revokeRes = await fetchWithTimeout(
           `https://api.github.com/applications/${cfg.clientId}/token`,
           {
             method: "DELETE",
             headers: {
-              Authorization: `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64")}`,
+              Authorization: authHeader,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({ access_token: token }),
           },
           TIMEOUT_MS.githubWrite,
           "GitHub revoke",
+        );
+        logInfo(
+          { event: "oauth.github_token_revoke", endpoint: "disconnectProvider", userId },
+          { status: revokeRes.status },
         );
       } else if (provider === "supabase" && data.refresh_token_enc) {
         await fetchWithTimeout(
