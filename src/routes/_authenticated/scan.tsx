@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useRef, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect, Fragment } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -35,7 +35,7 @@ import {
   applySupabaseFix,
   type SupabaseFinding,
 } from "@/lib/supabase-scan.functions";
-import { scanGithub, applyGithubFix, type GithubFinding } from "@/lib/github-scan.functions";
+import { scanGithub, applyGithubFix, fetchPrDiff, mergePr, type GithubFinding } from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
@@ -116,6 +116,9 @@ type ApplyResult = {
   after: string;
   status: "applied" | "skipped" | "failed";
   detail: string;
+  prUrl?: string;
+  prNumber?: number;
+  risk?: "low-risk" | "needs-review";
 };
 
 /* ------------------------------------------------------------------ */
@@ -368,6 +371,7 @@ function StackShieldApp() {
               <ReceiptView
                 results={applyResults}
                 sources={sources}
+                githubRepo={creds.github?.repo}
                 onVerify={() => setStep("verify")}
               />
             </Motion>
@@ -2283,6 +2287,11 @@ function ApplyView({
             after,
             status: "applied",
             detail: `${(res as any).prUrl ? "Pull request opened" : "Change applied"} on ${res.branch}${prBit}. Rotate any exposed credential at the provider now.`,
+            prUrl: (res as any).prUrl ?? undefined,
+            prNumber: (res as any).prNumber ?? undefined,
+            risk: (d.optionId === "redact_line" && !f.path.toLowerCase().includes("rls") && !f.path.toLowerCase().includes("auth"))
+              ? "low-risk"
+              : "needs-review",
           });
         } else {
           pushLog({ kind: "error", source: "github", text: `${f.id} failed: ${res.error}` });
@@ -2401,13 +2410,47 @@ function ApplyView({
 function ReceiptView({
   results,
   sources,
+  githubRepo,
   onVerify,
 }: {
   results: ApplyResult[];
   sources: Source[];
+  githubRepo?: string;
   onVerify: () => void;
 }) {
   const applied = results.filter((r) => r.status === "applied");
+  const fetchDiffFn = useServerFn(fetchPrDiff);
+  const mergePrFn = useServerFn(mergePr);
+  const [diffs, setDiffs] = useState<Record<number, string>>({});
+  const [diffLoading, setDiffLoading] = useState<Record<number, boolean>>({});
+  const [mergeStatus, setMergeStatus] = useState<Record<number, "loading" | "done" | "error">>({});
+  const [mergeErrors, setMergeErrors] = useState<Record<number, string>>({});
+
+  const loadDiff = async (prNumber: number, repo: string) => {
+    if (diffs[prNumber]) return;
+    setDiffLoading((p) => ({ ...p, [prNumber]: true }));
+    try {
+      const r = await fetchDiffFn({ data: { repo, prNumber } });
+      if (r.ok) setDiffs((p) => ({ ...p, [prNumber]: r.diff }));
+    } catch {}
+    setDiffLoading((p) => ({ ...p, [prNumber]: false }));
+  };
+
+  const doMerge = async (prNumber: number, repo: string) => {
+    setMergeStatus((p) => ({ ...p, [prNumber]: "loading" }));
+    try {
+      const r = await mergePrFn({ data: { repo, prNumber } });
+      if (r.ok) {
+        setMergeStatus((p) => ({ ...p, [prNumber]: "done" }));
+      } else {
+        setMergeStatus((p) => ({ ...p, [prNumber]: "error" }));
+        setMergeErrors((p) => ({ ...p, [prNumber]: r.error }));
+      }
+    } catch {
+      setMergeStatus((p) => ({ ...p, [prNumber]: "error" }));
+      setMergeErrors((p) => ({ ...p, [prNumber]: "Merge failed" }));
+    }
+  };
   const failed = results.filter((r) => r.status === "failed");
   const skipped = results.filter((r) => r.status === "skipped");
   const [redacted, setRedacted] = useState(true);
@@ -2491,8 +2534,8 @@ function ReceiptView({
                 </tr>
               )}
               {results.map((r, i) => (
+                <Fragment key={r.findingId + i}>
                 <motion.tr
-                  key={r.findingId + i}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.04 }}
@@ -2517,6 +2560,74 @@ function ReceiptView({
                     {mask(r.detail)}
                   </td>
                 </motion.tr>
+                {r.prUrl && r.prNumber && githubRepo && (
+                  <tr key={r.findingId + "-pr"} className="border-b border-border/40 last:border-0">
+                    <td colSpan={6} className="px-5 py-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <a
+                          href={r.prUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          <ExternalLink className="h-3 w-3" /> View PR #{r.prNumber}
+                        </a>
+                        {r.risk && (
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            r.risk === "low-risk"
+                              ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
+                              : "bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30"
+                          }`}>
+                            {r.risk === "low-risk" ? "✓ low-risk" : "⚠ needs-review"}
+                          </span>
+                        )}
+                        {!diffs[r.prNumber] && !diffLoading[r.prNumber] && (
+                          <button
+                            onClick={() => loadDiff(r.prNumber!, githubRepo!)}
+                            className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            Show diff
+                          </button>
+                        )}
+                        {diffLoading[r.prNumber] && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <Loader2 className="h-3 w-3 animate-spin" /> Loading diff…
+                          </span>
+                        )}
+                        {r.risk === "low-risk" && mergeStatus[r.prNumber] !== "done" && (
+                          <button
+                            disabled={mergeStatus[r.prNumber] === "loading"}
+                            onClick={() => doMerge(r.prNumber!, githubRepo!)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 ring-1 ring-emerald-500/30 transition-colors hover:bg-emerald-500/25 disabled:opacity-50"
+                          >
+                            {mergeStatus[r.prNumber] === "loading" ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Zap className="h-3 w-3" />
+                            )}
+                            Merge PR
+                          </button>
+                        )}
+                        {mergeStatus[r.prNumber] === "done" && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                            <CheckCircle2 className="h-3 w-3" /> Merged
+                          </span>
+                        )}
+                        {mergeStatus[r.prNumber] === "error" && (
+                          <span className="text-[11px] text-destructive">
+                            {mergeErrors[r.prNumber] ?? "Merge failed"}
+                          </span>
+                        )}
+                      </div>
+                      {diffs[r.prNumber] && (
+                        <pre className="mt-2 max-h-[200px] overflow-auto rounded-lg border border-border/40 bg-background/60 p-3 font-mono text-[10.5px] leading-relaxed text-muted-foreground">
+                          {diffs[r.prNumber]}
+                        </pre>
+                      )}
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

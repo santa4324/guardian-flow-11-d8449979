@@ -551,3 +551,74 @@ export const applyGithubFix = createServerFn({ method: "POST" })
       run: () => run(),
     });
   });
+
+/* ──────────────── PR Diff & Merge ──────────────── */
+
+/** Classify a fix as low-risk or needs-review based on the action and file path. */
+function classifyFixRisk(action: string, path: string): "low-risk" | "needs-review" {
+  const p = path.toLowerCase();
+  // RLS policies, auth logic, and deletes need review
+  if (action === "delete_file") return "needs-review";
+  if (p.includes("rls") || p.includes("policy") || p.includes("auth") || p.includes("migration")) return "needs-review";
+  if (p.includes("security") || p.includes("secret") || p.includes("redact")) return "low-risk";
+  if (p.includes("config") || p.includes("header") || p.includes(".env")) return "low-risk";
+  // Default: low-risk for line redactions (non-destructive)
+  return action === "redact_line" ? "low-risk" : "needs-review";
+}
+
+/** Fetch the diff of a GitHub PR. */
+export const fetchPrDiff = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ repo: z.string(), prNumber: z.number() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const token = await resolveGithubToken(context.userId);
+    if (!token) return { ok: false as const, error: "GitHub not connected." };
+    const [owner, repo] = data.repo.split("/");
+    try {
+      const diffRes = await ghRaw(
+        `/repos/${owner}/${repo}/pulls/${data.prNumber}`,
+        token,
+        { headers: { Accept: "application/vnd.github.v3.diff" } },
+      );
+      if (!diffRes.ok) return { ok: false as const, error: `GitHub ${diffRes.status}` };
+      const diff = await diffRes.text();
+      return { ok: true as const, diff };
+    } catch (e: any) {
+      return { ok: false as const, error: e?.message ?? "Failed to fetch diff" };
+    }
+  });
+
+/** Merge a GitHub PR. */
+export const mergePr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ repo: z.string(), prNumber: z.number() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const token = await resolveGithubToken(context.userId);
+    if (!token) return { ok: false as const, error: "GitHub not connected." };
+    const [owner, repo] = data.repo.split("/");
+    try {
+      const res = await ghRaw(
+        `/repos/${owner}/${repo}/pulls/${data.prNumber}/merge`,
+        token,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            merge_method: "squash",
+            commit_title: `fix: merge StackShield security fix (#${data.prNumber})`,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const body = await res.text();
+        return { ok: false as const, error: `GitHub ${res.status}: ${body}` };
+      }
+      return { ok: true as const };
+    } catch (e: any) {
+      return { ok: false as const, error: e?.message ?? "Failed to merge PR" };
+    }
+  });
