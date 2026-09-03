@@ -1221,6 +1221,9 @@ function GithubCard({
 function ScanScheduleCard() {
   const [schedule, setSchedule] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [connectedCount, setConnectedCount] = useState(0);
+  const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
+  const [saveMsg, setSaveMsg] = useState<"saved" | "error" | null>(null);
   const listFn = useServerFn(getProviderConnections);
   const saveScheduleFn = useServerFn(saveScanSchedule);
 
@@ -1228,7 +1231,9 @@ function ScanScheduleCard() {
     const load = async () => {
       try {
         const rows = await listFn();
-        // Use whichever connected provider has a schedule set
+        const connected = rows.filter((r: any) => r.connected);
+        setConnectedCount(connected.length);
+        setConnectedProviders(connected.map((r: any) => r.label));
         const scheduled = rows.find((r: any) => r.scanSchedule);
         if (scheduled) setSchedule(scheduled.scanSchedule);
       } catch {}
@@ -1237,47 +1242,122 @@ function ScanScheduleCard() {
   }, []);
 
   const handleChange = async (val: string) => {
+    const newSchedule = val === "off" ? null : val;
+    // Optimistic update — show the selection immediately
+    setSchedule(newSchedule);
+    setSaveMsg(null);
     setSaving(true);
     try {
-      const newSchedule = val === "off" ? null : val;
       await saveScheduleFn({ data: { schedule: newSchedule } });
-      setSchedule(newSchedule);
-    } catch {}
+      setSaveMsg("saved");
+      setTimeout(() => setSaveMsg(null), 2000);
+    } catch {
+      // Revert on error
+      setSchedule(null);
+      setSaveMsg("error");
+      setTimeout(() => setSaveMsg(null), 3000);
+    }
     setSaving(false);
   };
+
+  const nextScanText = schedule === "daily"
+    ? "Tomorrow at this time"
+    : schedule === "weekly"
+      ? "Next week at this time"
+      : null;
 
   return (
     <div className="rounded-2xl border border-border/60 bg-surface/40 p-4">
       <div className="flex items-start gap-3">
         <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw className={`h-4 w-4 ${saving ? "animate-spin" : ""}`} />
         </div>
-        <div className="min-w-0">
-          <p className="text-sm font-medium">Scheduled Scans</p>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium">Scheduled Scans</p>
+            {saveMsg === "saved" && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400">
+                <CheckCircle2 className="h-3 w-3" /> Saved
+              </span>
+            )}
+            {saveMsg === "error" && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-red-400">
+                <XCircle className="h-3 w-3" /> Failed
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Automatically re-scan connected projects and get Telegram alerts when new issues appear.
           </p>
         </div>
       </div>
-      <div className="mt-3 flex gap-2">
+
+      {/* Connected providers indicator */}
+      <div className="mt-3 flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {["supabase", "github", "vercel"].map((p) => {
+            const isConnected = connectedProviders.some((cp) => cp.toLowerCase().includes(p));
+            return (
+              <span
+                key={p}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium ${
+                  isConnected
+                    ? "bg-primary/15 text-primary ring-1 ring-primary/30"
+                    : "bg-muted/40 text-muted-foreground/50 ring-1 ring-border/40"
+                }`}
+              >
+                <span className={`h-1 w-1 rounded-full ${isConnected ? "bg-primary" : "bg-muted-foreground/40"}`} />
+                {p === "supabase" ? "Supa" : p === "github" ? "GH" : "Vercel"}
+              </span>
+            );
+          })}
+        </div>
+        <span className="text-[10px] text-muted-foreground/60">
+          {connectedCount === 0 ? "None connected" : `${connectedCount} connected`}
+        </span>
+      </div>
+
+      {/* Schedule selector */}
+      <div className="mt-3 grid grid-cols-3 gap-1.5">
         {["off", "daily", "weekly"].map((opt) => (
           <button
             key={opt}
             disabled={saving}
             onClick={() => handleChange(opt)}
-            className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-medium transition-all ${
+            className={`relative rounded-lg px-3 py-2.5 text-[11px] font-medium transition-all ${
               (schedule ?? "off") === opt
-                ? "bg-primary text-primary-foreground"
-                : "border border-border/60 bg-background/60 text-muted-foreground hover:bg-muted/50"
+                ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20"
+                : "border border-border/60 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
             }`}
           >
-            {opt === "off" ? "Off" : opt === "daily" ? "Daily" : "Weekly"}
+            <span className="flex flex-col items-center gap-0.5">
+              <span>{opt === "off" ? "Off" : opt === "daily" ? "Daily" : "Weekly"}</span>
+              {opt === "daily" && (
+                <span className="text-[8px] opacity-60">every 24h</span>
+              )}
+              {opt === "weekly" && (
+                <span className="text-[8px] opacity-60">every 7d</span>
+              )}
+            </span>
           </button>
         ))}
       </div>
-      {schedule && (
-        <p className="mt-2 text-[10px] text-muted-foreground/70">
-          Requires a cron trigger. Connect at least one provider to activate.
+
+      {/* Status info */}
+      {schedule && nextScanText && (
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/[0.04] px-3 py-2">
+          <Activity className="h-3 w-3 flex-shrink-0 text-primary" />
+          <p className="text-[10px] text-primary/80">
+            Next scan: {nextScanText}
+            {connectedCount === 0 && (
+              <span className="ml-1 text-muted-foreground/60">· connect a provider to activate</span>
+            )}
+          </p>
+        </div>
+      )}
+      {!schedule && (
+        <p className="mt-2.5 text-[10px] text-muted-foreground/50">
+          Scans are off. Select a frequency to enable automatic scanning.
         </p>
       )}
     </div>
