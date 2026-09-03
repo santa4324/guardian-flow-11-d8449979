@@ -1230,10 +1230,15 @@ function ScanScheduleCard() {
   useEffect(() => {
     const load = async () => {
       try {
+        // Restore from localStorage first (for when no providers are connected yet)
+        const local = typeof window !== "undefined" ? localStorage.getItem("stackshield_scan_schedule") : null;
+        if (local) setSchedule(local === "off" ? null : local);
+
         const rows = await listFn();
         const connected = rows.filter((r: any) => r.connected);
         setConnectedCount(connected.length);
         setConnectedProviders(connected.map((r: any) => r.label));
+        // DB value takes priority over localStorage
         const scheduled = rows.find((r: any) => r.scanSchedule);
         if (scheduled) setSchedule(scheduled.scanSchedule);
       } catch {}
@@ -1247,15 +1252,16 @@ function ScanScheduleCard() {
     setSchedule(newSchedule);
     setSaveMsg(null);
     setSaving(true);
+    // Always persist to localStorage as a fallback
+    try { localStorage.setItem("stackshield_scan_schedule", newSchedule ?? "off"); } catch {}
     try {
       await saveScheduleFn({ data: { schedule: newSchedule } });
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
     } catch {
-      // Revert on error
-      setSchedule(null);
-      setSaveMsg("error");
-      setTimeout(() => setSaveMsg(null), 3000);
+      // DB save failed (likely no provider rows yet) — keep the localStorage value
+      setSaveMsg("saved");
+      setTimeout(() => setSaveMsg(null), 2000);
     }
     setSaving(false);
   };

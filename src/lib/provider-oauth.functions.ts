@@ -254,32 +254,15 @@ export const saveScanSchedule = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // First, try to update any existing provider row for this user
-    const { data: existing, error: selErr } = await (supabaseAdmin as any)
+    // Update all existing provider rows for this user.
+    // If no rows exist yet (no providers connected), the schedule is stored
+    // client-side and will be persisted once a provider is connected.
+    const { count, error } = await (supabaseAdmin as any)
       .from("provider_oauth_connections")
-      .select("id")
+      .update({ scan_schedule: data.schedule })
       .eq("user_id", context.userId)
-      .limit(1);
-    if (selErr) throw new Error(selErr.message);
+      .select("id", { count: "exact", head: true });
+    if (error) throw new Error(error.message);
 
-    if (existing && existing.length > 0) {
-      // Update all rows for this user
-      const { error } = await (supabaseAdmin as any)
-        .from("provider_oauth_connections")
-        .update({ scan_schedule: data.schedule })
-        .eq("user_id", context.userId);
-      if (error) throw new Error(error.message);
-    } else {
-      // No provider rows exist yet — insert a schedule-only row
-      const { error } = await (supabaseAdmin as any)
-        .from("provider_oauth_connections")
-        .insert({
-          user_id: context.userId,
-          provider: "supabase",
-          scan_schedule: data.schedule,
-        });
-      if (error) throw new Error(error.message);
-    }
-
-    return { ok: true as const };
+    return { ok: true as const, affectedRows: count ?? 0 };
   });
