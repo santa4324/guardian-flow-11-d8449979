@@ -426,6 +426,41 @@ export async function getValidAccessToken(
   return refreshed.accessToken;
 }
 
+/**
+ * Returns the access token plus Vercel-specific context (team_id) needed
+ * to scope API calls to the correct team. Returns null when the user
+ * has no Vercel connection.
+ */
+export async function getVercelContext(
+  userId: string,
+): Promise<{ token: string; teamId: string | null } | null> {
+  const db = await admin();
+  const { data } = await db
+    .from("provider_oauth_connections")
+    .select("access_token_enc,refresh_token_enc,expires_at,metadata")
+    .eq("user_id", userId)
+    .eq("provider", "vercel")
+    .maybeSingle();
+  if (!data) return null;
+
+  const expiresAt = data.expires_at ? new Date(data.expires_at as string).getTime() : null;
+  const stale = expiresAt !== null && expiresAt - Date.now() < 120_000;
+
+  let token: string;
+  if (!stale) {
+    token = decryptToken(data.access_token_enc as string);
+  } else if (data.refresh_token_enc) {
+    // Vercel tokens don't expire (no refresh_token), but handle future edge case.
+    throw new Error("Your Vercel connection expired. Please reconnect.");
+  } else {
+    throw new Error("Your Vercel connection expired. Please reconnect.");
+  }
+
+  const meta = (data.metadata ?? {}) as Record<string, unknown>;
+  const teamId = (meta.team_id as string | null) ?? null;
+  return { token, teamId };
+}
+
 /* ---------------- disconnect (revoke first) ---------------- */
 
 export async function revokeAndDelete(userId: string, provider: OAuthProvider): Promise<void> {

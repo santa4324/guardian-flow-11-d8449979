@@ -162,16 +162,16 @@ export const listVercelProjects = createServerFn({ method: "GET" })
     createIpRateLimitMiddleware("ip:api", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
   ])
   .handler(async ({ context }) => {
-    const { getValidAccessToken } = await import("./provider-oauth.server");
+    const { getVercelContext } = await import("./provider-oauth.server");
     const { fetchWithTimeout, TIMEOUT_MS } = await import("./fetch-timeout");
-    const token = await getValidAccessToken(context.userId, "vercel");
-    if (!token) return { projects: [] as { id: string; name: string }[] };
+    const ctx = await getVercelContext(context.userId);
+    if (!ctx) return { projects: [] as { id: string; name: string }[] };
 
+    const headers: Record<string, string> = { Authorization: `Bearer ${ctx.token}` };
+    if (ctx.teamId) headers["x-vercel-team-id"] = ctx.teamId;
     const r = await fetchWithTimeout(
       "https://api.vercel.com/v9/projects",
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      },
+      { headers },
       TIMEOUT_MS.vercel,
       "Vercel API",
     );

@@ -171,16 +171,16 @@ async function runScanForConnection(
 ): Promise<any[] | null> {
   try {
     // Get the user's OAuth token directly (no auth middleware needed)
-    const { getValidAccessToken } = await import("./provider-oauth.server");
+    const { getValidAccessToken, getVercelContext } = await import("./provider-oauth.server");
     const { fetchWithTimeout, TIMEOUT_MS } = await import("./fetch-timeout");
-    const token = await getValidAccessToken(userId, provider as any);
-    if (!token) {
-      logWarn({ event: "scheduled_scan.no_token" }, { userId, provider, projectRef });
-      return null;
-    }
 
     // Call the provider API directly with the OAuth token
     if (provider === "supabase") {
+      const token = await getValidAccessToken(userId, "supabase");
+      if (!token) {
+        logWarn({ event: "scheduled_scan.no_token" }, { userId, provider, projectRef });
+        return null;
+      }
       const r = await fetchWithTimeout(
         "https://api.supabase.com/v1/projects",
         { headers: { Authorization: `Bearer ${token}` } },
@@ -191,6 +191,11 @@ async function runScanForConnection(
     }
 
     if (provider === "github") {
+      const token = await getValidAccessToken(userId, "github");
+      if (!token) {
+        logWarn({ event: "scheduled_scan.no_token" }, { userId, provider, projectRef });
+        return null;
+      }
       const [owner, repo] = projectRef.split("/");
       const r = await fetchWithTimeout(
         `https://api.github.com/repos/${owner}/${repo}`,
@@ -202,9 +207,16 @@ async function runScanForConnection(
     }
 
     if (provider === "vercel") {
+      const ctx = await getVercelContext(userId);
+      if (!ctx) {
+        logWarn({ event: "scheduled_scan.no_token" }, { userId, provider, projectRef });
+        return null;
+      }
+      const headers: Record<string, string> = { Authorization: `Bearer ${ctx.token}` };
+      if (ctx.teamId) headers["x-vercel-team-id"] = ctx.teamId;
       const r = await fetchWithTimeout(
         `https://api.vercel.com/v9/projects/${encodeURIComponent(projectRef)}/env`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers },
         TIMEOUT_MS.vercel, "Vercel scheduled scan",
       );
       if (!r.ok) return null;

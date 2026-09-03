@@ -33,13 +33,13 @@ const Input = z.object({
 });
 
 /**
- * Prefers the user's scoped OAuth connection over a pasted PAT. Tokens are held
+ * Returns the Vercel access token + team context. Tokens are held
  * in memory for this invocation only and never persisted here.
  */
-async function resolveVercelToken(userId: string): Promise<string> {
-  const { getValidAccessToken } = await import("./provider-oauth.server");
-  const token = await getValidAccessToken(userId, "vercel");
-  if (!token) {
+async function resolveVercelContext(userId: string): Promise<{ token: string; teamId: string | null }> {
+  const { getVercelContext } = await import("./provider-oauth.server");
+  const ctx = await getVercelContext(userId);
+  if (!ctx) {
     throw new Error(
       "No Vercel connection found. Connect Vercel with secure sign-in.",
     );
@@ -48,7 +48,7 @@ async function resolveVercelToken(userId: string): Promise<string> {
     { event: "audit.scan.credential", endpoint: "scanVercel", userId },
     { provider: "vercel", source: "oauth", at: new Date().toISOString() },
   );
-  return token;
+  return ctx;
 }
 
 // Names that look like secrets even if exposed as public
@@ -74,12 +74,14 @@ export const scanVercel = createServerFn({ method: "POST" })
       );
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
-      const token = await resolveVercelToken(context.userId);
+      const { token, teamId } = await resolveVercelContext(context.userId);
+      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+      if (teamId) headers["x-vercel-team-id"] = teamId;
 
       const url = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env`;
       const r = await fetchWithTimeout(
         url,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers },
         TIMEOUT_MS.vercel,
         "The Vercel API",
       );
@@ -154,7 +156,7 @@ export const scanVercel = createServerFn({ method: "POST" })
           `&projectId=${encodeURIComponent(data.projectId)}`;
         const dr = await fetchWithTimeout(
           depUrl,
-          { headers: { Authorization: `Bearer ${token}` } },
+          { headers },
           TIMEOUT_MS.vercel,
           "The Vercel API",
         );
@@ -201,7 +203,7 @@ export const scanVercel = createServerFn({ method: "POST" })
         const projUrl = `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}`;
         const pr = await fetchWithTimeout(
           projUrl,
-          { headers: { Authorization: `Bearer ${token}` } },
+          { headers },
           TIMEOUT_MS.vercel,
           "The Vercel API",
         );
@@ -316,7 +318,9 @@ export const applyVercelFix = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
     const run = async (): Promise<{ ok: true } | { ok: false; error: string }> => {
-      const token = await resolveVercelToken(context.userId);
+      const { token, teamId } = await resolveVercelContext(context.userId);
+      const hdrs: Record<string, string> = { Authorization: `Bearer ${token}` };
+      if (teamId) hdrs["x-vercel-team-id"] = teamId;
       if (data.action === "advisory") {
         return { ok: true };
       }
@@ -324,7 +328,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         const url = `https://api.vercel.com/v13/deployments/${encodeURIComponent(data.envId)}`;
         const r = await fetchWithTimeout(
           url,
-          { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
+          { method: "DELETE", headers: hdrs },
           TIMEOUT_MS.vercelWrite,
           "The Vercel API",
         );
@@ -335,7 +339,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       if (data.action === "delete_env") {
         const r = await fetchWithTimeout(
           base,
-          { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
+          { method: "DELETE", headers: hdrs },
           TIMEOUT_MS.vercelWrite,
           "The Vercel API",
         );
@@ -346,7 +350,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
       if (newTargets.length === 0) {
         const r = await fetchWithTimeout(
           base,
-          { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
+          { method: "DELETE", headers: hdrs },
           TIMEOUT_MS.vercelWrite,
           "The Vercel API",
         );
@@ -357,7 +361,7 @@ export const applyVercelFix = createServerFn({ method: "POST" })
         base,
         {
           method: "PATCH",
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          headers: { ...hdrs, "Content-Type": "application/json" },
           body: JSON.stringify({ target: newTargets }),
         },
         TIMEOUT_MS.vercelWrite,
