@@ -88,6 +88,10 @@ export const scanVercel = createServerFn({ method: "POST" })
         `https://api.vercel.com/v9/projects/${encodeURIComponent(data.projectId)}/env`,
         teamId,
       );
+      logInfo(
+        { event: "scan.vercel.debug", endpoint: "scanVercel" },
+        { projectId: data.projectId, teamId, url },
+      );
       const r = await fetchWithTimeout(
         url,
         { headers },
@@ -95,7 +99,12 @@ export const scanVercel = createServerFn({ method: "POST" })
         "The Vercel API",
       );
       if (!r.ok) {
-        throw new Error(`Vercel ${r.status}: ${await r.text()}`);
+        const body = await r.text();
+        logInfo(
+          { event: "scan.vercel.error", endpoint: "scanVercel" },
+          { status: r.status, body, projectId: data.projectId, teamId },
+        );
+        throw new Error(`Vercel ${r.status}: ${body}`);
       }
       const body: any = await r.json();
       const envs: any[] = body.envs ?? body ?? [];

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createIpRateLimitMiddleware, IP_API_LIMIT, IP_API_WINDOW_SECONDS } from "./rate-limit.server";
+import { logInfo } from "./observability";
 import { z } from "zod";
 
 /**
@@ -175,12 +176,17 @@ export const listVercelProjects = createServerFn({ method: "GET" })
       TIMEOUT_MS.vercel,
       "Vercel API",
     );
-    if (!r.ok) return { projects: [] as { id: string; name: string }[] };
+    if (!r.ok) {
+      const body = await r.text();
+      logInfo({ event: "list.vercel.error" }, { status: r.status, body, teamId: ctx.teamId });
+      return { projects: [] as { id: string; name: string }[] };
+    }
     const j: any = await r.json();
     const projects: { id: string; name: string }[] = (j.projects ?? []).map((p: any) => ({
       id: p.id ?? p.name,
       name: p.name,
     }));
+    logInfo({ event: "list.vercel.ok" }, { count: projects.length, teamId: ctx.teamId, ids: projects.map((p) => p.id) });
     return { projects };
   });
 
