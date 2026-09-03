@@ -118,19 +118,12 @@ export async function createAuthorizeUrl(opts: {
   }
 
   if (opts.provider === "github") {
-    // GitHub auto-approves with the same account when the user is already
-    // logged in. To let them switch accounts, we redirect through GitHub's
-    // logout page first. The return_to param sends them back to the
-    // authorize URL where they can log in with a different account.
-    const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
-    authorizeUrl.searchParams.set("client_id", cfg.clientId!);
-    authorizeUrl.searchParams.set("redirect_uri", redirectUri);
-    authorizeUrl.searchParams.set("scope", "repo read:org");
-    authorizeUrl.searchParams.set("state", state);
-
-    const logoutUrl = new URL("https://github.com/logout");
-    logoutUrl.searchParams.set("return_to", authorizeUrl.toString());
-    return logoutUrl.toString();
+    const u = new URL("https://github.com/login/oauth/authorize");
+    u.searchParams.set("client_id", cfg.clientId!);
+    u.searchParams.set("redirect_uri", redirectUri);
+    u.searchParams.set("scope", "repo read:org");
+    u.searchParams.set("state", state);
+    return u.toString();
   }
 
   // Vercel integration install flow — the user picks which projects to grant.
@@ -448,8 +441,47 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
     try {
       const cfg = providerConfig(provider);
       if (provider === "github") {
-        // Revoke the OAuth token with GitHub.
         const token = decryptToken(data.access_token_enc as string);
+        // 1. Revoke the GitHub App installation so the authorization grant is
+        //    fully cleared — otherwise GitHub skips the auth screen on reconnect.
+        try {
+          const installsRes = await fetchWithTimeout(
+            "https://api.github.com/user/installations",
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/vnd.github+json",
+                "User-Agent": "stackshield-scanner",
+              },
+            },
+            TIMEOUT_MS.githubWrite,
+            "GitHub installations",
+          );
+          if (installsRes.ok) {
+            const { installations } = (await installsRes.json()) as {
+              installations: { id: number; app_id: number }[];
+            };
+            for (const inst of installations) {
+              await fetchWithTimeout(
+                `https://api.github.com/applications/${cfg.clientId}/installation`,
+                {
+                  method: "DELETE",
+                  headers: {
+                    Authorization: `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64")}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({ installation_id: inst.id }),
+                },
+                TIMEOUT_MS.githubWrite,
+                "GitHub uninstall",
+              );
+            }
+          }
+        } catch {
+          // Best-effort: if we can't revoke the installation, the user can do
+          // it manually via GitHub Settings > Applications.
+        }
+        // 2. Revoke the OAuth token itself.
         await fetchWithTimeout(
           `https://api.github.com/applications/${cfg.clientId}/token`,
           {
