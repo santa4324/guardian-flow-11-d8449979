@@ -92,11 +92,17 @@ export async function verifyApiKey(rawKey: string): Promise<string | null> {
 
   const { data } = await (supabaseAdmin as any)
     .from("stackshield_api_keys")
-    .select("user_id")
+    .select("user_id, expires_at")
     .eq("key_hash", keyHash)
     .maybeSingle();
 
   if (!data) return null;
+
+  // Check expiration
+  const expiresAt = (data as any).expires_at;
+  if (expiresAt && new Date(expiresAt).getTime() < Date.now()) {
+    return null; // Key has expired
+  }
 
   // Update last_used_at
   await (supabaseAdmin as any)

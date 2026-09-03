@@ -10,7 +10,7 @@ import { logInfo, logError } from "@/lib/observability";
  * In production, configure this as a cron job in your hosting provider
  * (e.g., Vercel Cron, Supabase Edge Function, or external cron service).
  */
-export const Route = createFileRoute("/api/public/cron/scan" as any)({
+export const Route = createFileRoute("/api/public/cron/scan")({
   server: {
     handlers: {
       GET: async ({ request }) => {

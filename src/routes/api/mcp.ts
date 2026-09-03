@@ -17,7 +17,7 @@ import { logInfo, logWarn } from "@/lib/observability";
  *     -H "Content-Type: application/json" \
  *     -d '{"jsonrpc":"2.0","method":"tools/list","id":1}'
  */
-export const Route = createFileRoute("/api/mcp" as any)({
+export const Route = createFileRoute("/api/mcp")({
   server: {
     handlers: {
       POST: async ({ request }) => {

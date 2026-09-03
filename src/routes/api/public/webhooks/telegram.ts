@@ -17,7 +17,7 @@ import { logInfo, logWarn } from "@/lib/observability";
  * /start with their StackShield user ID (or a temporary code), and we
  * link their Telegram account.
  */
-export const Route = createFileRoute("/api/public/webhooks/telegram" as any)({
+export const Route = createFileRoute("/api/public/webhooks/telegram")({
   server: {
     handlers: {
       POST: async ({ request }) => {

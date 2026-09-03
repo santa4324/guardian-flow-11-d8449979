@@ -554,18 +554,6 @@ export const applyGithubFix = createServerFn({ method: "POST" })
 
 /* ──────────────── PR Diff & Merge ──────────────── */
 
-/** Classify a fix as low-risk or needs-review based on the action and file path. */
-function classifyFixRisk(action: string, path: string): "low-risk" | "needs-review" {
-  const p = path.toLowerCase();
-  // RLS policies, auth logic, and deletes need review
-  if (action === "delete_file") return "needs-review";
-  if (p.includes("rls") || p.includes("policy") || p.includes("auth") || p.includes("migration")) return "needs-review";
-  if (p.includes("security") || p.includes("secret") || p.includes("redact")) return "low-risk";
-  if (p.includes("config") || p.includes("header") || p.includes(".env")) return "low-risk";
-  // Default: low-risk for line redactions (non-destructive)
-  return action === "redact_line" ? "low-risk" : "needs-review";
-}
-
 /** Fetch the diff of a GitHub PR. */
 export const fetchPrDiff = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

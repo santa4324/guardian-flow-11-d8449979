@@ -17,7 +17,7 @@ import {
   Eye,
 } from "lucide-react";
 
-export const Route = createFileRoute("/scan-instant" as any)({
+export const Route = createFileRoute("/scan-instant")({
   head: () => ({
     meta: [
       { title: "Instant Security Scan — StackShield" },

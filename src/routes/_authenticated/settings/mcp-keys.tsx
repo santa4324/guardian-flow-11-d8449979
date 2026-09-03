@@ -19,7 +19,7 @@ import {
 } from "@/lib/mcp-api-key.functions";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
-export const Route = createFileRoute("/_authenticated/settings/mcp-keys" as any)({
+export const Route = createFileRoute("/_authenticated/settings/mcp-keys")({
   head: () => ({ meta: [{ title: "MCP API Keys — StackShield" }] }),
   component: McpKeysPage,
 });
