@@ -36,7 +36,7 @@ const Input = z.object({
  * Prefers the user's scoped OAuth connection over a pasted PAT. Tokens are held
  * in memory for this invocation only and never persisted here.
  */
-async function resolveGithubToken(userId: string, pasted?: string): Promise<string> {
+export async function resolveGithubToken(userId: string, pasted?: string): Promise<string> {
   if (pasted) {
     logInfo(
       { event: "audit.scan.credential", endpoint: "scanGithub", userId },
@@ -88,7 +88,7 @@ const MAX_BYTES = 200_000;
 // which are conventionally safe placeholders.
 const ENV_FILE_RE = /(^|\/)\.env($|\.(?!example|sample|template|dist|schema)[a-z0-9_.-]+$)/i;
 
-async function gh(path: string, token: string, init?: RequestInit) {
+export async function gh(path: string, token: string, init?: RequestInit) {
   const r = await fetchWithTimeout(`https://api.github.com${path}`, {
     ...init,
     headers: {

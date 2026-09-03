@@ -43,7 +43,7 @@ const ConnInput = z.object({
  * Prefers the user's scoped OAuth connection over a pasted PAT. Tokens are held
  * in memory for this invocation only and never persisted here.
  */
-async function resolveSupabaseToken(userId: string, pasted?: string): Promise<string> {
+export async function resolveSupabaseToken(userId: string, pasted?: string): Promise<string> {
   if (pasted) {
     logInfo(
       { event: "audit.scan.credential", endpoint: "scanSupabase", userId },
@@ -65,7 +65,7 @@ async function resolveSupabaseToken(userId: string, pasted?: string): Promise<st
   return token;
 }
 
-async function runSql<T = any>(
+export async function runSql<T = any>(
   accessToken: string,
   projectRef: string,
   query: string,

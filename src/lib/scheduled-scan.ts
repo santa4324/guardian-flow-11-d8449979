@@ -60,10 +60,11 @@ export async function runScheduledScans(): Promise<{
   // Find all connections with an active scan schedule
   // Cast to any because scan_results and scan_schedule columns are added via migration
   // and Supabase types haven't been regenerated yet
+  // scan_schedule column is pending migration. For now, scan all connections with a project_ref.
+  // TODO: Re-enable schedule filter after: ALTER TABLE provider_oauth_connections ADD COLUMN scan_schedule text DEFAULT NULL;
   const { data: connections, error: fetchError } = await (supabaseAdmin as any)
     .from("provider_oauth_connections")
-    .select("user_id, provider, project_ref, scan_schedule")
-    .not("scan_schedule", "is", null)
+    .select("user_id, provider, project_ref")
     .not("project_ref", "is", null);
 
   if (fetchError) {
@@ -83,9 +84,8 @@ export async function runScheduledScans(): Promise<{
   for (const conn of connections) {
     try {
       // Determine if this scan should run based on schedule
-      if (!shouldRunScan(conn.scan_schedule, conn.provider, conn.project_ref)) {
-        continue;
-      }
+      // TODO: Re-enable schedule filter after scan_schedule column is added
+      // if (!shouldRunScan(conn.scan_schedule, conn.provider, conn.project_ref)) continue;
 
       // Run the appropriate scan
       const findings = await runScanForConnection(conn.user_id, conn.provider, conn.project_ref);

@@ -36,7 +36,7 @@ const Input = z.object({
  * Returns the Vercel access token + team context. Tokens are held
  * in memory for this invocation only and never persisted here.
  */
-async function resolveVercelContext(userId: string): Promise<{ token: string; teamId: string | null }> {
+export async function resolveVercelContext(userId: string): Promise<{ token: string; teamId: string | null }> {
   const { getVercelContext } = await import("./provider-oauth.server");
   const ctx = await getVercelContext(userId);
   if (!ctx) {
