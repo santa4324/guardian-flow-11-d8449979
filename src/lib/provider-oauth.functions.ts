@@ -174,8 +174,12 @@ export const loadConnectionProjectRef = createServerFn({ method: "GET" })
   .inputValidator((input) => ProviderInput.parse(input))
   .handler(async ({ data, context }) => {
     const { getConnectionProjectRef } = await import("./provider-oauth.server");
-    const projectRef = await getConnectionProjectRef(context.userId, data.provider);
-    return { projectRef };
+    try {
+      const projectRef = await getConnectionProjectRef(context.userId, data.provider);
+      return { ok: true as const, projectRef };
+    } catch {
+      return { ok: false as const, projectRef: null as string | null };
+    }
   });
 
 /** Revokes the grant with the provider, then removes our stored tokens. */
