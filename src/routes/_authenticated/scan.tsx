@@ -1729,7 +1729,7 @@ function ScanView({
             }
             result.supabase = r;
             // Persist scan results for drift detection
-            saveScanResultFn({ data: { provider: "supabase", projectRef: creds.supabase!.projectRef, findings: r.findings } }).catch(() => {});
+            saveScanResultFn({ data: { provider: "supabase", projectRef: creds.supabase!.projectRef, findings: r.findings } }).catch((e: any) => console.error("[scan] save failed supabase:", e));
           })()
         : Promise.resolve(),
       creds.github
@@ -1746,7 +1746,7 @@ function ScanView({
             }
             result.github = r;
             // Persist scan results for drift detection
-            saveScanResultFn({ data: { provider: "github", projectRef: creds.github!.repo, findings: r.findings } }).catch(() => {});
+            saveScanResultFn({ data: { provider: "github", projectRef: creds.github!.repo, findings: r.findings } }).catch((e: any) => console.error("[scan] save failed github:", e));
           })()
         : Promise.resolve(),
       creds.vercel
@@ -1763,7 +1763,7 @@ function ScanView({
             }
             result.vercel = r;
             // Persist scan results for drift detection
-            saveScanResultFn({ data: { provider: "vercel", projectRef: creds.vercel!.projectId, findings: r.findings } }).catch(() => {});
+            saveScanResultFn({ data: { provider: "vercel", projectRef: creds.vercel!.projectId, findings: r.findings } }).catch((e: any) => console.error("[scan] save failed vercel:", e));
           })()
         : Promise.resolve(),
     ]).then((settled) => {

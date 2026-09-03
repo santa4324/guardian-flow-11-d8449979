@@ -5,7 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logWarn } from "./observability";
+import { logInfo, logWarn } from "./observability";
 
 export const saveScanResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -32,8 +32,13 @@ export const saveScanResult = createServerFn({ method: "POST" })
       else severity.low++;
     }
 
+    logInfo(
+      { event: "scan_result.saving", endpoint: "saveScanResult", userId: context.userId },
+      { provider: data.provider, projectRef: data.projectRef, findingsCount: data.findings?.length ?? 0 },
+    );
+
     try {
-      const { error } = await (supabaseAdmin as any)
+      const { data: inserted, error } = await (supabaseAdmin as any)
         .from("scan_results")
         .insert({
           user_id: context.userId,
@@ -41,14 +46,19 @@ export const saveScanResult = createServerFn({ method: "POST" })
           project_ref: data.projectRef,
           findings: data.findings,
           severity_summary: severity,
-        });
+        })
+        .select("id");
 
       if (error) {
-        logWarn({ event: "scan_result.save_failed" }, { error: error.message, provider: data.provider });
+        logWarn({ event: "scan_result.save_failed" }, { error: error.message, code: error.code, provider: data.provider });
+      } else {
+        logInfo(
+          { event: "scan_result.saved", endpoint: "saveScanResult", userId: context.userId },
+          { provider: data.provider, resultId: inserted?.[0]?.id },
+        );
       }
     } catch (e) {
-      // scan_results table may not exist — that's OK, scan still worked
-      logWarn({ event: "scan_result.save_failed" }, { error: (e as Error).message });
+      logWarn({ event: "scan_result.save_exception" }, { error: (e as Error).message, provider: data.provider });
     }
 
     return { ok: true as const };
