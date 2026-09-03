@@ -22,15 +22,20 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReceiptGalleryRouteImport } from './routes/receipt-gallery'
 import { Route as RefundRouteImport } from './routes/refund'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ScanInstantRouteImport } from './routes/scan-instant'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedSettingsApiKeyRouteImport } from './routes/_authenticated/settings/api-key'
+import { Route as AuthenticatedSettingsMcpKeysRouteImport } from './routes/_authenticated/settings/mcp-keys'
+import { Route as ApiPublicCronScanRouteImport } from './routes/api/public/cron/scan'
 import { Route as ApiPublicLoadtestScanRouteImport } from './routes/api/public/loadtest/scan'
 import { Route as ApiPublicOauthCallbackRouteImport } from './routes/api/public/oauth/callback'
 import { Route as ApiPublicWebhooksPolarRouteImport } from './routes/api/public/webhooks/polar'
+import { Route as ApiPublicWebhooksTelegramRouteImport } from './routes/api/public/webhooks/telegram'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
@@ -99,6 +104,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScanInstantRoute = ScanInstantRouteImport.update({
+  id: '/scan-instant',
+  path: '/scan-instant',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
@@ -119,6 +129,11 @@ const AuthenticatedScanRoute = AuthenticatedScanRouteImport.update({
   path: '/scan',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedSettingsAccountRoute =
   AuthenticatedSettingsAccountRouteImport.update({
     id: '/settings/account',
@@ -131,6 +146,17 @@ const AuthenticatedSettingsApiKeyRoute =
     path: '/settings/api-key',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSettingsMcpKeysRoute =
+  AuthenticatedSettingsMcpKeysRouteImport.update({
+    id: '/settings/mcp-keys',
+    path: '/settings/mcp-keys',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const ApiPublicCronScanRoute = ApiPublicCronScanRouteImport.update({
+  id: '/api/public/cron/scan',
+  path: '/api/public/cron/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicLoadtestScanRoute = ApiPublicLoadtestScanRouteImport.update({
   id: '/api/public/loadtest/scan',
   path: '/api/public/loadtest/scan',
@@ -146,6 +172,12 @@ const ApiPublicWebhooksPolarRoute = ApiPublicWebhooksPolarRouteImport.update({
   path: '/api/public/webhooks/polar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhooksTelegramRoute =
+  ApiPublicWebhooksTelegramRouteImport.update({
+    id: '/api/public/webhooks/telegram',
+    path: '/api/public/webhooks/telegram',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -176,15 +208,20 @@ export interface FileRoutesByFullPath {
   '/receipt-gallery': typeof ReceiptGalleryRoute
   '/refund': typeof RefundRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/scan': typeof AuthenticatedScanRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
+  '/settings/mcp-keys': typeof AuthenticatedSettingsMcpKeysRoute
+  '/api/public/cron/scan': typeof ApiPublicCronScanRoute
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
+  '/api/public/webhooks/telegram': typeof ApiPublicWebhooksTelegramRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -202,15 +239,20 @@ export interface FileRoutesByTo {
   '/receipt-gallery': typeof ReceiptGalleryRoute
   '/refund': typeof RefundRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/scan': typeof AuthenticatedScanRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
+  '/settings/mcp-keys': typeof AuthenticatedSettingsMcpKeysRoute
+  '/api/public/cron/scan': typeof ApiPublicCronScanRoute
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
+  '/api/public/webhooks/telegram': typeof ApiPublicWebhooksTelegramRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -230,15 +272,20 @@ export interface FileRoutesById {
   '/receipt-gallery': typeof ReceiptGalleryRoute
   '/refund': typeof RefundRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/scan': typeof AuthenticatedScanRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
+  '/_authenticated/settings/mcp-keys': typeof AuthenticatedSettingsMcpKeysRoute
+  '/api/public/cron/scan': typeof ApiPublicCronScanRoute
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
+  '/api/public/webhooks/telegram': typeof ApiPublicWebhooksTelegramRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -258,15 +305,20 @@ export interface FileRouteTypes {
     | '/receipt-gallery'
     | '/refund'
     | '/reset-password'
+    | '/scan-instant'
     | '/signup'
     | '/terms'
     | '/billing'
     | '/scan'
+    | '/api/mcp'
     | '/settings/account'
     | '/settings/api-key'
+    | '/settings/mcp-keys'
+    | '/api/public/cron/scan'
     | '/api/public/loadtest/scan'
     | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
+    | '/api/public/webhooks/telegram'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -284,15 +336,20 @@ export interface FileRouteTypes {
     | '/receipt-gallery'
     | '/refund'
     | '/reset-password'
+    | '/scan-instant'
     | '/signup'
     | '/terms'
     | '/billing'
     | '/scan'
+    | '/api/mcp'
     | '/settings/account'
     | '/settings/api-key'
+    | '/settings/mcp-keys'
+    | '/api/public/cron/scan'
     | '/api/public/loadtest/scan'
     | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
+    | '/api/public/webhooks/telegram'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -311,15 +368,20 @@ export interface FileRouteTypes {
     | '/receipt-gallery'
     | '/refund'
     | '/reset-password'
+    | '/scan-instant'
     | '/signup'
     | '/terms'
     | '/_authenticated/billing'
     | '/_authenticated/scan'
+    | '/api/mcp'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/api-key'
+    | '/_authenticated/settings/mcp-keys'
+    | '/api/public/cron/scan'
     | '/api/public/loadtest/scan'
     | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
+    | '/api/public/webhooks/telegram'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -339,11 +401,15 @@ export interface RootRouteChildren {
   ReceiptGalleryRoute: typeof ReceiptGalleryRoute
   RefundRoute: typeof RefundRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ScanInstantRoute: typeof ScanInstantRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
+  ApiMcpRoute: typeof ApiMcpRoute
+  ApiPublicCronScanRoute: typeof ApiPublicCronScanRoute
   ApiPublicLoadtestScanRoute: typeof ApiPublicLoadtestScanRoute
   ApiPublicOauthCallbackRoute: typeof ApiPublicOauthCallbackRoute
   ApiPublicWebhooksPolarRoute: typeof ApiPublicWebhooksPolarRoute
+  ApiPublicWebhooksTelegramRoute: typeof ApiPublicWebhooksTelegramRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
@@ -442,6 +508,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scan-instant': {
+      id: '/scan-instant'
+      path: '/scan-instant'
+      fullPath: '/scan-instant'
+      preLoaderRoute: typeof ScanInstantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signup': {
       id: '/signup'
       path: '/signup'
@@ -470,6 +543,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedScanRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/settings/account': {
       id: '/_authenticated/settings/account'
       path: '/settings/account'
@@ -483,6 +563,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/api-key'
       preLoaderRoute: typeof AuthenticatedSettingsApiKeyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/settings/mcp-keys': {
+      id: '/_authenticated/settings/mcp-keys'
+      path: '/settings/mcp-keys'
+      fullPath: '/settings/mcp-keys'
+      preLoaderRoute: typeof AuthenticatedSettingsMcpKeysRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/cron/scan': {
+      id: '/api/public/cron/scan'
+      path: '/api/public/cron/scan'
+      fullPath: '/api/public/cron/scan'
+      preLoaderRoute: typeof ApiPublicCronScanRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/loadtest/scan': {
       id: '/api/public/loadtest/scan'
@@ -503,6 +597,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/webhooks/polar'
       fullPath: '/api/public/webhooks/polar'
       preLoaderRoute: typeof ApiPublicWebhooksPolarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/telegram': {
+      id: '/api/public/webhooks/telegram'
+      path: '/api/public/webhooks/telegram'
+      fullPath: '/api/public/webhooks/telegram'
+      preLoaderRoute: typeof ApiPublicWebhooksTelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/auth/preview': {
@@ -534,6 +635,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedScanRoute: typeof AuthenticatedScanRoute
   AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
   AuthenticatedSettingsApiKeyRoute: typeof AuthenticatedSettingsApiKeyRoute
+  AuthenticatedSettingsMcpKeysRoute: typeof AuthenticatedSettingsMcpKeysRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -541,6 +643,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedScanRoute: AuthenticatedScanRoute,
   AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
   AuthenticatedSettingsApiKeyRoute: AuthenticatedSettingsApiKeyRoute,
+  AuthenticatedSettingsMcpKeysRoute: AuthenticatedSettingsMcpKeysRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -560,11 +663,15 @@ const rootRouteChildren: RootRouteChildren = {
   ReceiptGalleryRoute: ReceiptGalleryRoute,
   RefundRoute: RefundRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ScanInstantRoute: ScanInstantRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
+  ApiMcpRoute: ApiMcpRoute,
+  ApiPublicCronScanRoute: ApiPublicCronScanRoute,
   ApiPublicLoadtestScanRoute: ApiPublicLoadtestScanRoute,
   ApiPublicOauthCallbackRoute: ApiPublicOauthCallbackRoute,
   ApiPublicWebhooksPolarRoute: ApiPublicWebhooksPolarRoute,
+  ApiPublicWebhooksTelegramRoute: ApiPublicWebhooksTelegramRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
