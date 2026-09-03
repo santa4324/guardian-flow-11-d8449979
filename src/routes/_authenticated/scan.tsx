@@ -37,6 +37,8 @@ import {
 } from "@/lib/supabase-scan.functions";
 import { scanGithub, applyGithubFix, fetchPrDiff, mergePr, type GithubFinding } from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
+import { saveScanResult } from "@/lib/save-scan-result";
+import { saveScanResult } from "@/lib/save-scan-result";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
 import { getAiFixQuota } from "@/lib/ai-fix-quota.functions";
@@ -1702,6 +1704,7 @@ function ScanView({
   const scanSupabaseFn = useServerFn(scanSupabase);
   const scanGithubFn = useServerFn(scanGithub);
   const scanVercelFn = useServerFn(scanVercel);
+  const saveScanResultFn = useServerFn(saveScanResult);
   const scrollRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
 
@@ -1726,6 +1729,8 @@ function ScanView({
               }
             }
             result.supabase = r;
+            // Persist scan results for drift detection
+            saveScanResultFn({ data: { provider: "supabase", projectRef: creds.supabase!.projectRef, findings: r.findings } }).catch(() => {});
           })()
         : Promise.resolve(),
       creds.github
@@ -1741,6 +1746,8 @@ function ScanView({
               }
             }
             result.github = r;
+            // Persist scan results for drift detection
+            saveScanResultFn({ data: { provider: "github", projectRef: creds.github!.repo, findings: r.findings } }).catch(() => {});
           })()
         : Promise.resolve(),
       creds.vercel
@@ -1756,6 +1763,8 @@ function ScanView({
               }
             }
             result.vercel = r;
+            // Persist scan results for drift detection
+            saveScanResultFn({ data: { provider: "vercel", projectRef: creds.vercel!.projectId, findings: r.findings } }).catch(() => {});
           })()
         : Promise.resolve(),
     ]).then((settled) => {
