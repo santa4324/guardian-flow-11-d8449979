@@ -1,0 +1,1 @@
+ALTER TABLE public.provider_oauth_connections ADD COLUMN IF NOT EXISTS project_ref TEXT;

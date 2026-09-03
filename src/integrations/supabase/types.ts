@@ -302,6 +302,7 @@ export type Database = {
           external_id: string | null
           id: string
           metadata: Json
+          project_ref: string | null
           provider: string
           refresh_token_enc: string | null
           scope: string | null
@@ -316,6 +317,7 @@ export type Database = {
           external_id?: string | null
           id?: string
           metadata?: Json
+          project_ref?: string | null
           provider: string
           refresh_token_enc?: string | null
           scope?: string | null
@@ -330,6 +332,7 @@ export type Database = {
           external_id?: string | null
           id?: string
           metadata?: Json
+          project_ref?: string | null
           provider?: string
           refresh_token_enc?: string | null
           scope?: string | null
