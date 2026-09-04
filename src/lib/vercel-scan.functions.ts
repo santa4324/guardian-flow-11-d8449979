@@ -82,6 +82,20 @@ export const scanVercel = createServerFn({ method: "POST" })
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
       const { token, teamId } = await resolveVercelContext(context.userId);
+      return await scanVercelProject(token, teamId, { projectId: data.projectId });
+    }),
+  );
+
+/**
+ * Shared Vercel project scan — the single source of truth for the dashboard
+ * scanner AND the scheduled/MCP worker, so both surfaces report identical
+ * findings.
+ */
+export async function scanVercelProject(
+  token: string,
+  teamId: string | null,
+  data: { projectId: string },
+) {
       const headers = { Authorization: `Bearer ${token}` };
 
       const url = vercelUrl(
@@ -313,13 +327,23 @@ export const scanVercel = createServerFn({ method: "POST" })
       }
 
       return {
-        findings,
+        findings: findings.map((f) => ({
+          ...f,
+          rule: f.deploymentId
+            ? "stale_preview_deployment"
+            : f.envKey === "Access-Control-Allow-Origin"
+              ? "open_cors"
+              : f.envKey === "Security headers"
+                ? "missing_security_headers"
+                : f.message.includes("public prefix")
+                  ? "public_secret_env"
+                  : "shared_env_across_targets",
+        })),
         scannedEnvs: envs.length,
         scannedPreviews,
         projectId: data.projectId,
       };
-    }),
-  );
+}
 
 /* ------------------------------------------------------------------ */
 /*  Auto-fix                                                           */

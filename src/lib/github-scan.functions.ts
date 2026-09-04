@@ -76,10 +76,33 @@ const SECRET_PATTERNS: { name: string; severity: GithubFinding["severity"]; re: 
     re: /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/,
   },
   { name: "Slack Token", severity: "high", re: /xox[abprs]-[A-Za-z0-9-]{10,}/ },
+  // Generic assignment heuristics — catch naive patterns (e.g. sk_test_ keys,
+  // raw API keys) that don't match any named provider format.
+  {
+    name: "Hardcoded API Key",
+    severity: "high",
+    re: /(?:api[_-]?key|apikey|secret[_-]?key|api[_-]?secret)\s*[:=]\s*['"][A-Za-z0-9+/=_-]{16,}['"]/gi,
+  },
+  {
+    name: "Hardcoded Password",
+    severity: "high",
+    re: /(?:password|passwd|pwd)\s*[:=]\s*['"][^'"]{8,}['"]/gi,
+  },
+  {
+    name: "Hardcoded Token",
+    severity: "high",
+    re: /(?:token|auth[_-]?token|access[_-]?token)\s*[:=]\s*['"][A-Za-z0-9+/=_-]{16,}['"]/gi,
+  },
+  { name: "Exposed JWT", severity: "high", re: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}/g },
 ];
 
 const TEXT_EXT =
   /\.(t|j)sx?$|\.json$|\.ya?ml$|\.env(\..+)?$|\.md$|\.toml$|\.html?$|\.css$|\.sh$|\.py$|\.rb$|\.go$|\.rs$|\.java$|\.kt$|\.swift$|\.php$/i;
+// Binary formats that are never worth scanning. Extensionless files (e.g.
+// "hardcode", "Dockerfile") ARE scanned — binary content is skipped by the
+// NUL-byte check after decoding.
+const BINARY_EXT =
+  /\.(png|jpe?g|gif|webp|avif|bmp|ico|woff2?|ttf|otf|eot|pdf|zip|gz|tar|7z|rar|mp3|mp4|mov|webm|avi|exe|dll|so|dylib|bin|wasm|class|jar|pyc|db|sqlite)$/i;
 const SKIP_DIR = /(^|\/)(node_modules|dist|build|\.next|\.git|coverage|vendor)\//;
 const MAX_FILES = 400;
 const MAX_BYTES = 200_000;
@@ -162,9 +185,19 @@ export const scanGithub = createServerFn({ method: "POST" })
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
       const token = await resolveGithubToken(context.userId, data.token);
+      return await scanGithubRepo(token, data.repo);
+    }),
+  );
 
-      const [owner, repo] = data.repo.split("/");
-      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
+/**
+ * Shared GitHub repository scan — the single source of truth for the dashboard
+ * scanner AND the scheduled/MCP worker, so both surfaces report identical
+ * findings. Detects committed .env files, hardcoded secrets/JWTs, and weak
+ * branch protection; scans extensionless text files too.
+ */
+export async function scanGithubRepo(token: string, repoRef: string) {
+  const [owner, repo] = repoRef.split("/");
+  const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
       const branch = repoInfo.default_branch ?? "main";
       const tree: any = await gh(
         `/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`,
@@ -206,7 +239,7 @@ export const scanGithub = createServerFn({ method: "POST" })
             n.type === "blob" &&
             n.size != null &&
             n.size <= MAX_BYTES &&
-            TEXT_EXT.test(n.path) &&
+            (TEXT_EXT.test(n.path) || !BINARY_EXT.test(n.path)) &&
             !SKIP_DIR.test("/" + n.path),
         )
         .slice(0, MAX_FILES);
@@ -223,6 +256,9 @@ export const scanGithub = createServerFn({ method: "POST" })
               );
               if (blob.encoding !== "base64") return;
               const text = Buffer.from(blob.content, "base64").toString("utf-8");
+              // Skip binary blobs that slipped through the extension filter
+              // (e.g. extensionless binaries like .DS_Store).
+              if (text.includes("\u0000")) return;
               const lines = text.split("\n");
               for (let li = 0; li < lines.length; li++) {
                 for (const p of SECRET_PATTERNS) {
@@ -314,10 +350,9 @@ export const scanGithub = createServerFn({ method: "POST" })
         findings,
         scannedFiles: candidates.length,
         defaultBranch: branch,
-        repo: data.repo,
+        repo: repoRef,
       };
-    }),
-  );
+}
 
 /* ------------------------------------------------------------------ */
 /*  Auto-fix — PR-based, never silent direct commits                   */

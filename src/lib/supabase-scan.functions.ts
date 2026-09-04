@@ -188,7 +188,16 @@ export const scanSupabase = createServerFn({ method: "POST" })
       if (!rl.ok) throw new Error(rl.error ?? scanLimitMessage(rl.retryAfterSeconds));
 
       const accessToken = await resolveSupabaseToken(context.userId, data.accessToken);
+      return await scanSupabaseProject(accessToken, { projectRef: data.projectRef });
+    }),
+  );
 
+/**
+ * Shared Supabase project scan — the single source of truth for the dashboard
+ * scanner AND the scheduled/MCP worker, so both surfaces report identical
+ * findings.
+ */
+export async function scanSupabaseProject(accessToken: string, data: { projectRef: string }) {
       // Tables + RLS state
       const tables = await runSql<{
         schemaname: string;
@@ -393,9 +402,11 @@ export const scanSupabase = createServerFn({ method: "POST" })
         });
       }
 
-      return { findings, scannedTables: tables.length };
-    }),
-  );
+      return {
+        findings: findings.map((f) => ({ ...f, rule: f.kind })),
+        scannedTables: tables.length,
+      };
+}
 
 function buildFixOptions(
   table: string,
