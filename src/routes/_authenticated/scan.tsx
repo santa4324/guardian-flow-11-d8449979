@@ -125,6 +125,8 @@ type ApplyResult = {
   prUrl?: string;
   prNumber?: number;
   risk?: "low-risk" | "needs-review";
+  /** True when the PR was already merged automatically (low-risk + auto-merge on). */
+  autoMerged?: boolean;
 };
 
 /* ------------------------------------------------------------------ */
@@ -2743,6 +2745,7 @@ function ApplyView({
             prUrl: (res as any).prUrl ?? undefined,
             prNumber: (res as any).prNumber ?? undefined,
             risk,
+            autoMerged,
           });
         } else {
           pushLog({ kind: "error", source: "github", text: `${f.id} failed: ${res.error}` });
@@ -3045,7 +3048,12 @@ function ReceiptView({
                             <Loader2 className="h-3 w-3 animate-spin" /> Loading diff…
                           </span>
                         )}
-                        {r.risk === "low-risk" && mergeStatus[r.prNumber] !== "done" && (
+                        {r.autoMerged && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                            <CheckCircle2 className="h-3 w-3" /> Merged automatically
+                          </span>
+                        )}
+                        {!r.autoMerged && mergeStatus[r.prNumber] !== "done" && (
                           <button
                             disabled={mergeStatus[r.prNumber] === "loading"}
                             onClick={() => doMerge(r.prNumber!, githubRepo!)}
@@ -3059,7 +3067,7 @@ function ReceiptView({
                             Merge PR
                           </button>
                         )}
-                        {mergeStatus[r.prNumber] === "done" && (
+                        {!r.autoMerged && mergeStatus[r.prNumber] === "done" && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
                             <CheckCircle2 className="h-3 w-3" /> Merged
                           </span>
