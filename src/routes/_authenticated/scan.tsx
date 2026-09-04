@@ -1546,10 +1546,10 @@ function ChecklistCard() {
   );
 }
 
-// Public bot handle users message to link their chat. Set VITE_TELEGRAM_BOT_USERNAME
-// (no @ prefix) if the bot has a different handle than the default StackShieldBot.
+// Public bot handle users message to link their chat. Override with
+// VITE_TELEGRAM_BOT_USERNAME (no @ prefix) if the bot is ever renamed.
 const TELEGRAM_BOT_USERNAME =
-  (import.meta.env.VITE_TELEGRAM_BOT_USERNAME as string | undefined) ?? "StackShieldBot";
+  (import.meta.env.VITE_TELEGRAM_BOT_USERNAME as string | undefined) ?? "stackshield_update_bot";
 
 function TelegramCard() {
   const [chatLinked, setChatLinked] = useState<boolean | null>(null);
