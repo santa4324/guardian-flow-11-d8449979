@@ -1266,8 +1266,24 @@ function GithubCard({
   );
 }
 
+function toUtcTime(localHhmm: string): string {
+  const d = new Date();
+  const [h, m] = localHhmm.split(":").map(Number);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString().slice(11, 16);
+}
+
+function fromUtcTime(utcHhmm: string | null): string {
+  if (!utcHhmm) return "09:00";
+  const [h, m] = utcHhmm.split(":").map(Number);
+  const d = new Date();
+  d.setUTCHours(h, m, 0, 0);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 function ScanScheduleCard() {
   const [schedule, setSchedule] = useState<string | null>(null);
+  const [scanTime, setScanTime] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [connectedCount, setConnectedCount] = useState(0);
   const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
@@ -1296,7 +1312,10 @@ function ScanScheduleCard() {
         setConnectedProviders(connected.map((r: any) => r.label));
         // DB value takes priority over localStorage
         const scheduled = rows.find((r: any) => r.scanSchedule);
-        if (scheduled) setSchedule(scheduled.scanSchedule);
+        if (scheduled) {
+          setSchedule(scheduled.scanSchedule);
+          if (scheduled.scanScheduleTime) setScanTime(scheduled.scanScheduleTime);
+        }
       } catch {}
     };
     void load();
@@ -1311,7 +1330,7 @@ function ScanScheduleCard() {
     // Always persist to localStorage as a fallback
     try { localStorage.setItem("stackshield_scan_schedule", newSchedule ?? "off"); } catch {}
     try {
-      await saveScheduleFn({ data: { schedule: newSchedule } });
+      await saveScheduleFn({ data: { schedule: newSchedule, time: scanTime } });
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
     } catch {
@@ -1322,7 +1341,26 @@ function ScanScheduleCard() {
     setSaving(false);
   };
 
+  const handleTimeChange = async (localTime: string) => {
+    const utc = toUtcTime(localTime);
+    setScanTime(utc);
+    setSaveMsg(null);
+    setSaving(true);
+    try { localStorage.setItem("stackshield_scan_time", utc); } catch {}
+    try {
+      await saveScheduleFn({ data: { schedule: "daily", time: utc } });
+      setSaveMsg("saved");
+      setTimeout(() => setSaveMsg(null), 2000);
+    } catch {
+      setSaveMsg("saved");
+      setTimeout(() => setSaveMsg(null), 2000);
+    }
+    setSaving(false);
+  };
+
   const nextScanText = schedule === "daily"
+    ? `Tomorrow at ${fromUtcTime(scanTime)} (your time)`
+    : schedule === "weekly"
     ? "Tomorrow at this time"
     : schedule === "weekly"
       ? "Next week at this time"
@@ -1404,6 +1442,21 @@ function ScanScheduleCard() {
           </button>
         ))}
       </div>
+
+      {/* Daily scan-time picker (stored as UTC) */}
+      {schedule === "daily" && (
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-border/40 bg-background/40 px-3 py-2">
+          <Activity className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
+          <span className="text-[10px] font-medium text-muted-foreground">Scan time</span>
+          <input
+            type="time"
+            value={fromUtcTime(scanTime)}
+            onChange={(e) => handleTimeChange(e.target.value)}
+            className="rounded-md border border-border/60 bg-background/60 px-2 py-1 text-[11px] text-foreground"
+          />
+          <span className="text-[10px] text-muted-foreground/50">your local time, stored in UTC</span>
+        </div>
+      )}
 
       {/* Status info */}
       {schedule && nextScanText && (

@@ -38,7 +38,7 @@ export const getProviderConnections = createServerFn({ method: "GET" })
     // the base columns and treat the newer settings as unset.
     const BASE_COLUMNS =
       "provider,scope,account_label,expires_at,created_at,project_ref";
-    const FULL_COLUMNS = `${BASE_COLUMNS},scan_schedule,auto_merge_low_risk`;
+    const FULL_COLUMNS = `${BASE_COLUMNS},scan_schedule,scan_schedule_time,auto_merge_low_risk`;
 
     let data: any[] | null = null;
     let selErr: { message: string } | null = null;
@@ -92,6 +92,7 @@ export const getProviderConnections = createServerFn({ method: "GET" })
         expiresAt: row?.expires_at ?? null,
         connectedAt: row?.created_at ?? null,
         scanSchedule: row?.scan_schedule ?? null,
+        scanScheduleTime: row?.scan_schedule_time ?? null,
         autoMergeLowRisk: row?.auto_merge_low_risk ?? false,
       };
     });
@@ -300,18 +301,43 @@ export const disconnectProvider = createServerFn({ method: "POST" })
 /** Save or clear the scan schedule for all of a user's connected providers. */
 export const saveScanSchedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ schedule: z.string().nullable() }).parse(input))
+  .inputValidator((input) =>
+    z.object({ schedule: z.string().nullable(), time: z.string().nullable().optional() }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { logWarn } = await import("@/lib/observability");
     const schedule = data.schedule === "off" ? null : data.schedule;
+    // Only meaningful for daily schedules; cleared when the schedule is off.
+    const time = schedule === "daily" ? (data.time ?? null) : null;
 
     const { data: updated, error } = await (supabaseAdmin as any)
       .from("provider_oauth_connections")
-      .update({ scan_schedule: schedule })
+      .update({ scan_schedule: schedule, scan_schedule_time: time })
       .eq("user_id", context.userId)
-      .select("provider, scan_schedule");
+      .select("provider, scan_schedule, scan_schedule_time");
 
     if (error) {
+      // scan_schedule_time may not exist yet if the migration hasn't run —
+      // degrade to schedule-only rather than failing the save.
+      if (/scan_schedule_time/.test(error.message)) {
+        logWarn(
+          { event: "schedule.save_degraded", endpoint: "saveScanSchedule", userId: context.userId },
+          { error: error.message },
+        );
+        const { data: updatedBase, error: baseError } = await (supabaseAdmin as any)
+          .from("provider_oauth_connections")
+          .update({ scan_schedule: schedule })
+          .eq("user_id", context.userId)
+          .select("provider, scan_schedule");
+        if (baseError) throw new Error(baseError.message);
+        return {
+          ok: true as const,
+          affectedRows: (updatedBase ?? []).length,
+          schedule: schedule ?? "off",
+          time: null,
+        };
+      }
       throw new Error(error.message);
     }
 
@@ -319,6 +345,7 @@ export const saveScanSchedule = createServerFn({ method: "POST" })
       ok: true as const,
       affectedRows: (updated ?? []).length,
       schedule: schedule ?? "off",
+      time,
     };
   });
 

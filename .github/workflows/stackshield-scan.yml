@@ -1,0 +1,26 @@
+# StackShield scheduled scans
+#
+# One-time setup:
+#   1. Add a repository secret named STACKSHIELD_CRON_SECRET in
+#      Settings → Secrets and variables → Actions, set to the same value as
+#      the CRON_SECRET env var in the StackShield/Lovable app.
+#   2. Commit this file. The workflow then runs automatically — no daily
+#      manual triggering needed.
+#
+# Runs every hour so per-user daily scan times (stored in UTC) are honored;
+# the worker dedupes so each project still scans at most once per day/week.
+name: StackShield scheduled scans
+
+on:
+  schedule:
+    - cron: "17 * * * *" # :17 past every hour
+  workflow_dispatch: {} # allow manual trigger from the Actions tab
+
+jobs:
+  run-scheduled-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger StackShield scheduled scans
+        run: |
+          curl -fsS \
+            "https://stackshield.org/api/public/cron/scan?secret=${{ secrets.STACKSHIELD_CRON_SECRET }}"

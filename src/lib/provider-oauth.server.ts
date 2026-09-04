@@ -493,77 +493,55 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
       const cfg = providerConfig(provider);
       if (provider === "github") {
         const token = decryptToken(data.access_token_enc as string);
-        const authHeader = `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64")}`;
 
-        // 1. Revoke the GitHub App installation so the authorization grant is
-        //    fully cleared — otherwise GitHub skips the auth screen on reconnect.
-        try {
-          const installsRes = await fetchWithTimeout(
-            "https://api.github.com/user/installations",
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                Accept: "application/vnd.github+json",
-                "User-Agent": "stackshield-scanner",
-              },
-            },
-            TIMEOUT_MS.githubWrite,
-            "GitHub installations",
+        // Revoke the user's OAuth grant so the token stops working on GitHub's
+        // side, not just in our DB. Requires the app client secret — when it's
+        // missing we surface a warning instead of failing silently. (Uninstalling
+        // app installations via user tokens is not supported by GitHub and only
+        // produced 403s, so we revoke the grant directly.)
+        if (!cfg.clientSecret) {
+          logWarn(
+            { event: "oauth.github_revoke_skipped", endpoint: "disconnectProvider", userId },
+            { reason: "GITHUB_CLIENT_SECRET not configured", at: new Date().toISOString() },
           );
-          const installsBody = await installsRes.text();
-          logInfo(
-            { event: "oauth.github_installations", endpoint: "disconnectProvider", userId },
-            { status: installsRes.status, body: installsBody.slice(0, 500) },
-          );
-          if (installsRes.ok) {
-            const { installations } = JSON.parse(installsBody) as {
-              installations: { id: number; app_id: number }[];
-            };
-            for (const inst of installations) {
-              const delRes = await fetchWithTimeout(
-                `https://api.github.com/applications/${cfg.clientId}/installation`,
+        } else {
+          const authHeader = `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64")}`;
+          // /grant revokes the whole authorization; /token revokes a single
+          // token. Try grant first, fall back to token.
+          for (const path of ["grant", "token"]) {
+            try {
+              const revokeRes = await fetchWithTimeout(
+                `https://api.github.com/applications/${cfg.clientId}/${path}`,
                 {
                   method: "DELETE",
                   headers: {
                     Authorization: authHeader,
                     "Content-Type": "application/json",
                   },
-                  body: JSON.stringify({ installation_id: inst.id }),
+                  body: JSON.stringify({ access_token: token }),
                 },
                 TIMEOUT_MS.githubWrite,
-                "GitHub uninstall",
+                "GitHub revoke",
               );
-              logInfo(
-                { event: "oauth.github_uninstall", endpoint: "disconnectProvider", userId },
-                { installationId: inst.id, status: delRes.status },
+              if (revokeRes.ok) {
+                logInfo(
+                  { event: "oauth.github_token_revoke", endpoint: "disconnectProvider", userId },
+                  { status: revokeRes.status, endpoint: path },
+                );
+                break;
+              }
+              logWarn(
+                { event: "oauth.github_token_revoke_failed", endpoint: "disconnectProvider", userId },
+                { status: revokeRes.status, endpoint: path },
+              );
+            } catch (e) {
+              logWarn(
+                { event: "oauth.github_token_revoke_failed", endpoint: "disconnectProvider", userId },
+                { error: (e as Error).message },
               );
             }
           }
-        } catch (e) {
-          logWarn(
-            { event: "oauth.github_install_revoke_failed", endpoint: "disconnectProvider", userId },
-            { error: (e as Error).message },
-          );
         }
-
-        // 2. Revoke the OAuth token itself.
-        const revokeRes = await fetchWithTimeout(
-          `https://api.github.com/applications/${cfg.clientId}/token`,
-          {
-            method: "DELETE",
-            headers: {
-              Authorization: authHeader,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ access_token: token }),
-          },
-          TIMEOUT_MS.githubWrite,
-          "GitHub revoke",
-        );
-        logInfo(
-          { event: "oauth.github_token_revoke", endpoint: "disconnectProvider", userId },
-          { status: revokeRes.status },
-        );
       } else if (provider === "supabase" && data.refresh_token_enc) {
         await fetchWithTimeout(
           "https://api.supabase.com/v1/oauth/revoke",

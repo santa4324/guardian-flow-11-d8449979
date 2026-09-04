@@ -30,10 +30,24 @@ export async function runScheduledScans(): Promise<{
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   // Find all connections with an active scan schedule (daily/weekly).
-  const { data: connections, error: fetchError } = await (supabaseAdmin as any)
+  // scan_schedule_time may not exist yet if the migration hasn't run — retry
+  // without it rather than failing the whole worker.
+  let { data: connections, error: fetchError } = await (supabaseAdmin as any)
     .from("provider_oauth_connections")
-    .select("user_id, provider, project_ref, scan_schedule")
+    .select("user_id, provider, project_ref, scan_schedule, scan_schedule_time")
     .not("scan_schedule", "is", null);
+  if (fetchError && /scan_schedule_time/.test(fetchError.message)) {
+    logWarn(
+      { event: "scheduled_scan.degraded" },
+      { error: fetchError.message, fallback: "schedule-time column missing" },
+    );
+    const base = await (supabaseAdmin as any)
+      .from("provider_oauth_connections")
+      .select("user_id, provider, project_ref, scan_schedule")
+      .not("scan_schedule", "is", null);
+    connections = base.data;
+    fetchError = base.error;
+  }
 
   if (fetchError) {
     logError({ event: "scheduled_scan.fetch_failed" }, fetchError);
@@ -54,6 +68,12 @@ export async function runScheduledScans(): Promise<{
 
   for (const conn of connections) {
     try {
+      // Skip connections that already scanned in their window (an hourly cron
+      // triggers this endpoint often; per-user times + once-per-day/week
+      // dedupe keep scans meaningful and cheap).
+      const due = await isScanDue(supabaseAdmin, conn, new Date());
+      if (!due) continue;
+
       // Run the real scan using the stored OAuth token
       const findings = await runScanForProvider(conn.user_id, conn.provider, conn.project_ref);
 
@@ -103,6 +123,54 @@ export async function runScheduledScans(): Promise<{
   logInfo({ event: "scheduled_scan.summary" }, { scanned, driftDetected, errors: errors.length });
 
   return { scanned, driftDetected, errors };
+}
+
+/**
+ * Decide whether a connection is due to scan right now.
+ *
+ * - daily without a time: once per UTC day
+ * - daily with a time ("HH:MM" UTC): only within ±30 min of that time
+ * - weekly: once per UTC week
+ *
+ * This makes an hourly cron trigger safe (no duplicate scans) while still
+ * honoring per-user daily times.
+ */
+async function isScanDue(
+  supabaseAdmin: any,
+  conn: {
+    user_id: string;
+    provider: string;
+    project_ref: string;
+    scan_schedule: string;
+    scan_schedule_time?: string | null;
+  },
+  now: Date,
+): Promise<boolean> {
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+
+  if (conn.scan_schedule === "daily" && conn.scan_schedule_time) {
+    const [h, m] = conn.scan_schedule_time.split(":").map(Number);
+    const targetMin = h * 60 + m;
+    const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+    let diff = Math.abs(nowMin - targetMin);
+    diff = Math.min(diff, 1440 - diff); // wrap around midnight
+    return diff <= 30;
+  }
+
+  const since =
+    conn.scan_schedule === "weekly"
+      ? new Date(dayStart.getTime() - dayStart.getUTCDay() * 24 * 60 * 60 * 1000) // Monday UTC
+      : dayStart;
+
+  const { count } = await (supabaseAdmin as any)
+    .from("scan_results")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", conn.user_id)
+    .eq("provider", conn.provider)
+    .eq("project_ref", conn.project_ref)
+    .gte("scanned_at", since.toISOString());
+
+  return (count ?? 0) === 0;
 }
 
 /**
