@@ -30,14 +30,40 @@ export const getProviderConnections = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { OAUTH_PROVIDERS, providerConfig } = await import("./provider-oauth.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error: selErr } = await (supabaseAdmin as any)
-      .from("provider_oauth_connections")
-      .select(
-        "provider,scope,account_label,expires_at,created_at,project_ref,scan_schedule,auto_merge_low_risk",
-      )
-      .eq("user_id", context.userId);
+    const { logInfo, logWarn } = await import("@/lib/observability");
 
-    const { logInfo } = await import("@/lib/observability");
+    // Newer columns (scan_schedule, auto_merge_low_risk) may not exist yet if
+    // the migration hasn't run on the connected database. A failed SELECT would
+    // make every card look disconnected, so degrade gracefully: retry with just
+    // the base columns and treat the newer settings as unset.
+    const BASE_COLUMNS =
+      "provider,scope,account_label,expires_at,created_at,project_ref";
+    const FULL_COLUMNS = `${BASE_COLUMNS},scan_schedule,auto_merge_low_risk`;
+
+    let data: any[] | null = null;
+    let selErr: { message: string } | null = null;
+    let degraded = false;
+
+    const runSelect = async (columns: string) =>
+      (supabaseAdmin as any)
+        .from("provider_oauth_connections")
+        .select(columns)
+        .eq("user_id", context.userId);
+
+    const full = await runSelect(FULL_COLUMNS);
+    if (full.error) {
+      const base = await runSelect(BASE_COLUMNS);
+      data = base.data;
+      selErr = base.error;
+      degraded = true;
+      logWarn(
+        { event: "provider.connections.degraded", endpoint: "getProviderConnections", userId: context.userId },
+        { fullError: full.error.message, fallbackError: base.error?.message ?? null },
+      );
+    } else {
+      data = full.data;
+    }
+
     logInfo(
       {
         event: "provider.connections.query",
@@ -48,6 +74,7 @@ export const getProviderConnections = createServerFn({ method: "GET" })
         rowCount: (data ?? []).length,
         providers: (data ?? []).map((r: any) => r.provider),
         error: selErr?.message ?? null,
+        degraded,
       },
     );
 
