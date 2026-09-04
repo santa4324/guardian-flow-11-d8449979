@@ -1,11 +1,16 @@
 /**
  * Save scan results to the scan_results table after each UI scan.
  * This is called automatically from the ScanView after each provider scan completes.
+ *
+ * Also performs drift detection: findings that weren't in the previous scan
+ * for this project are marked is_new: true before saving, and returned so the
+ * UI can surface "N new finding(s) since last scan".
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logInfo, logWarn } from "./observability";
+import { severitySummary, detectDrift, getPreviousFindings, markNewFindings } from "./scan-runner";
 
 export const saveScanResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -22,21 +27,36 @@ export const saveScanResult = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Build severity summary from findings
-    const severity: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0 };
-    for (const f of data.findings) {
-      const text = JSON.stringify(f).toLowerCase();
-      if (text.includes("rls") && (text.includes("disabled") || text.includes("missing"))) severity.critical++;
-      else if (text.includes("service_role") || text.includes("secret") || text.includes("leaked")) severity.high++;
-      else if (text.includes("cors") || text.includes("header") || text.includes("exposed")) severity.medium++;
-      else severity.low++;
+    const severity = severitySummary(data.findings ?? []);
+
+    // Drift detection: compare with the previous scan BEFORE saving this one
+    let newFindings: any[] = [];
+    let previousScanExists = false;
+    try {
+      const previousFindings = await getPreviousFindings(
+        supabaseAdmin,
+        context.userId,
+        data.provider,
+        data.projectRef,
+      );
+      previousScanExists = previousFindings.length > 0;
+      newFindings = detectDrift(data.findings ?? [], previousFindings);
+    } catch {
+      // scan_results table may not exist yet — skip drift detection
     }
+    const markedFindings = markNewFindings(data.findings ?? [], newFindings);
 
     logInfo(
       { event: "scan_result.saving", endpoint: "saveScanResult", userId: context.userId },
-      { provider: data.provider, projectRef: data.projectRef, findingsCount: data.findings?.length ?? 0 },
+      {
+        provider: data.provider,
+        projectRef: data.projectRef,
+        findingsCount: data.findings?.length ?? 0,
+        newFindings: newFindings.length,
+      },
     );
 
+    let savedResultId: string | null = null;
     try {
       const { data: inserted, error } = await (supabaseAdmin as any)
         .from("scan_results")
@@ -44,22 +64,37 @@ export const saveScanResult = createServerFn({ method: "POST" })
           user_id: context.userId,
           provider: data.provider,
           project_ref: data.projectRef,
-          findings: data.findings,
+          findings: markedFindings,
           severity_summary: severity,
         })
-        .select("id");
+        .select("id")
+        .maybeSingle();
 
       if (error) {
-        logWarn({ event: "scan_result.save_failed" }, { error: error.message, code: error.code, provider: data.provider });
+        logWarn(
+          { event: "scan_result.save_failed" },
+          { error: error.message, code: error.code, provider: data.provider },
+        );
       } else {
+        savedResultId = inserted?.id ?? null;
         logInfo(
           { event: "scan_result.saved", endpoint: "saveScanResult", userId: context.userId },
-          { provider: data.provider, resultId: inserted?.[0]?.id },
+          { provider: data.provider, resultId: savedResultId },
         );
       }
     } catch (e) {
-      logWarn({ event: "scan_result.save_exception" }, { error: (e as Error).message, provider: data.provider });
+      logWarn(
+        { event: "scan_result.save_exception" },
+        { error: (e as Error).message, provider: data.provider },
+      );
     }
 
-    return { ok: true as const };
+    return {
+      ok: true as const,
+      savedResultId,
+      // New findings since the last scan — only meaningful when a previous
+      // scan exists (otherwise the first scan would flag everything as drift).
+      newFindings: previousScanExists ? newFindings : [],
+      newFindingsCount: previousScanExists ? newFindings.length : 0,
+    };
   });

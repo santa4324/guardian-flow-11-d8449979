@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { createIpRateLimitMiddleware, IP_API_LIMIT, IP_API_WINDOW_SECONDS } from "./rate-limit.server";
+import {
+  createIpRateLimitMiddleware,
+  IP_API_LIMIT,
+  IP_API_WINDOW_SECONDS,
+} from "./rate-limit.server";
 import { logInfo } from "./observability";
 import { z } from "zod";
 
@@ -28,13 +32,23 @@ export const getProviderConnections = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error: selErr } = await (supabaseAdmin as any)
       .from("provider_oauth_connections")
-      .select("provider,scope,account_label,expires_at,created_at")
+      .select(
+        "provider,scope,account_label,expires_at,created_at,project_ref,scan_schedule,auto_merge_low_risk",
+      )
       .eq("user_id", context.userId);
 
     const { logInfo } = await import("@/lib/observability");
     logInfo(
-      { event: "provider.connections.query", endpoint: "getProviderConnections", userId: context.userId },
-      { rowCount: (data ?? []).length, providers: (data ?? []).map((r: any) => r.provider), error: selErr?.message ?? null },
+      {
+        event: "provider.connections.query",
+        endpoint: "getProviderConnections",
+        userId: context.userId,
+      },
+      {
+        rowCount: (data ?? []).length,
+        providers: (data ?? []).map((r: any) => r.provider),
+        error: selErr?.message ?? null,
+      },
     );
 
     return OAUTH_PROVIDERS.map((p) => {
@@ -47,9 +61,11 @@ export const getProviderConnections = createServerFn({ method: "GET" })
         connected: !!row,
         scope: row?.scope ?? null,
         accountLabel: row?.account_label ?? null,
+        projectRef: row?.project_ref ?? null,
         expiresAt: row?.expires_at ?? null,
         connectedAt: row?.created_at ?? null,
-        scanSchedule: null, // scan_schedule column pending migration
+        scanSchedule: row?.scan_schedule ?? null,
+        autoMergeLowRisk: row?.auto_merge_low_risk ?? false,
       };
     });
   });
@@ -193,7 +209,10 @@ export const listVercelProjects = createServerFn({ method: "GET" })
       id: p.id ?? p.name,
       name: p.name,
     }));
-    logInfo({ event: "list.vercel.ok" }, { count: projects.length, teamId: ctx.teamId, ids: projects.map((p) => p.id) });
+    logInfo(
+      { event: "list.vercel.ok" },
+      { count: projects.length, teamId: ctx.teamId, ids: projects.map((p) => p.id) },
+    );
     return { projects };
   });
 
@@ -254,15 +273,51 @@ export const disconnectProvider = createServerFn({ method: "POST" })
 /** Save or clear the scan schedule for all of a user's connected providers. */
 export const saveScanSchedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
-    z.object({ schedule: z.string().nullable() }).parse(input),
-  )
+  .inputValidator((input) => z.object({ schedule: z.string().nullable() }).parse(input))
   .handler(async ({ data, context }) => {
-    // scan_schedule column is pending a database migration.
-    // For now, the schedule is stored in localStorage on the client.
-    // TODO: Re-enable DB persistence after running the migration:
-    //   ALTER TABLE provider_oauth_connections ADD COLUMN scan_schedule text DEFAULT NULL;
-    void context;
-    void data;
-    return { ok: true as const, affectedRows: 0 };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const schedule = data.schedule === "off" ? null : data.schedule;
+
+    const { data: updated, error } = await (supabaseAdmin as any)
+      .from("provider_oauth_connections")
+      .update({ scan_schedule: schedule })
+      .eq("user_id", context.userId)
+      .select("provider, scan_schedule");
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return {
+      ok: true as const,
+      affectedRows: (updated ?? []).length,
+      schedule: schedule ?? "off",
+    };
+  });
+
+/**
+ * Toggle auto-merge of low-risk fixes for a provider connection.
+ * 'needs-review' fixes always require a manual click regardless of this setting.
+ */
+export const setAutoMergeLowRisk = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => ProviderInput.extend({ enabled: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: updated, error } = await (supabaseAdmin as any)
+      .from("provider_oauth_connections")
+      .update({ auto_merge_low_risk: data.enabled })
+      .eq("user_id", context.userId)
+      .eq("provider", data.provider)
+      .select("provider, auto_merge_low_risk");
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return {
+      ok: true as const,
+      enabled: (updated?.[0] as any)?.auto_merge_low_risk ?? data.enabled,
+    };
   });

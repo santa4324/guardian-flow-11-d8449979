@@ -38,6 +38,7 @@ import {
 import { scanGithub, applyGithubFix, fetchPrDiff, mergePr, type GithubFinding } from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 import { saveScanResult } from "@/lib/save-scan-result";
+import { manualScanTrigger } from "@/lib/manual-scan.functions";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
 import { getAiFixQuota } from "@/lib/ai-fix-quota.functions";
@@ -52,6 +53,7 @@ import {
   saveConnectionProjectRef,
   loadConnectionProjectRef,
   saveScanSchedule,
+  setAutoMergeLowRisk,
 } from "@/lib/provider-oauth.functions";
 import { Link } from "@tanstack/react-router";
 import { UserMenu } from "@/components/sentinel/UserMenu";
@@ -1027,9 +1029,11 @@ function GithubCard({
   const listReposFn = useServerFn(listGithubRepos);
   const listConnectionsFn = useServerFn(getProviderConnections);
   const disconnectFn = useServerFn(disconnectProvider);
+  const setAutoMergeFn = useServerFn(setAutoMergeLowRisk);
   const [dcBusy, setDcBusy] = useState(false);
   const [dcError, setDcError] = useState<string | null>(null);
   const [dcDisconnected, setDcDisconnected] = useState(false);
+  const [autoMerge, setAutoMerge] = useState(false);
 
   const saveProjectRefFn = useServerFn(saveConnectionProjectRef);
   const loadProjectRefFn = useServerFn(loadConnectionProjectRef);
@@ -1043,6 +1047,7 @@ function GithubCard({
         const gh = rows.find((r: any) => r.provider === "github");
         const connected = !!gh?.connected;
         setOauthConnected(connected);
+        setAutoMerge(!!gh?.autoMergeLowRisk);
         if (connected) {
           // Load saved project_ref first
           const saved = await loadProjectRefFn({ data: { provider: "github" } });
@@ -1077,6 +1082,45 @@ function GithubCard({
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Ready to scan{" "}
           <span className="font-mono">{value.repo}</span>
         </div>
+        <button
+          type="button"
+          onClick={async () => {
+            const next = !autoMerge;
+            setAutoMerge(next);
+            try {
+              const res: any = await setAutoMergeFn({ data: { provider: "github", enabled: next } });
+              setAutoMerge(!!res?.enabled);
+            } catch {
+              setAutoMerge(!next);
+            }
+          }}
+          aria-pressed={autoMerge}
+          className={`mt-3 flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+            autoMerge
+              ? "border-emerald-500/30 bg-emerald-500/10"
+              : "border-border/60 bg-surface/40 hover:bg-muted/40"
+          }`}
+        >
+          <span className="text-[11px] leading-snug">
+            <span className="block font-semibold text-foreground/90">Auto-merge low-risk fixes</span>
+            <span className="mt-0.5 block text-[10px] text-muted-foreground">
+              {autoMerge
+                ? "On — new low-risk fix PRs merge automatically. Needs-review fixes always wait for you."
+                : "Off — every fix PR waits for your review and merge click."}
+            </span>
+          </span>
+          <span
+            className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${
+              autoMerge ? "bg-emerald-500" : "bg-muted-foreground/30"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                autoMerge ? "left-[18px]" : "left-0.5"
+              }`}
+            />
+          </span>
+        </button>
       </CardShell>
     );
   }
@@ -1224,9 +1268,16 @@ function ScanScheduleCard() {
   const [saving, setSaving] = useState(false);
   const [connectedCount, setConnectedCount] = useState(0);
   const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
+  const [rows, setRows] = useState<any[]>([]);
   const [saveMsg, setSaveMsg] = useState<"saved" | "error" | null>(null);
+  const [runState, setRunState] = useState<{ busy: boolean; ok: boolean; message: string | null }>({
+    busy: false,
+    ok: true,
+    message: null,
+  });
   const listFn = useServerFn(getProviderConnections);
   const saveScheduleFn = useServerFn(saveScanSchedule);
+  const runNowFn = useServerFn(manualScanTrigger);
 
   useEffect(() => {
     const load = async () => {
@@ -1236,6 +1287,7 @@ function ScanScheduleCard() {
         if (local) setSchedule(local === "off" ? null : local);
 
         const rows = await listFn();
+        setRows(rows);
         const connected = rows.filter((r: any) => r.connected);
         setConnectedCount(connected.length);
         setConnectedProviders(connected.map((r: any) => r.label));
@@ -1367,6 +1419,69 @@ function ScanScheduleCard() {
           Scans are off. Select a frequency to enable automatic scanning.
         </p>
       )}
+
+      {/* Run now — manual trigger, same path as the cron worker */}
+      <div className="mt-4 border-t border-border/40 pt-3">
+        <button
+          onClick={async () => {
+            const targets = rows.filter((r: any) => r.connected && r.projectRef);
+            if (targets.length === 0) return;
+            setRunState({ busy: true, ok: true, message: `Scanning ${targets.length} project(s)…` });
+            let scanned = 0;
+            let newTotal = 0;
+            let telegram = false;
+            const errors: string[] = [];
+            for (const t of targets) {
+              try {
+                const res: any = await runNowFn({ data: { provider: t.provider, projectRef: t.projectRef } });
+                scanned++;
+                if ((res?.newFindings?.length ?? 0) > 0) newTotal += res.newFindings.length;
+                if (res?.telegramSent) telegram = true;
+              } catch (e: any) {
+                errors.push(`${t.provider}: ${e?.message ?? "scan failed"}`);
+              }
+            }
+            setRunState({
+              busy: false,
+              ok: errors.length === 0,
+              message:
+                errors.length > 0
+                  ? `${scanned}/${targets.length} scanned · ${errors.join("; ")}`
+                  : `${scanned} project(s) scanned · ${newTotal} new finding(s)${telegram ? " · Telegram alert sent" : ""}`,
+            });
+          }}
+          disabled={
+            runState.busy ||
+            connectedCount === 0 ||
+            !rows.some((r: any) => r.connected && r.projectRef)
+          }
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {runState.busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="h-3.5 w-3.5" />
+          )}
+          {runState.busy ? "Scanning…" : "Run scan now"}
+        </button>
+        {runState.message && (
+          <p
+            className={`mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed ${
+              runState.ok ? "text-emerald-400" : "text-red-400"
+            }`}
+          >
+            {runState.ok ? (
+              <CheckCircle2 className="mt-0.5 h-3 w-3 flex-shrink-0" />
+            ) : (
+              <XCircle className="mt-0.5 h-3 w-3 flex-shrink-0" />
+            )}
+            {runState.message}
+          </p>
+        )}
+        <p className="mt-1.5 text-[9px] text-muted-foreground/50">
+          Runs the same scan as the daily/weekly worker — handy for testing drift alerts without waiting for the cron.
+        </p>
+      </div>
     </div>
   );
 }
@@ -1728,8 +1843,14 @@ function ScanView({
               }
             }
             result.supabase = r;
-            // Persist scan results for drift detection
-            saveScanResultFn({ data: { provider: "supabase", projectRef: creds.supabase!.projectRef, findings: r.findings } }).catch((e: any) => console.error("[scan] save failed supabase:", e));
+            // Persist scan results + detect drift (new findings vs last scan)
+            saveScanResultFn({ data: { provider: "supabase", projectRef: creds.supabase!.projectRef, findings: r.findings } })
+              .then((res: any) => {
+                if (res?.newFindingsCount > 0) {
+                  pushLog({ kind: "alert", source: "supabase", text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.` });
+                }
+              })
+              .catch((e: any) => console.error("[scan] save failed supabase:", e));
           })()
         : Promise.resolve(),
       creds.github
@@ -1745,8 +1866,14 @@ function ScanView({
               }
             }
             result.github = r;
-            // Persist scan results for drift detection
-            saveScanResultFn({ data: { provider: "github", projectRef: creds.github!.repo, findings: r.findings } }).catch((e: any) => console.error("[scan] save failed github:", e));
+            // Persist scan results + detect drift (new findings vs last scan)
+            saveScanResultFn({ data: { provider: "github", projectRef: creds.github!.repo, findings: r.findings } })
+              .then((res: any) => {
+                if (res?.newFindingsCount > 0) {
+                  pushLog({ kind: "alert", source: "github", text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.` });
+                }
+              })
+              .catch((e: any) => console.error("[scan] save failed github:", e));
           })()
         : Promise.resolve(),
       creds.vercel
@@ -1762,8 +1889,14 @@ function ScanView({
               }
             }
             result.vercel = r;
-            // Persist scan results for drift detection
-            saveScanResultFn({ data: { provider: "vercel", projectRef: creds.vercel!.projectId, findings: r.findings } }).catch((e: any) => console.error("[scan] save failed vercel:", e));
+            // Persist scan results + detect drift (new findings vs last scan)
+            saveScanResultFn({ data: { provider: "vercel", projectRef: creds.vercel!.projectId, findings: r.findings } })
+              .then((res: any) => {
+                if (res?.newFindingsCount > 0) {
+                  pushLog({ kind: "alert", source: "vercel", text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.` });
+                }
+              })
+              .catch((e: any) => console.error("[scan] save failed vercel:", e));
           })()
         : Promise.resolve(),
     ]).then((settled) => {
@@ -2316,6 +2449,8 @@ function ApplyView({
   const applyFix = useServerFn(applySupabaseFix);
   const applyGh = useServerFn(applyGithubFix);
   const applyVc = useServerFn(applyVercelFix);
+  const listConnectionsFn = useServerFn(getProviderConnections);
+  const mergePrFn = useServerFn(mergePr);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -2434,15 +2569,48 @@ function ApplyView({
           },
         });
         if (res.ok) {
-          const after =
-            d.optionId === "delete_file"
+          const risk: "low-risk" | "needs-review" =
+            d.optionId === "redact_line" &&
+            !f.path.toLowerCase().includes("rls") &&
+            !f.path.toLowerCase().includes("auth")
+              ? "low-risk"
+              : "needs-review";
+
+          // Auto-merge low-risk PRs when the per-project setting is on.
+          // Needs-review fixes always wait for a manual click.
+          let autoMerged = false;
+          if (risk === "low-risk" && (res as any).prNumber && creds.github) {
+            try {
+              const rows: any = await listConnectionsFn();
+              const gh = rows.find((r: any) => r.provider === "github");
+              if (gh?.autoMergeLowRisk) {
+                const m: any = await mergePrFn({
+                  data: { repo: creds.github.repo, prNumber: (res as any).prNumber },
+                });
+                autoMerged = !!m.ok;
+                if (!m.ok) {
+                  pushLog({
+                    kind: "error",
+                    source: "github",
+                    text: `${f.id} auto-merge failed for PR #${(res as any).prNumber}: ${m.error ?? "unknown"} — merge it manually.`,
+                  });
+                }
+              }
+            } catch {
+              // Auto-merge is best-effort — the PR stays open for manual merge
+            }
+          }
+
+          const after = autoMerged
+            ? "PR merged automatically"
+            : d.optionId === "delete_file"
               ? "PR opened: delete file"
               : d.optionId === "redact_line"
                 ? "PR opened: redact line"
                 : d.optionId === "enable_branch_protection"
                   ? "branch protection enabled"
                   : "acknowledged";
-          pushLog({ kind: "fix", source: "github", text: `${f.id} ${f.path} → ${after}` });
+          pushLog({ kind: "fix", source: "github", text: `${f.id} ${f.path} → ${after}${autoMerged ? ` (#${(res as any).prNumber})` : ""}` });
           const prBit = (res as any).prUrl ? ` · ${(res as any).prUrl}` : "";
           out.push({
             findingId: f.id,
@@ -2451,12 +2619,12 @@ function ApplyView({
             before: `${f.pattern} (${f.match})`,
             after,
             status: "applied",
-            detail: `${(res as any).prUrl ? "Pull request opened" : "Change applied"} on ${res.branch}${prBit}. Rotate any exposed credential at the provider now.`,
+            detail: autoMerged
+              ? `Low-risk fix PR #${(res as any).prNumber} merged automatically (auto-merge is on).`
+              : `${(res as any).prUrl ? "Pull request opened" : "Change applied"} on ${res.branch}${prBit}. Rotate any exposed credential at the provider now.`,
             prUrl: (res as any).prUrl ?? undefined,
             prNumber: (res as any).prNumber ?? undefined,
-            risk: (d.optionId === "redact_line" && !f.path.toLowerCase().includes("rls") && !f.path.toLowerCase().includes("auth"))
-              ? "low-risk"
-              : "needs-review",
+            risk,
           });
         } else {
           pushLog({ kind: "error", source: "github", text: `${f.id} failed: ${res.error}` });

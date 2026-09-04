@@ -158,39 +158,40 @@ async function handleScan(userId: string, args: any, id: number) {
       id,
     });
   }
-
-  // Run the scan
-  let findings: any[] = [];
-  if (provider === "supabase") {
-    const { scanSupabase } = await import("@/lib/supabase-scan.functions");
-    const result = await (scanSupabase as any)({ data: { projectRef: project_ref } });
-    findings = result?.findings ?? [];
-  } else if (provider === "github") {
-    const { scanGithub } = await import("@/lib/github-scan.functions");
-    const result = await (scanGithub as any)({ data: { repo: project_ref } });
-    findings = result?.findings ?? [];
-  } else if (provider === "vercel") {
-    const { scanVercel } = await import("@/lib/vercel-scan.functions");
-    const result = await (scanVercel as any)({ data: { projectId: project_ref } });
-    findings = result?.findings ?? [];
+  if (!["supabase", "github", "vercel"].includes(provider)) {
+    return jsonResponse({
+      jsonrpc: "2.0",
+      error: { code: -32602, message: `provider must be one of supabase, github, vercel` },
+      id,
+    });
   }
 
-  // Save to scan_results
+  // Run a real scan with the user's stored OAuth token, then save with drift marking.
+  const { runScanForProvider, severitySummary, detectDrift, getPreviousFindings, markNewFindings } =
+    await import("@/lib/scan-runner");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const summary = { critical: 0, high: 0, medium: 0, low: 0 };
-  for (const f of findings) {
-    const sev = f.severity ?? "low";
-    summary[sev as keyof typeof summary] = (summary[sev as keyof typeof summary] ?? 0) + 1;
+
+  const findings = await runScanForProvider(userId, provider, project_ref);
+
+  let previousFindings: any[] = [];
+  try {
+    previousFindings = await getPreviousFindings(supabaseAdmin, userId, provider, project_ref);
+  } catch {
+    previousFindings = [];
   }
+  const newFindings = detectDrift(findings, previousFindings);
+  const markedFindings = markNewFindings(findings, newFindings);
+  const summary = severitySummary(findings);
+
   await (supabaseAdmin as any).from("scan_results").insert({
     user_id: userId,
     provider,
     project_ref,
-    findings,
+    findings: markedFindings,
     severity_summary: summary,
   });
 
-  logInfo({ event: "mcp.scan", userId, provider, project_ref }, { findingsCount: findings.length });
+  logInfo({ event: "mcp.scan", userId, provider, project_ref }, { findingsCount: findings.length, newFindingsCount: newFindings.length });
 
   return jsonResponse({
     jsonrpc: "2.0",
