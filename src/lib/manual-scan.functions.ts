@@ -217,6 +217,61 @@ export const getTelegramStatus = createServerFn({ method: "GET" })
   });
 
 /**
+ * Send a test Telegram alert to the current user's linked chat.
+ * Lets a user confirm delivery (bot token + webhook) without waiting for real drift.
+ */
+export const sendTelegramTestAlert = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile } = await (supabaseAdmin as any)
+      .from("profiles")
+      .select("telegram_chat_id")
+      .eq("id", context.userId)
+      .maybeSingle();
+    const chatId = (profile as any)?.telegram_chat_id;
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+
+    if (!chatId || !token) {
+      return {
+        ok: true as const,
+        sent: false,
+        reason: !token ? "TELEGRAM_BOT_TOKEN not set on the server" : "No Telegram chat linked yet",
+      };
+    }
+
+    const message = [
+      `🛡️ <b>StackShield Test Alert</b>`,
+      ``,
+      `This is a test message. Real drift alerts will look like this when new security issues are found.`,
+      ``,
+      `<a href="https://stackshield.org/scan">Open dashboard →</a>`,
+    ].join("\n");
+
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: message,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      });
+      if (!res.ok) {
+        logWarn({ event: "telegram.test_failed" }, { userId: context.userId, status: res.status, body: (await res.text()).slice(0, 200) });
+        return { ok: true as const, sent: false, reason: `Telegram API ${res.status}` };
+      }
+      logInfo({ event: "telegram.test_sent", userId: context.userId }, { chatId: `${String(chatId).slice(0, 3)}***` });
+      return { ok: true as const, sent: true, reason: undefined };
+    } catch (e) {
+      logWarn({ event: "telegram.test_failed" }, { userId: context.userId, error: (e as Error).message });
+      return { ok: true as const, sent: false, reason: (e as Error).message };
+    }
+  });
+
+/**
  * Delete scan results older than 30 days.
  * Called automatically after each manual scan to enforce data retention.
  */

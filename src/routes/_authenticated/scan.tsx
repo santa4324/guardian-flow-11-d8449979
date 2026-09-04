@@ -27,6 +27,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Send,
 } from "lucide-react";
 import { redactIf } from "@/lib/redact";
 import { getChecklistDownload } from "@/lib/checklist.functions";
@@ -38,7 +39,7 @@ import {
 import { scanGithub, applyGithubFix, fetchPrDiff, mergePr, type GithubFinding } from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 import { saveScanResult } from "@/lib/save-scan-result";
-import { manualScanTrigger } from "@/lib/manual-scan.functions";
+import { manualScanTrigger, sendTelegramTestAlert } from "@/lib/manual-scan.functions";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
 import { getAiFixQuota } from "@/lib/ai-fix-quota.functions";
@@ -1545,10 +1546,18 @@ function ChecklistCard() {
   );
 }
 
+// Public bot handle users message to link their chat. Set VITE_TELEGRAM_BOT_USERNAME
+// (no @ prefix) if the bot has a different handle than the default StackShieldBot.
+const TELEGRAM_BOT_USERNAME =
+  (import.meta.env.VITE_TELEGRAM_BOT_USERNAME as string | undefined) ?? "StackShieldBot";
+
 function TelegramCard() {
   const [chatLinked, setChatLinked] = useState<boolean | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [testState, setTestState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [testError, setTestError] = useState<string | null>(null);
+  const sendTestFn = useServerFn(sendTelegramTestAlert);
   const listConnectionsFn = useServerFn(getProviderConnections);
 
   useEffect(() => {
@@ -1595,37 +1604,79 @@ function TelegramCard() {
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking status…
         </div>
       ) : chatLinked ? (
-        <div className="mt-3 flex items-center gap-2 text-xs text-sky-400">
-          <CheckCircle2 className="h-3.5 w-3.5" /> Connected — alerts are active
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center gap-2 text-xs text-sky-400">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Connected — alerts are active
+          </div>
+          <button
+            type="button"
+            disabled={testState === "sending"}
+            onClick={async () => {
+              setTestState("sending");
+              setTestError(null);
+              try {
+                const r: any = await sendTestFn();
+                setTestState(r?.ok && r?.sent ? "sent" : "error");
+                if (!r?.sent) setTestError(r?.reason ?? "Send failed");
+              } catch {
+                setTestState("error");
+                setTestError("Request failed");
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[10.5px] font-semibold text-sky-400 transition-colors hover:bg-sky-500/20 disabled:opacity-50"
+          >
+            {testState === "sending" ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Send className="h-3 w-3" />
+            )}
+            {testState === "sending" ? "Sending…" : "Send test alert"}
+          </button>
+          {testState === "sent" && (
+            <p className="text-[10px] text-emerald-400">Test alert sent — check your Telegram.</p>
+          )}
+          {testState === "error" && (
+            <p className="text-[10px] text-red-400">Couldn't send: {testError ?? "unknown"}</p>
+          )}
         </div>
       ) : userId ? (
         <div className="mt-3 space-y-2">
-          <p className="text-[11px] text-muted-foreground">
-            Message the StackShield bot with your user ID to connect:
-          </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 truncate rounded-lg border border-border/60 bg-background/60 px-2 py-1.5 text-[11px] font-mono">
-              /start {userId}
-            </code>
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(`/start ${userId}`);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-              className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50"
-            >
-              {copied ? "Copied!" : "Copy"}
-            </button>
-          </div>
           <a
-            href="https://t.me/StackShieldBot"
+            href={`https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(userId)}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-400 hover:underline"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-600"
           >
-            Open Telegram Bot →
+            <Send className="h-3.5 w-3.5" /> Connect Telegram
           </a>
+          <p className="text-[10px] leading-relaxed text-muted-foreground">
+            Opens the StackShield bot with your code pre-filled — tap{" "}
+            <span className="font-medium text-foreground">Start</span> and you're linked.
+            Drift alerts will arrive in that chat.
+          </p>
+          <details className="group">
+            <summary className="cursor-pointer text-[10px] font-medium text-muted-foreground/70 transition-colors hover:text-foreground">
+              No Telegram app? Copy your code instead
+            </summary>
+            <div className="mt-2 flex items-center gap-2">
+              <code className="flex-1 truncate rounded-lg border border-border/60 bg-background/60 px-2 py-1.5 text-[11px] font-mono">
+                /start {userId}
+              </code>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(`/start ${userId}`);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+                className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50"
+              >
+                {copied ? "Copied!" : "Copy"}
+              </button>
+            </div>
+            <p className="mt-1.5 text-[9px] text-muted-foreground/60">
+              Paste it into the chat with @{TELEGRAM_BOT_USERNAME}.
+            </p>
+          </details>
         </div>
       ) : null}
     </div>
