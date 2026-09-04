@@ -119,6 +119,29 @@ function redact(s: string) {
   return s.slice(0, 4) + "•".repeat(Math.min(s.length - 8, 12)) + s.slice(-4);
 }
 
+const REDACT_PLACEHOLDER = "REDACTED_BY_STACKSHIELD";
+
+/**
+ * Replace every known secret on a single line with a placeholder, keeping the
+ * rest of the line intact so the file still parses. Returns the original line
+ * unchanged when nothing matched (caller falls back to a whole-line comment).
+ */
+function redactSecretsOnLine(line: string): string {
+  let out = line;
+  let matched = false;
+  for (const p of SECRET_PATTERNS) {
+    const flags = p.re.flags.includes("g") ? p.re.flags : `${p.re.flags}g`;
+    const re = new RegExp(p.re.source, flags);
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(out)) !== null) {
+      out = out.slice(0, m.index) + REDACT_PLACEHOLDER + out.slice(m.index + m[0].length);
+      re.lastIndex = m.index + REDACT_PLACEHOLDER.length;
+      matched = true;
+    }
+  }
+  return matched ? out : line;
+}
+
 export const scanGithub = createServerFn({ method: "POST" })
   .middleware([
     requireSupabaseAuth,
@@ -199,7 +222,7 @@ export const scanGithub = createServerFn({ method: "POST" })
                 token,
               );
               if (blob.encoding !== "base64") return;
-              const text = atob(blob.content.replace(/\n/g, ""));
+              const text = Buffer.from(blob.content, "base64").toString("utf-8");
               const lines = text.split("\n");
               for (let li = 0; li < lines.length; li++) {
                 for (const p of SECRET_PATTERNS) {
@@ -217,7 +240,7 @@ export const scanGithub = createServerFn({ method: "POST" })
                         {
                           id: "redact_line",
                           label: "Open PR: redact line",
-                          description: `Opens a pull request that replaces line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder. You must still rotate the credential at the provider.`,
+                          description: `Opens a pull request that replaces the leaked secret on line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder, leaving the rest of the line intact. You must still rotate the credential at the provider.`,
                         },
                         {
                           id: "delete_file",
@@ -480,14 +503,20 @@ export const applyGithubFix = createServerFn({ method: "POST" })
         if (!del.ok) return await fail(`GitHub ${del.status}: ${await del.text()}`);
         commitSha = (await del.json()).commit?.sha ?? null;
       } else {
-        // redact_line
-        const original = atob(String(file.content ?? "").replace(/\n/g, ""));
+        // redact_line — replace the leaked secret on the line, keeping the rest
+        // of the line intact so the file stays valid. Only fall back to a
+        // whole-line comment when the secret no longer matches (file drifted).
+        const original = Buffer.from(String(file.content ?? ""), "base64").toString("utf-8");
         const lines = original.split("\n");
         const idx = data.line - 1;
         if (idx < 0 || idx >= lines.length) {
           return await fail("Line out of range — file changed since scan.");
         }
-        lines[idx] = "// REDACTED_BY_STACKSHIELD — secret removed; rotate at provider";
+        const redacted = redactSecretsOnLine(lines[idx]);
+        lines[idx] =
+          redacted === lines[idx]
+            ? "// REDACTED_BY_STACKSHIELD — secret removed; rotate at provider"
+            : redacted;
         const newContent = lines.join("\n");
         const put = await ghRaw(
           `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
@@ -497,7 +526,7 @@ export const applyGithubFix = createServerFn({ method: "POST" })
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               message: `chore(security): redact leaked secret in ${data.path} via StackShield`,
-              content: btoa(unescape(encodeURIComponent(newContent))),
+              content: Buffer.from(newContent, "utf-8").toString("base64"),
               sha,
               branch: newBranch,
             }),
