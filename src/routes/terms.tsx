@@ -16,7 +16,7 @@ export const Route = createFileRoute("/terms")({
   component: TermsPage,
 });
 
-const UPDATED = "August 7, 2026";
+const UPDATED = "September 4, 2026";
 
 function TermsPage() {
   return (
@@ -48,17 +48,23 @@ function TermsPage() {
       <p>
         StackShield connects to your Supabase, GitHub, and/or Vercel accounts (whichever you choose
         to authorize) to scan for common misconfigurations — including exposed keys, disabled Row
-        Level Security, and open CORS policies — and to propose fixes for issues it finds. Fix
-        analysis is performed using an AI provider you connect yourself under a Bring Your Own Key
-        (BYOK) model (see Section 6). StackShield does not include AI usage costs in any plan.
+        Level Security, and open CORS policies — and to propose fixes for issues it finds. You can
+        also enable scheduled rescans (daily or weekly, at a time you choose) that detect new issues
+        automatically and notify you via Telegram, generate a shareable security badge for your
+        landing page, and connect AI assistants like Claude Code or Cursor through the StackShield
+        MCP server using a revocable API key. Fix analysis is performed using an AI provider you
+        connect yourself under a Bring Your Own Key (BYOK) model (see Section 6). StackShield does
+        not include AI usage costs in any plan.
       </p>
 
       <h2>3. Every fix requires your explicit approval</h2>
       <p>
         StackShield does not apply any change to your connected Supabase, GitHub, or Vercel account
-        without you first reviewing the exact proposed change and explicitly confirming it. No fix is
-        applied autonomously. If you use a feature that behaves differently from this description,
-        that is a product bug, not intended behavior, and you should report it to us immediately at{" "}
+        without you first reviewing the exact proposed change and explicitly confirming it. If you
+        opt in to "auto-merge low-risk fixes," approved low-risk fix pull requests may be merged
+        automatically — fixes tagged "needs-review" always wait for your explicit approval. If you
+        encounter behavior that differs from this description, that is a product bug, not intended
+        behavior, and you should report it to us immediately at{" "}
         <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
       </p>
 

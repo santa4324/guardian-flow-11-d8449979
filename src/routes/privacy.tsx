@@ -15,7 +15,7 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
-const UPDATED = "August 7, 2026";
+const UPDATED = "September 4, 2026";
 
 function PrivacyPage() {
   return (
@@ -58,6 +58,22 @@ function PrivacyPage() {
             <td>Minimum code or configuration snippets needed to detect an issue</td>
             <td>To identify vulnerabilities and propose fixes</td>
           </tr>
+          <tr>
+            <td>Your Telegram chat ID, if you opt in to drift alerts</td>
+            <td>To message you only when a new security issue is found in your projects</td>
+          </tr>
+          <tr>
+            <td>Scan schedule and preferred daily time (if enabled)</td>
+            <td>To run the automatic rescans you asked for</td>
+          </tr>
+          <tr>
+            <td>StackShield API keys for AI-assistant (MCP) access — stored as one-way hashes</td>
+            <td>To let you connect Claude Code, Cursor, or other tools that run scans as you</td>
+          </tr>
+          <tr>
+            <td>Public instant-scan requests: the URL you submit and your IP address</td>
+            <td>To run the no-login scanner and enforce per-IP rate limits (no account involved)</td>
+          </tr>
         </tbody>
       </table>
       <p>
@@ -69,22 +85,26 @@ function PrivacyPage() {
 
       <h2>2. How code and configuration snippets are handled</h2>
       <p>
-        Snippets are used transiently to detect issues and generate proposed fixes, and are sent to
-        the AI provider you connected under your own BYOK key for analysis.{" "}
-        <strong>
-          Scan results and the snippets used to produce them are not persisted in our database.
-        </strong>{" "}
-        There is no stored scan-history table — once a scan completes and results are returned to you
-        in your browser session, nothing about its contents remains on our servers. (Metadata like
-        timestamps and receipt IDs, described in Section 1, may still be retained for your records —
-        that's separate from the underlying code/config content itself.)
+        File contents and configuration snippets are fetched transiently to detect issues and
+        generate proposed fixes, and may be sent to the AI provider you connected under your own BYOK
+        key for analysis.{" "}
+        <strong>Raw code and configuration content is not stored.</strong>{" "}
+        What we keep is structured finding metadata — the rule that fired, the file path and line, and
+        a redacted match — which is required for scan history and drift detection (see below).
       </p>
       <p>
-        <strong>Scan history for drift detection.</strong> To detect new security issues between scans,
-        we store a summary of each scan run (findings, severity, timestamps) for up to 30 days.
-        This data is linked to your account and automatically deleted after 30 days or when you
-        delete your account. If you prefer not to have scan history stored, you can disconnect
-        and reconnect — this clears your scan history.
+        <strong>Scan history for drift detection.</strong> To detect new security issues between
+        scans, we store a summary of each scan run (structured findings, severity, timestamps) for
+        up to 30 days, linked to your account, and automatically delete it after 30 days or when you
+        delete your account. If you opt in to scheduled scans, this same data powers automatic
+        rescans and Telegram drift alerts. If you prefer not to have scan history stored, you can
+        disconnect and reconnect — this clears your scan history.
+      </p>
+      <p>
+        <strong>Public instant scanner.</strong> The no-login scanner accepts a URL, fetches that
+        page's public HTML and response headers, and returns findings without creating an account.
+        Nothing about the scan is stored, and requests are rate-limited by IP address to prevent
+        abuse.
       </p>
 
       <h2>3. Storage and security</h2>
@@ -100,10 +120,10 @@ function PrivacyPage() {
         OAuth (secure sign-in) — we never ask for personal access tokens. We hold only a
         <strong> short-lived access token</strong> and an encrypted refresh token, scoped to the
         organisation or project you approve at consent time — not account-wide access. Tokens are
-        refreshed server-side, are never sent to your browser, and disconnecting from StackShield
-        <strong> revokes the grant with the provider</strong> before we delete our copy. For Vercel,
-        we accept an API token and project ID, which are used only for the duration of your scan
-        and are discarded when you disconnect or refresh the page.
+        refreshed server-side and are never sent to your browser. When you disconnect, we attempt to
+        <strong> revoke the grant with the provider</strong> (where the provider supports
+        programmatic revocation) before deleting our copy. For Vercel, access also flows through
+        OAuth (secure sign-in) — no API tokens are pasted into the app.
       </p>
 
       <h2>4. Who we share data with</h2>
@@ -114,6 +134,10 @@ function PrivacyPage() {
       <ul>
         <li>
           <strong>Polar</strong> — payment processing (paid plans only)
+        </li>
+        <li>
+          <strong>Telegram</strong> — delivering opt-in drift alerts to your linked chat (only your
+          chat ID and finding summaries)
         </li>
         <li>
           <strong>Our hosting and database provider (Supabase)</strong> — application hosting and
@@ -136,8 +160,9 @@ function PrivacyPage() {
           Account
         </strong>{" "}
         — no email request or waiting period required. On confirmation, your account, encrypted
-        tokens, stored BYOK key, and all associated records are permanently and immediately deleted
-        (cascading deletion across all linked data — there is no backup or recovery copy retained).
+        tokens, stored BYOK key, MCP API keys, scan history, schedule settings, and all associated
+        records are permanently and immediately deleted (cascading deletion across all linked data —
+        there is no backup or recovery copy retained).
         If you have an active paid subscription, it is automatically cancelled as part of the
         deletion process, so you will not continue to be billed after your account is gone.
       </p>
@@ -226,6 +251,12 @@ function PrivacyPage() {
             <td>Payment processing</td>
             <td>Payment details, subscription status</td>
             <td>United States</td>
+          </tr>
+          <tr>
+            <td>Telegram</td>
+            <td>Opt-in drift alert delivery</td>
+            <td>Chat ID and finding summaries (only when you enable alerts)</td>
+            <td>—</td>
           </tr>
           <tr>
             <td>Ollama Cloud</td>

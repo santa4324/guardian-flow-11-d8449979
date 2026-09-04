@@ -32,7 +32,9 @@ function AboutPage() {
         StackShield connects to the tools you already use — Supabase, GitHub, and Vercel — and scans
         for leaked secrets, misconfigured RLS policies, overly permissive CORS, missing auth checks,
         and other common pre-launch risks. Every proposed fix is shown to you for approval before
-        anything is changed.
+        anything is changed (an optional setting can auto-merge approved low-risk fixes). Scheduled
+        rescans catch drift over time, Telegram keeps you posted when something new shows up, and you
+        can query your scan results from Claude Code or Cursor over MCP.
       </p>
 
       <h2>How we work</h2>
