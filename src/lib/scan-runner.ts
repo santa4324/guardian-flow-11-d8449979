@@ -249,8 +249,11 @@ export function detectDrift(currentFindings: any[], previousFindings: any[]): an
 }
 
 /**
- * Fetch the most recent scan for a connection (before the current one is saved).
- * Returns the previous findings, or [] when there is no prior scan.
+ * Fetch the most recent saved scan for a connection.
+ *
+ * Callers invoke this BEFORE inserting the current scan, so the newest row is
+ * the previous scan to compare against. Returns its findings, or [] when no
+ * prior scan exists (first scan for a project).
  */
 export async function getPreviousFindings(
   supabaseAdmin: any,
@@ -265,9 +268,8 @@ export async function getPreviousFindings(
     .eq("provider", provider)
     .eq("project_ref", projectRef)
     .order("scanned_at", { ascending: false })
-    .limit(2);
-  // scans[0] is the most recent, scans[1] is the previous one (when it exists).
-  return (scans?.[1] as any)?.findings ?? [];
+    .limit(1);
+  return (scans?.[0] as any)?.findings ?? [];
 }
 
 /**
