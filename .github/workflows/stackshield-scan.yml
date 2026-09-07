@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger StackShield scheduled scans
+        env:
+          CRON_SECRET: ${{ secrets.STACKSHIELD_CRON_SECRET }}
         run: |
-          curl -fsS \
-            "https://stackshield.org/api/public/cron/scan?secret=${{ secrets.STACKSHIELD_CRON_SECRET }}"
+          curl -fsS -G "https://stackshield.org/api/public/cron/scan" \
+            --data-urlencode "secret=${CRON_SECRET}"
