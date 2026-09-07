@@ -1,0 +1,13 @@
+// Cloudflare Worker config for the StackShield SSR app (nitro cloudflare build).
+// Deploy: pnpm build && wrangler deploy --config wrangler.jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stackshield-ssr",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2026-05-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".output/public"
+  }
+}
