@@ -2,6 +2,7 @@
  * Post-build fix for Cloudflare Workers module-init crashes.
  *
  * Ensures every file that uses __exportAll has a proper import from _runtime.mjs.
+ * Only patches files that call __exportAll() but don't already import it from any module.
  * Run after `vite build`, before `wrangler deploy`.
  */
 import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
@@ -26,9 +27,9 @@ for (const file of listMjs(SERVER_DIR)) {
 	
 	// Check if file uses __exportAll (calls it)
 	if (!src.includes("__exportAll(")) continue;
-	
-	// Check if file already imports __exportAll from _runtime.mjs
-	if (/import\s*\{[^}]*r\s+as\s+__exportAll\s*\}.*\"\.\.\/_runtime\.mjs\"/.test(src)) continue;
+
+	// Check if file already imports __exportAll from ANY module (rolldown-runtime, _runtime.mjs, etc.)
+	if (/import\s*\{[^}]*__exportAll[^}]*\}\s*from\s*["']/.test(src)) continue;
 	
 	// Check if file has local var __exportAll
 	if (/var __exportAll\s*=/.test(src)) continue;
