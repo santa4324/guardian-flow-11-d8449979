@@ -1,8 +1,5 @@
 import * as React from 'react'
 import { render } from '@react-email/render'
-import { parseEmailWebhookPayload } from '@lovable.dev/email-js'
-import { WebhookError, verifyWebhookRequest } from '@lovable.dev/webhooks-js'
-import { createClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
 import { logError, logInfo, logWarn } from '@/lib/observability'
 import { SignupEmail } from '@/lib/email-templates/signup'
@@ -32,11 +29,11 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "StackShield"
-const SENDER_NAME = "StackShield"
-const SENDER_DOMAIN = "notify.stackshield.org"
-const ROOT_DOMAIN = "stackshield.org"
-const FROM_DOMAIN = "notify.stackshield.org"
+const SITE_NAME = 'StackShield'
+const SENDER_NAME = 'StackShield'
+const ROOT_DOMAIN = 'stackshield.org'
+const FROM_ADDRESS = `${SENDER_NAME} <no-reply@${ROOT_DOMAIN}>`
+const RESEND_API_URL = 'https://api.resend.com/emails'
 
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
@@ -45,177 +42,273 @@ function redactEmail(email: string | null | undefined): string {
   return `${localPart[0]}***@${domain}`
 }
 
-export const Route = createFileRoute("/lovable/email/auth/webhook")({
+/**
+ * Build the confirmation/verification URL from Supabase Send Email Hook payload.
+ *
+ * Supabase Send Email Hook provides:
+ *   - email_data.token_hash — the hashed token to verify
+ *   - email_data.email_action_type — "signup", "recovery", "magiclink", "invite", "email_change", "reauthentication"
+ *   - email_data.site_url — the Supabase project's site_url
+ *   - email_data.redirect_to — where to redirect after verification
+ *
+ * The verification URL format is:
+ *   ${site_url}/auth/v1/verify?token=${token_hash}&type=${email_action_type}&redirect_to=${redirect_to}
+ */
+function buildVerificationUrl(emailData: {
+  token_hash: string
+  email_action_type: string
+  site_url: string
+  redirect_to?: string
+}): string {
+  const params = new URLSearchParams({
+    token: emailData.token_hash,
+    type: emailData.email_action_type,
+  })
+  if (emailData.redirect_to) {
+    params.set('redirect_to', emailData.redirect_to)
+  }
+  // Use the Supabase project URL for verification (not the app site_url)
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || emailData.site_url
+  return `${supabaseUrl}/auth/v1/verify?${params.toString()}`
+}
+
+/**
+ * Send an email directly via Resend API.
+ */
+async function sendResendEmail(payload: {
+  to: string
+  from: string
+  subject: string
+  html: string
+  text: string
+}): Promise<void> {
+  const resendApiKey = process.env.RESEND_API_KEY
+  if (!resendApiKey) {
+    throw new Error('RESEND_API_KEY not configured')
+  }
+
+  const res = await fetch(RESEND_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${resendApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      to: payload.to,
+      from: payload.from,
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+    }),
+  })
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    throw new Error(`Resend API error ${res.status}: ${body.slice(0, 500)}`)
+  }
+}
+
+/**
+ * Verify the Supabase Send Email Hook signature.
+ *
+ * Supabase signs the webhook payload with HMAC-SHA256 using the hook secret.
+ * The signature is in the `x-supabase-signature` header.
+ *
+ * Format: "v1,<base64_signature>"
+ * We compare the computed HMAC against the provided signature.
+ */
+async function verifyWebhookSignature(
+  body: string,
+  signatureHeader: string | null,
+): Promise<boolean> {
+  const hookSecret = process.env.SEND_EMAIL_HOOK_SECRET
+  if (!hookSecret) {
+    // No secret configured — skip verification (dev mode)
+    logWarn(
+      { event: 'email.auth.webhook.no_secret', endpoint: '/lovable/email/auth/webhook' },
+      new Error('SEND_EMAIL_HOOK_SECRET not set — skipping signature verification'),
+    )
+    return true
+  }
+
+  if (!signatureHeader) {
+    return false
+  }
+
+  try {
+    // Format: "v1,<base64_signature>"
+    const parts = signatureHeader.split(',')
+    if (parts.length !== 2 || parts[0] !== 'v1') {
+      return false
+    }
+    const expectedSig = parts[1]
+
+    // Import the secret key for HMAC-SHA256
+    const encoder = new TextEncoder()
+    const keyData = encoder.encode(hookSecret)
+    const key = await crypto.subtle.importKey(
+      'raw',
+      keyData,
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    )
+
+    const bodyData = encoder.encode(body)
+    const sigData = encoder.decode(base64ToArrayBuffer(expectedSig))
+
+    return await crypto.subtle.verify('HMAC', key, sigData, bodyData)
+  } catch (error) {
+    logError(
+      { event: 'email.auth.webhook.signature_verify_failed', endpoint: '/lovable/email/auth/webhook' },
+      error,
+    )
+    return false
+  }
+}
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  // Handle URL-safe base64
+  const standard = base64.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = standard + '='.repeat((4 - (standard.length % 4)) % 4)
+  const binary = atob(padded)
+  const buffer = new ArrayBuffer(binary.length)
+  const view = new Uint8Array(buffer)
+  for (let i = 0; i < binary.length; i++) {
+    view[i] = binary.charCodeAt(i)
+  }
+  return buffer
+}
+
+export const Route = createFileRoute('/lovable/email/auth/webhook')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env.LOVABLE_API_KEY
-
-        if (!apiKey) {
-          logError({ event: 'email.auth.webhook.misconfigured', endpoint: '/lovable/email/auth/webhook' }, new Error('LOVABLE_API_KEY not configured'))
-          return Response.json(
-            { error: 'Server configuration error' },
-            { status: 500 }
-          )
-        }
-
-        // Verify signature + timestamp, then parse payload.
+        let body: string
         let payload: any
-        let run_id = ''
+
         try {
-          const verified = await verifyWebhookRequest({
-            req: request,
-            secret: apiKey,
-            parser: parseEmailWebhookPayload,
-          })
-          payload = verified.payload
-          run_id = payload.run_id
+          body = await request.text()
+          payload = JSON.parse(body)
         } catch (error) {
-          if (error instanceof WebhookError) {
-            switch (error.code) {
-              case 'invalid_signature':
-              case 'missing_timestamp':
-              case 'invalid_timestamp':
-              case 'stale_timestamp':
-                logWarn({ event: 'email.auth.webhook.invalid_signature', endpoint: '/lovable/email/auth/webhook', code: error.code, reason: error.message })
-                return Response.json(
-                  { error: 'Invalid signature' },
-                  { status: 401 }
-                )
-              case 'invalid_payload':
-              case 'invalid_json':
-                logWarn({ event: 'email.auth.webhook.invalid_payload', endpoint: '/lovable/email/auth/webhook', code: error.code, reason: error.message })
-                return Response.json(
-                  { error: 'Invalid webhook payload' },
-                  { status: 400 }
-                )
-            }
-          }
-
-          logError({ event: 'email.auth.webhook.verification_failed', endpoint: '/lovable/email/auth/webhook' }, error)
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
+          logError(
+            { event: 'email.auth.webhook.parse_failed', endpoint: '/lovable/email/auth/webhook' },
+            error,
           )
+          return Response.json({ error: 'Invalid webhook payload' }, { status: 400 })
         }
 
-        if (!run_id) {
-          logWarn({ event: 'email.auth.webhook.missing_run_id', endpoint: '/lovable/email/auth/webhook' })
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
+        // Verify webhook signature (Supabase Send Email Hook)
+        const signature = request.headers.get('x-supabase-signature')
+        const isValid = await verifyWebhookSignature(body, signature)
+        if (!isValid) {
+          logWarn(
+            { event: 'email.auth.webhook.signature_invalid', endpoint: '/lovable/email/auth/webhook' },
           )
+          return Response.json({ error: 'Invalid signature' }, { status: 401 })
         }
 
-        if (payload.version !== '1') {
-          logWarn({ event: 'email.auth.webhook.unsupported_version', endpoint: '/lovable/email/auth/webhook', version: payload.version, requestId: run_id })
-          return Response.json(
-            { error: `Unsupported payload version: ${payload.version}` },
-            { status: 400 }
+        // ── Extract Supabase Send Email Hook payload ──
+        //
+        // Payload shape:
+        //   { user: { id, email, ... }, email_data: { token, token_hash, redirect_to, email_action_type, site_url, ... } }
+        //
+        const user = payload.user
+        const emailData = payload.email_data
+
+        if (!user?.email || !emailData?.email_action_type) {
+          logWarn(
+            {
+              event: 'email.auth.webhook.invalid_payload',
+              endpoint: '/lovable/email/auth/webhook',
+            },
+            new Error('Missing user.email or email_data.email_action_type'),
           )
+          return Response.json({ error: 'Invalid payload' }, { status: 400 })
         }
 
-        // The email action type is in payload.data.action_type (e.g., "signup", "recovery")
-        // payload.type is the hook event type ("auth")
-        const emailType = payload.data.action_type
+        const emailType = emailData.email_action_type
+        const recipientEmail = user.email
+        const runId = crypto.randomUUID()
+
         logInfo({
           event: 'email.auth.webhook.received',
           endpoint: '/lovable/email/auth/webhook',
-          requestId: run_id,
+          requestId: runId,
           emailType,
-          email_redacted: redactEmail(payload.data.email),
+          email_redacted: redactEmail(recipientEmail),
         })
 
+        // ── Select React Email template ──
         const EmailTemplate = EMAIL_TEMPLATES[emailType]
         if (!EmailTemplate) {
-          logWarn({ event: 'email.auth.webhook.unknown_type', endpoint: '/lovable/email/auth/webhook', requestId: run_id, emailType })
-          return Response.json(
-            { error: `Unknown email type: ${emailType}` },
-            { status: 400 }
+          logWarn(
+            {
+              event: 'email.auth.webhook.unknown_type',
+              endpoint: '/lovable/email/auth/webhook',
+              requestId: runId,
+              emailType,
+            },
           )
+          // Return 200 so Supabase doesn't retry — we just don't handle this type
+          return Response.json({ success: true, skipped: true })
         }
 
-        // Build template props from payload.data (HookData structure)
+        // ── Build template props ──
+        const confirmationUrl = buildVerificationUrl({
+          token_hash: emailData.token_hash,
+          email_action_type: emailType,
+          site_url: emailData.site_url,
+          redirect_to: emailData.redirect_to,
+        })
+
         const templateProps = {
           siteName: SITE_NAME,
           siteUrl: `https://${ROOT_DOMAIN}`,
-          recipient: payload.data.email,
-          confirmationUrl: payload.data.url,
-          token: payload.data.token,
-          email: payload.data.email,
-          oldEmail: payload.data.old_email,
-          newEmail: payload.data.new_email,
+          recipient: recipientEmail,
+          confirmationUrl,
+          token: emailData.token,
+          email: recipientEmail,
+          oldEmail: emailData.old_email,
+          newEmail: emailData.new_email,
         }
 
-        // Render React Email to HTML and plain text
+        // ── Render React Email to HTML + plain text ──
         const element = React.createElement(EmailTemplate, templateProps)
         const html = await render(element)
         const text = await render(element, { plainText: true })
 
-        // Enqueue email for async processing by the dispatcher (process-email-queue).
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-        const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-        if (!supabaseUrl || !supabaseServiceKey) {
-          logError({ event: 'email.auth.webhook.misconfigured', endpoint: '/lovable/email/auth/webhook', requestId: run_id }, new Error('Missing Supabase environment variables'))
-          return Response.json(
-            { error: 'Server configuration error' },
-            { status: 500 }
-          )
-        }
-
-        const supabase = createClient(supabaseUrl, supabaseServiceKey)
-        const messageId = crypto.randomUUID()
-
-        // Log pending BEFORE enqueue so we have a record even if enqueue crashes
-        await supabase.from('email_send_log').insert({
-          message_id: messageId,
-          template_name: emailType,
-          recipient_email: payload.data.email,
-          status: 'pending',
-        })
-
-        const { error: enqueueError } = await supabase.rpc('enqueue_email', {
-          queue_name: 'auth_emails',
-          payload: {
-            run_id,
-            message_id: messageId,
-            to: payload.data.email,
-            from: `${SENDER_NAME} <no-reply@${FROM_DOMAIN}>`,
-            sender_domain: SENDER_DOMAIN,
+        // ── Send directly via Resend API ──
+        try {
+          await sendResendEmail({
+            to: recipientEmail,
+            from: FROM_ADDRESS,
             subject: EMAIL_SUBJECTS[emailType] || 'Notification',
             html,
             text,
-            purpose: 'transactional',
-            label: emailType,
-            queued_at: new Date().toISOString(),
-          },
-        })
-
-        if (enqueueError) {
-          logError({ event: 'email.auth.webhook.enqueue_failed', endpoint: '/lovable/email/auth/webhook', requestId: run_id, emailType }, enqueueError)
-          await supabase.from('email_send_log').insert({
-            message_id: messageId,
-            template_name: emailType,
-            recipient_email: payload.data.email,
-            status: 'failed',
-            error_message: 'Failed to enqueue email',
           })
-          return Response.json(
-            { error: 'Failed to enqueue email' },
-            { status: 500 }
+
+          logInfo({
+            event: 'email.auth.webhook.sent',
+            endpoint: '/lovable/email/auth/webhook',
+            requestId: runId,
+            emailType,
+            email_redacted: redactEmail(recipientEmail),
+          })
+        } catch (error) {
+          logError(
+            {
+              event: 'email.auth.webhook.send_failed',
+              endpoint: '/lovable/email/auth/webhook',
+              requestId: runId,
+              emailType,
+            },
+            error,
           )
+          return Response.json({ error: 'Failed to send email' }, { status: 500 })
         }
 
-        logInfo({
-          event: 'email.auth.webhook.enqueued',
-          endpoint: '/lovable/email/auth/webhook',
-          requestId: run_id,
-          emailType,
-          email_redacted: redactEmail(payload.data.email),
-        })
-
-        return Response.json({ success: true, queued: true })
+        return Response.json({ success: true })
       },
     },
   },

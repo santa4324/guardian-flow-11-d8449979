@@ -12,4 +12,12 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    // Force-correct env values to override any stale Vite cache
+    define: {
+      "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("https://ymkoqrdjyxchacwjwrdk.supabase.co"),
+      "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("sb_publishable_wtk7RsT8roMmjDtHKf75ZQ_YQLfcgyx"),
+      "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify("ymkoqrdjyxchacwjwrdk"),
+    },
+  },
 });

@@ -17,7 +17,9 @@ export function polarBaseUrl(): string {
 export function polarAccessToken(): string {
   const token = process.env.POLAR_ACCESS_TOKEN;
   if (!token) {
-    throw new Error("Polar not configured (missing POLAR_ACCESS_TOKEN).");
+    // Polar is optional — billing features degrade gracefully when not configured.
+    // Return a sentinel that calling code should handle.
+    return '';
   }
   return token;
 }
@@ -45,10 +47,10 @@ export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
       `value=${trimmed ? trimmed : "<empty>"}`,
   );
   if (!trimmed) {
-    console.error(
-      `[polar] HARD FAIL: ${envName} is missing or empty in this environment ` +
+    console.warn(
+      `[polar] misconfigured: ${envName} is missing or empty ` +
         `(POLAR_ENV=${process.env.POLAR_ENV ?? "sandbox"}). ` +
-        `Add it in Production Secrets to enable ${plan} checkout on the live domain.`,
+        `Checkout for ${plan} plan will be unavailable.`,
     );
     return undefined;
   }

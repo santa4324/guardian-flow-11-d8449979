@@ -1,5 +1,4 @@
-// Cloudflare Worker config for the StackShield SSR app (nitro cloudflare build).
-// Deploy: pnpm build && wrangler deploy --config wrangler.jsonc
+/** @type {import('wrangler.jsonc').WranglerConfig} */
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "stackshield-ssr",

@@ -1,17 +1,15 @@
-import { sendLovableEmail } from '@lovable.dev/email-js'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
 import { logError, logWarn } from '@/lib/observability'
 
+const RESEND_API_URL = 'https://api.resend.com/send'
 const MAX_RETRIES = 5
 const DEFAULT_BATCH_SIZE = 10
 const DEFAULT_SEND_DELAY_MS = 200
 const DEFAULT_AUTH_TTL_MINUTES = 15
 const DEFAULT_TRANSACTIONAL_TTL_MINUTES = 60
 
-// Check if an error is a rate-limit (429) response.
-// Uses EmailAPIError.status when available (email-js >=0.x with structured errors),
-// falls back to parsing the error message for older versions.
+// Check if an error is a rate-limit (429) response from Resend.
 function isRateLimited(error: unknown): boolean {
   if (error && typeof error === 'object' && 'status' in error) {
     return (error as { status: number }).status === 429
@@ -20,7 +18,6 @@ function isRateLimited(error: unknown): boolean {
 }
 
 // Check if an error is a forbidden (403) response. Retrying won't help.
-// Move straight to DLQ.
 function isForbidden(error: unknown): boolean {
   if (error && typeof error === 'object' && 'status' in error) {
     return (error as { status: number }).status === 403
@@ -28,12 +25,60 @@ function isForbidden(error: unknown): boolean {
   return error instanceof Error && error.message.includes('403')
 }
 
-// Extract Retry-After seconds from a structured EmailAPIError, or default to 60s.
+// Extract Retry-After seconds from a rate-limit error, or default to 60s.
 function getRetryAfterSeconds(error: unknown): number {
   if (error && typeof error === 'object' && 'retryAfterSeconds' in error) {
     return (error as { retryAfterSeconds: number | null }).retryAfterSeconds ?? 60
   }
+  // Resend returns Retry-After header as text in the error message sometimes
+  if (error instanceof Error && error.message.includes('Retry-After')) {
+    const match = error.message.match(/Retry-After:\s*(\d+)/i)
+    if (match) return parseInt(match[1], 10) || 60
+  }
   return 60
+}
+
+/**
+ * Send an email directly via Resend API.
+ * Replaces the old @lovable.dev/email-js sendLovableEmail() call.
+ */
+async function sendResendEmail(
+  resendApiKey: string,
+  payload: {
+    to: string
+    from: string
+    subject: string
+    html: string
+    text: string
+  }
+): Promise<void> {
+  const res = await fetch(RESEND_API_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${resendApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      to: payload.to,
+      from: payload.from,
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+    }),
+  })
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    const error = new Error(`Resend API error ${res.status}: ${body.slice(0, 500)}`)
+    // Attach status for rate-limit detection
+    ;(error as any).status = res.status
+    // Try to extract Retry-After from headers
+    const retryAfter = res.headers.get('Retry-After')
+    if (retryAfter) {
+      ;(error as any).retryAfterSeconds = parseInt(retryAfter, 10) || 60
+    }
+    throw error
+  }
 }
 
 async function moveToDlq(
@@ -65,11 +110,11 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env.LOVABLE_API_KEY
+        const resendApiKey = process.env.RESEND_API_KEY
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
         const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-        if (!apiKey || !supabaseUrl || !supabaseServiceKey) {
+        if (!resendApiKey || !supabaseUrl || !supabaseServiceKey) {
           logError({ event: 'email.queue.misconfigured', endpoint: '/lovable/email/queue/process' }, new Error('Missing required environment variables'))
           return Response.json(
             { error: 'Server configuration error' },
@@ -223,22 +268,15 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             }
 
             try {
-              await sendLovableEmail(
+              await sendResendEmail(
+                process.env.RESEND_API_KEY ?? '',
                 {
-                  run_id: payload.run_id,
                   to: payload.to,
                   from: payload.from,
-                  sender_domain: payload.sender_domain,
                   subject: payload.subject,
                   html: payload.html,
                   text: payload.text,
-                  purpose: payload.purpose,
-                  label: payload.label,
-                  idempotency_key: payload.idempotency_key,
-                  unsubscribe_token: payload.unsubscribe_token,
-                  message_id: payload.message_id,
-                },
-                { apiKey, sendUrl: process.env.LOVABLE_SEND_URL }
+                }
               )
 
               // Log success
