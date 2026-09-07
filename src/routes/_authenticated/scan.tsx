@@ -729,7 +729,8 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
         available: !!row?.available,
         connected: !!row?.connected,
       });
-    } catch {
+    } catch (e) {
+      console.error("[SecureSignIn] load failed:", e);
       setState({ status: "error" });
     }
   };
