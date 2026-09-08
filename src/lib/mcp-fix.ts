@@ -11,7 +11,7 @@ type FixContext = { supabase: any; userId: string; claims: any; mcp?: { traceId:
 type FixErrorCode = "PLAN_DENIED" | "IDENTITY_MAPPING_FAILED" | "QUOTA_EXHAUSTED" | "GITHUB_AUTH_MISSING" | "WRONG_INSTALLATION" | "GITHUB_UPSTREAM_FAILED" | "INTERNAL_ERROR";
 
 export type McpFixResult =
-  | { ok: true; provider: string; action: string; detail: string; plan: string; used: number; remaining: number; trace_id: string }
+  | { ok: true; provider: string; action: string; detail: string; status?: "applied" | "pending_merge"; pull_request_url?: string; plan: string; used: number; remaining: number; trace_id: string }
   | { ok: false; code: FixErrorCode; error: string; reason?: string; plan?: string; used?: number; remaining?: number; trace_id: string; entitlement_source?: string; resolution_checks?: unknown; deployment_commit?: string; runtime_service?: string };
 
 export type McpPreflight = {
@@ -274,7 +274,9 @@ async function applyGithubFix(
     ok: true,
     provider: "github",
     action,
-    detail: `Opened pull request #${pr.number}: ${pr.html_url}`,
+    status: "pending_merge",
+    pull_request_url: pr.html_url,
+    detail: `Opened pull request #${pr.number}: ${pr.html_url}. The finding will remain on the default branch until the pull request is merged.`,
     ...gate,
   };
 }
