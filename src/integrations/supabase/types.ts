@@ -300,6 +300,7 @@ export type Database = {
         Row: {
           access_token_enc: string
           account_label: string | null
+          auto_merge_low_risk: boolean
           created_at: string
           expires_at: string | null
           external_id: string | null
@@ -309,6 +310,7 @@ export type Database = {
           provider: string
           refresh_token_enc: string | null
           scan_schedule: string | null
+          scan_schedule_time: string | null
           scope: string | null
           updated_at: string
           user_id: string
@@ -316,6 +318,7 @@ export type Database = {
         Insert: {
           access_token_enc: string
           account_label?: string | null
+          auto_merge_low_risk?: boolean
           created_at?: string
           expires_at?: string | null
           external_id?: string | null
@@ -325,6 +328,7 @@ export type Database = {
           provider: string
           refresh_token_enc?: string | null
           scan_schedule?: string | null
+          scan_schedule_time?: string | null
           scope?: string | null
           updated_at?: string
           user_id: string
@@ -332,6 +336,7 @@ export type Database = {
         Update: {
           access_token_enc?: string
           account_label?: string | null
+          auto_merge_low_risk?: boolean
           created_at?: string
           expires_at?: string | null
           external_id?: string | null
@@ -341,6 +346,7 @@ export type Database = {
           provider?: string
           refresh_token_enc?: string | null
           scan_schedule?: string | null
+          scan_schedule_time?: string | null
           scope?: string | null
           updated_at?: string
           user_id?: string
@@ -442,6 +448,39 @@ export type Database = {
           provider?: string
           scanned_at?: string
           severity_summary?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
+      stackshield_api_keys: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          id: string
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string
           user_id?: string
         }
         Relationships: []
