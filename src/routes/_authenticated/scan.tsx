@@ -724,6 +724,7 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
     try {
       const rows = await list();
       const row = rows.find((r) => r.provider === provider);
+      setError(null);
       setState({
         status: "ready",
         available: !!row?.available,
@@ -731,6 +732,7 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
       });
     } catch (e) {
       console.error("[SecureSignIn] load failed:", e);
+      setError("Secure sign-in status could not be loaded. Please retry.");
       setState({ status: "error" });
     }
   };
@@ -743,7 +745,43 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (state.status !== "ready" || !state.available) return null;
+  if (state.status === "error") {
+    return (
+      <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/[0.04] p-4">
+        <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
+          <Lock className="h-3.5 w-3.5" /> Secure sign-in is temporarily unavailable
+        </div>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+          {error ?? "The connection status could not be checked."}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setState({ status: "loading" });
+            void load();
+          }}
+          className="mt-3 rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-muted/50"
+        >
+          Retry secure sign-in
+        </button>
+      </div>
+    );
+  }
+
+  if (state.status === "ready" && !state.available) {
+    return (
+      <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-4">
+        <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+          <Lock className="h-3.5 w-3.5" /> Secure sign-in is not configured
+        </div>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+          This provider is not ready on the server yet. Please contact the StackShield administrator.
+        </p>
+      </div>
+    );
+  }
+
+  if (state.status !== "ready") return null;
 
   return (
     <div className="mb-4 rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
@@ -805,13 +843,19 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
             setError(null);
             setDisconnected(false);
             setRevokeUrl(null);
-            const r = await start({ data: { provider, redirectPath: "/scan" } });
-            if (r.ok) {
-              window.location.href = r.url;
-              return;
+            try {
+              const r = await start({ data: { provider, redirectPath: "/scan" } });
+              if (r.ok) {
+                window.location.assign(r.url);
+                return;
+              }
+              setError(r.error);
+            } catch (e) {
+              console.error("[SecureSignIn] start failed:", e);
+              setError("Secure sign-in could not be started. Please retry.");
+            } finally {
+              setBusy(false);
             }
-            setError(r.error);
-            setBusy(false);
           }}
           className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-[11.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
         >
