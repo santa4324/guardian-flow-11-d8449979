@@ -43,6 +43,7 @@ The server speaks JSON-RPC 2.0 and implements the MCP `initialize`,
 | `stackshield_scan(provider, project_ref)` | Runs a real scan on the project and returns findings (severity, path, suggested fixes). Each run is saved to scan history. |
 | `stackshield_get_findings(provider, project_ref)` | Returns the latest saved scan results without running a new scan. |
 | `stackshield_list_projects()` | Lists your connected providers, project refs, and scan schedules. |
+| `stackshield_account_status()` | Shows the authenticated plan and monthly fix entitlement without exposing secrets. |
 | `stackshield_apply_fix(project_ref, provider, finding_id, fix_option_id, confirm)` | Re-scans, validates the selected option, enforces the monthly fix quota, and applies the approved fix. GitHub changes open a PR. |
 
 ## Quick test with curl

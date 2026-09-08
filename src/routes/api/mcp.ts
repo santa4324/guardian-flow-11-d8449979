@@ -122,6 +122,11 @@ export const Route = createFileRoute("/api/mcp")({
                       inputSchema: { type: "object", properties: {} },
                     },
                     {
+                      name: "stackshield_account_status",
+                      description: "Show the StackShield plan and monthly MCP fix entitlement for the authenticated account. Does not expose secrets.",
+                      inputSchema: { type: "object", properties: {} },
+                    },
+                    {
                       name: "stackshield_apply_fix",
                       description: "Apply one approved fix option from a fresh StackShield finding. GitHub fixes open a pull request; Supabase fixes run the selected SQL; Vercel fixes update or delete the selected resource. Requires explicit confirmation and a Starter or Pro plan.",
                       inputSchema: {
@@ -153,6 +158,11 @@ export const Route = createFileRoute("/api/mcp")({
               }
               if (toolName === "stackshield_list_projects") {
                 return await handleListProjects(userId, id);
+              }
+              if (toolName === "stackshield_account_status") {
+                const { getMcpAccountStatus } = await import("@/lib/mcp-api-key.functions");
+                const status = await getMcpAccountStatus(userId);
+                return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(status, null, 2) }] }, id });
               }
               if (toolName === "stackshield_apply_fix") {
                 return await handleApplyFix(userId, args, id);

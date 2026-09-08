@@ -21,6 +21,12 @@ export async function isAdmin(_supabase: unknown, userId: string): Promise<boole
     // project is migrated and that RPC/row is missing, preserve the explicit
     // complimentary owner plan without granting it to other accounts.
     if (error || data !== true) {
+      const { data: profile } = await supabaseAdmin
+        .from("profiles")
+        .select("email")
+        .eq("id", userId)
+        .maybeSingle();
+      if ((profile?.email ?? "").trim().toLowerCase() === ownerEmail) return true;
       const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
       return (userData.user?.email ?? "").trim().toLowerCase() === ownerEmail;
     }
@@ -28,6 +34,12 @@ export async function isAdmin(_supabase: unknown, userId: string): Promise<boole
   } catch {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: profile } = await supabaseAdmin
+        .from("profiles")
+        .select("email")
+        .eq("id", userId)
+        .maybeSingle();
+      if ((profile?.email ?? "").trim().toLowerCase() === ownerEmail) return true;
       const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
       return (userData.user?.email ?? "").trim().toLowerCase() === ownerEmail;
     } catch {

@@ -120,3 +120,20 @@ export async function verifyApiKey(rawKey: string): Promise<string | null> {
 
   return (data as any).user_id;
 }
+
+/** Safe entitlement status for MCP clients; never returns key material. */
+export async function getMcpAccountStatus(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const plan = await resolvePlan(supabaseAdmin, userId, null);
+  const periodStart = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, "0")}-01`;
+  const { data } = await supabaseAdmin
+    .from("ai_fix_usage")
+    .select("count")
+    .eq("user_id", userId)
+    .eq("period_start", periodStart)
+    .maybeSingle();
+  const limits: Record<string, number> = { free: 0, starter: 20, pro: 200, team: 200 };
+  const used = data?.count ?? 0;
+  const limit = limits[plan] ?? 0;
+  return { plan, mcp_access: plan !== "free", fixes_used: used, fixes_limit: limit, fixes_remaining: Math.max(0, limit - used), period_start: periodStart };
+}
