@@ -25,6 +25,16 @@ export async function resolvePlan(
   _claims: any,
 ): Promise<Plan> {
   if (await isAdmin(supabase, userId)) return "pro";
+  // Keep the complimentary owner entitlement aligned with the billing page
+  // even when the migrated user_roles RPC is unavailable.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("email")
+    .eq("id", userId)
+    .maybeSingle();
+  if ((profile?.email ?? "").trim().toLowerCase() === (process.env.STACKSHIELD_OWNER_EMAIL ?? "uniquedecor208@gmail.com").trim().toLowerCase()) {
+    return "pro";
+  }
   const { data } = await supabase
     .from("subscriptions")
     .select("plan,status,current_period_end")
