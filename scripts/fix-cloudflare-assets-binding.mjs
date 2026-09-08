@@ -14,11 +14,18 @@ for (const file of workerFiles) {
 const pagesConfigPath = "dist/_worker.js/wrangler.json";
 if (existsSync(pagesConfigPath)) {
   const config = JSON.parse(readFileSync(pagesConfigPath, "utf8"));
+  const compatibilityFlags = Array.from(
+    new Set([
+      ...(config.compatibility_flags ?? []),
+      "nodejs_compat",
+      "nodejs_compat_populate_process_env",
+    ]),
+  );
   const pagesConfig = {
     ...(config.$schema ? { $schema: config.$schema } : {}),
     ...(config.name ? { name: config.name } : {}),
     ...(config.compatibility_date ? { compatibility_date: config.compatibility_date } : {}),
-    ...(config.compatibility_flags ? { compatibility_flags: config.compatibility_flags } : {}),
+    compatibility_flags: compatibilityFlags,
     pages_build_output_dir: config.pages_build_output_dir ?? "..",
   };
   writeFileSync(pagesConfigPath, `${JSON.stringify(pagesConfig, null, 2)}\n`);
