@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { render } from '@react-email/render'
+import { createClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
 import { logError, logInfo, logWarn } from '@/lib/observability'
 import { SignupEmail } from '@/lib/email-templates/signup'
@@ -239,6 +240,22 @@ export const Route = createFileRoute('/lovable/email/auth/webhook')({
           email_redacted: redactEmail(recipientEmail),
         })
 
+        // Write to email_send_log so we can track webhook calls from the database
+        try {
+          const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+          const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+          if (supabaseUrl && supabaseServiceKey) {
+            const admin = createClient(supabaseUrl, supabaseServiceKey)
+            await admin.from('email_send_log').insert({
+              message_id: runId,
+              template_name: emailType,
+              recipient_email: recipientEmail,
+              status: 'pending',
+              metadata: { source: 'send_email_hook', action_type: emailType },
+            })
+          }
+        } catch (e) { /* log insert must not block */ }
+
         // ── Select React Email template ──
         const EmailTemplate = EMAIL_TEMPLATES[emailType]
         if (!EmailTemplate) {
@@ -305,9 +322,39 @@ export const Route = createFileRoute('/lovable/email/auth/webhook')({
             },
             error,
           )
+          // Log failure to email_send_log
+          try {
+            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+            const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+            if (supabaseUrl && supabaseServiceKey) {
+              const admin = createClient(supabaseUrl, supabaseServiceKey)
+              const errMsg = error instanceof Error ? error.message : String(error)
+              await admin.from('email_send_log').insert({
+                message_id: runId,
+                template_name: emailType,
+                recipient_email: recipientEmail,
+                status: 'failed',
+                error_message: errMsg.slice(0, 1000),
+              })
+            }
+          } catch (e) { /* log insert must not block */ }
           return Response.json({ error: 'Failed to send email' }, { status: 500 })
         }
 
+        // Log success to email_send_log
+        try {
+          const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+          const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+          if (supabaseUrl && supabaseServiceKey) {
+            const admin = createClient(supabaseUrl, supabaseServiceKey)
+            await admin.from('email_send_log').insert({
+              message_id: runId,
+              template_name: emailType,
+              recipient_email: recipientEmail,
+              status: 'sent',
+            })
+          }
+        } catch (e) { /* log insert must not block */ }
         return Response.json({ success: true })
       },
     },
