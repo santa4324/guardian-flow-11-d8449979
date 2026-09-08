@@ -89,6 +89,28 @@ function modelsEndpoint(_p: AiProvider): string {
   return "https://ollama.com/v1/models";
 }
 
+function isFreeOllamaModel(model: any): boolean {
+  // Ollama's OpenAI-compatible model list does not currently expose pricing
+  // for every model. Honor explicit provider metadata when present, and keep
+  // the small set of naming markers used by free/starter catalog entries out
+  // of the picker. Unknown models remain available as cloud models.
+  if (model?.is_free === true || model?.free === true) return true;
+  const metadata = [
+    model?.tier,
+    model?.plan,
+    model?.access,
+    model?.pricing?.tier,
+    model?.pricing?.plan,
+  ]
+    .filter((value) => typeof value === "string")
+    .join(" ")
+    .toLowerCase();
+  if (/\bfree\b|\bstarter\b/.test(metadata)) return true;
+
+  const id = String(model?.id ?? model?.name ?? "").toLowerCase();
+  return /(?:^|[-_:])free(?:$|[-_:])|(?:^|[-_:])starter(?:$|[-_:])/.test(id);
+}
+
 async function fetchModels(provider: AiProvider, key: string): Promise<ModelOption[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
@@ -124,13 +146,14 @@ async function fetchModels(provider: AiProvider, key: string): Promise<ModelOpti
   const raw: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
 
   return raw
+    .filter((m) => !isFreeOllamaModel(m))
     .map((m): ModelOption | null => {
       const id: string = m.id ?? m.name ?? "";
       if (!id) return null;
       return {
         id,
         name: m.name ?? id,
-        tier: "cloud" as const,
+        tier: m?.pricing?.amount || m?.pricing?.input || m?.pricing?.output ? "paid" : "cloud",
         context: m.context_length ?? m.context_window ?? undefined,
       };
     })
