@@ -1,5 +1,6 @@
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
-import { runWithAiFix, aiFixDeniedMessage } from "./ai-fix-quota.functions";
+import { refundAiFix } from "./ai-fix-quota.functions";
+import { getMcpAccountStatus } from "./mcp-api-key.functions";
 import { gh, ghRaw, redactSecretsOnLine, resolveGithubToken } from "./github-scan.functions";
 import { resolveSupabaseToken, runSql } from "./supabase-scan.functions";
 import { resolveVercelContext, vercelUrl } from "./vercel-scan.functions";
@@ -24,18 +25,38 @@ export async function applyMcpFix(
   optionId: string,
 ): Promise<McpFixResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return runWithAiFix<McpFixResult>(context, `mcp.fix.${provider}`, {
-    onDenied: (d) => ({
+  const status = await getMcpAccountStatus(context.userId);
+  if (!status.mcp_access) {
+    return {
       ok: false,
-      error: `${aiFixDeniedMessage(d)} Server entitlement: plan=${d.plan}, used=${d.used}, limit=${d.limit}.`,
-      reason: d.reason,
-      plan: d.plan,
-      used: d.used,
-      remaining: Math.max(0, d.limit - d.used),
-    }),
-    onError: (error) => ({ ok: false, error: error instanceof Error ? error.message : String(error) }),
-    isFailure: (result) => !result.ok,
-    run: async (gate) => {
+      error: `MCP fixes require Starter or Pro. Server entitlement: plan=${status.plan}, used=${status.fixes_used}, limit=${status.fixes_limit}.`,
+      reason: "plan_free",
+      plan: status.plan,
+      used: status.fixes_used,
+      remaining: status.fixes_remaining,
+    };
+  }
+  if (status.fixes_remaining <= 0) {
+    return {
+      ok: false,
+      error: `Monthly MCP fix limit reached. Server entitlement: plan=${status.plan}, used=${status.fixes_used}, limit=${status.fixes_limit}.`,
+      reason: "limit_reached",
+      plan: status.plan,
+      used: status.fixes_used,
+      remaining: 0,
+    };
+  }
+
+  const periodStart = status.period_start;
+  const nextCount = status.fixes_used + 1;
+  const { error: reserveError } = await supabaseAdmin
+    .from("ai_fix_usage")
+    .upsert({ user_id: context.userId, period_start: periodStart, count: nextCount, updated_at: new Date().toISOString() }, { onConflict: "user_id,period_start" });
+  if (reserveError) return { ok: false, error: reserveError.message, reason: "error", plan: status.plan, used: status.fixes_used, remaining: status.fixes_remaining };
+
+  const gate = { plan: status.plan, used: nextCount, remaining: status.fixes_remaining - 1 };
+  try {
+    const result = await (async () => {
       logInfo({ event: "mcp.fix.authorized", userId: context.userId }, {
         provider,
         projectRef,
@@ -66,8 +87,11 @@ export async function applyMcpFix(
       }
 
       return applyVercelFix(context.userId, projectRef, finding, optionId, gate);
-    },
-  }).catch((error) => {
+    })();
+    if (!result.ok) await refundAiFix(context.userId);
+    return result;
+  } catch (error) {
+    await refundAiFix(context.userId);
     logWarn({ event: "mcp.fix.failed", userId: context.userId }, {
       provider,
       projectRef,
@@ -75,8 +99,8 @@ export async function applyMcpFix(
       optionId,
       error: error instanceof Error ? error.message : String(error),
     });
-    throw error;
-  });
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 async function applyGithubFix(
