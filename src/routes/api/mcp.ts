@@ -138,7 +138,7 @@ export const Route = createFileRoute("/api/mcp")({
                     },
                     {
                       name: "stackshield_apply_fix",
-                      description: "Apply one approved fix option from a fresh StackShield finding. GitHub fixes open a pull request and return status=pending_merge until it is merged; Supabase fixes run the selected SQL; Vercel fixes update or delete the selected resource. Requires explicit confirmation and a Starter or Pro plan.",
+                      description: "Apply one approved fix option from a fresh StackShield finding. MCP reflects the connected GitHub auto-merge-low-risk setting: eligible redact_line fixes are automatically squash-merged when enabled, while other GitHub fixes return status=pending_merge. Supabase fixes run the selected SQL; Vercel fixes update or delete the selected resource. Requires explicit confirmation and a Starter or Pro plan.",
                       inputSchema: {
                         type: "object",
                         properties: {

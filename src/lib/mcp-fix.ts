@@ -11,7 +11,7 @@ type FixContext = { supabase: any; userId: string; claims: any; mcp?: { traceId:
 type FixErrorCode = "PLAN_DENIED" | "IDENTITY_MAPPING_FAILED" | "QUOTA_EXHAUSTED" | "GITHUB_AUTH_MISSING" | "WRONG_INSTALLATION" | "GITHUB_UPSTREAM_FAILED" | "MANUAL_REVIEW_REQUIRED" | "INTERNAL_ERROR";
 
 export type McpFixResult =
-  | { ok: true; provider: string; action: string; detail: string; status?: "applied" | "pending_merge"; pull_request_url?: string; plan: string; used: number; remaining: number; trace_id: string }
+  | { ok: true; provider: string; action: string; detail: string; status?: "applied" | "pending_merge"; pull_request_url?: string; auto_merge_enabled?: boolean; auto_merged?: boolean; auto_merge_error?: string; plan: string; used: number; remaining: number; trace_id: string }
   | { ok: false; code: FixErrorCode; error: string; reason?: string; plan?: string; used?: number; remaining?: number; trace_id: string; entitlement_source?: string; resolution_checks?: unknown; deployment_commit?: string; runtime_service?: string };
 
 export type McpPreflight = {
@@ -50,9 +50,9 @@ export async function applyMcpFix(
   const traceId = context.mcp?.traceId ?? crypto.randomUUID();
   const preflight = (context.mcp as any)?.preflight as McpPreflight | undefined;
   const status = preflight?.status ?? await getMcpAccountStatus(context.userId);
-  const connection = preflight ? { data: null } : await supabaseAdmin
+  const connection = await supabaseAdmin
     .from("provider_oauth_connections")
-    .select("id, user_id, external_id, account_label, metadata")
+    .select("id, user_id, external_id, account_label, metadata, auto_merge_low_risk")
     .eq("user_id", context.userId)
     .eq("provider", provider)
     .maybeSingle();
@@ -162,7 +162,15 @@ export async function applyMcpFix(
       }
 
       if (provider === "github") {
-        return applyGithubFix(context.userId, projectRef, finding, optionId, gate, context.mcp?.providerToken);
+        return applyGithubFix(
+          context.userId,
+          projectRef,
+          finding,
+          optionId,
+          gate,
+          context.mcp?.providerToken,
+          connection.data?.auto_merge_low_risk === true,
+        );
       }
 
       return applyVercelFix(context.userId, projectRef, finding, optionId, gate);
@@ -193,6 +201,7 @@ async function applyGithubFix(
   action: string,
   gate: { plan: string; used: number; remaining: number; trace_id: string },
   providerToken?: string,
+  autoMergeLowRisk = false,
 ): Promise<McpFixResult> {
   if (!["redact_line", "delete_file", "enable_branch_protection"].includes(action)) {
     throw new Error("That GitHub finding does not have an automated MCP fix.");
@@ -282,13 +291,36 @@ async function applyGithubFix(
   });
   if (!prResponse.ok) throw new Error(`Open PR: ${prResponse.status}: ${await prResponse.text()}`);
   const pr: any = await prResponse.json();
+  const lowRisk = action === "redact_line" && !path.toLowerCase().includes("rls") && !path.toLowerCase().includes("auth");
+  let autoMerged = false;
+  let autoMergeError: string | undefined;
+  if (autoMergeLowRisk && lowRisk) {
+    const mergeResponse = await ghRaw(`/repos/${owner}/${repo}/pulls/${pr.number}/merge`, token, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        merge_method: "squash",
+        commit_title: `fix: merge StackShield security fix (#${pr.number})`,
+      }),
+    });
+    if (mergeResponse.ok) {
+      autoMerged = true;
+    } else {
+      autoMergeError = `GitHub ${mergeResponse.status}: ${(await mergeResponse.text()).slice(0, 240)}`;
+    }
+  }
   return {
     ok: true,
     provider: "github",
     action,
-    status: "pending_merge",
+    status: autoMerged ? "applied" : "pending_merge",
     pull_request_url: pr.html_url,
-    detail: `Opened pull request #${pr.number}: ${pr.html_url}. The finding will remain on the default branch until the pull request is merged.`,
+    auto_merge_enabled: autoMergeLowRisk,
+    auto_merged: autoMerged,
+    ...(autoMergeError ? { auto_merge_error: autoMergeError } : {}),
+    detail: autoMerged
+      ? `Opened and automatically merged pull request #${pr.number}: ${pr.html_url}.`
+      : `Opened pull request #${pr.number}: ${pr.html_url}. The finding will remain on the default branch until the pull request is merged${autoMergeError ? `; automatic merge failed: ${autoMergeError}` : ""}.`,
     ...gate,
   };
 }

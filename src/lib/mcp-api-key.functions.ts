@@ -140,6 +140,13 @@ export async function getMcpAccountStatus(userId: string) {
   const limits: Record<string, number> = { free: 0, starter: 20, pro: 200, team: 200 };
   const used = data?.count ?? 0;
   const limit = limits[entitlement.plan] ?? 0;
+  const { data: connections } = await (supabaseAdmin as any)
+    .from("provider_oauth_connections")
+    .select("provider, auto_merge_low_risk")
+    .eq("user_id", userId);
+  const autoMergeLowRisk = Object.fromEntries(
+    (connections ?? []).map((row: any) => [row.provider, row.auto_merge_low_risk === true]),
+  );
   return {
     ...entitlement,
     mcp_access: entitlement.plan !== "free",
@@ -147,6 +154,7 @@ export async function getMcpAccountStatus(userId: string) {
     fixes_limit: limit,
     fixes_remaining: Math.max(0, limit - used),
     period_start: periodStart,
+    auto_merge_low_risk: autoMergeLowRisk,
     deployment_commit: BUILD_COMMIT,
     runtime_service: RUNTIME_SERVICE,
   };
