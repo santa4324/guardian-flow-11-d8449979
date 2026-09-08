@@ -9,10 +9,13 @@ import { logInfo, logWarn } from "@/lib/observability";
  *   - stackshield_scan(project_ref) — run a scan and return findings
  *   - stackshield_get_findings(project_ref) — get latest scan results
  *
- * Authenticated via StackShield API key in the Authorization header.
+ * Authenticated via a StackShield API key in either the Authorization header
+ * or the documented `api_key` query parameter. Supporting both forms keeps
+ * this endpoint compatible with MCP clients that do not forward custom
+ * headers reliably.
  *
  * Usage:
- *   curl -X POST https://your-app.com/api/mcp \
+ *   curl -X POST https://stackshield.org/api/mcp \
  *     -H "Authorization: Bearer ss_your_api_key_here" \
  *     -H "Content-Type: application/json" \
  *     -d '{"jsonrpc":"2.0","method":"tools/list","id":1}'
@@ -21,17 +24,31 @@ export const Route = createFileRoute("/api/mcp")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Authenticate via API key
-        const authHeader = request.headers.get("Authorization");
-        if (!authHeader?.startsWith("Bearer ")) {
-          return jsonResponse({ jsonrpc: "2.0", error: { code: -32001, message: "Missing Authorization header" }, id: null });
+        // Some MCP clients strip custom headers, so accept the documented
+        // query form as a fallback. Never log the raw key.
+        const url = new URL(request.url);
+        const authHeader = request.headers.get("Authorization") ?? request.headers.get("authorization");
+        const bearerKey = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+        const queryKey = url.searchParams.get("api_key")?.trim();
+        const rawKey = bearerKey || queryKey;
+        const authSource = bearerKey ? "bearer" : queryKey ? "query" : "none";
+
+        if (!rawKey) {
+          logWarn({ event: "mcp.auth.failed", authSource, reason: "missing_api_key", keyLength: 0 });
+          return unauthorizedResponse("Missing API key");
         }
 
         const { verifyApiKey } = await import("@/lib/mcp-api-key.functions");
-        const rawKey = authHeader.slice(7);
         const userId = await verifyApiKey(rawKey);
         if (!userId) {
-          return jsonResponse({ jsonrpc: "2.0", error: { code: -32001, message: "Invalid API key" }, id: null });
+          logWarn({
+            event: "mcp.auth.failed",
+            authSource,
+            reason: "key_not_found_or_expired",
+            keyLength: rawKey.length,
+            keyFormat: rawKey.startsWith("ss_") ? "stackshield" : "unknown",
+          });
+          return unauthorizedResponse("Invalid API key");
         }
 
         let body: any;
@@ -313,4 +330,21 @@ function jsonResponse(body: any): Response {
     status: 200,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function unauthorizedResponse(message: string): Response {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      error: { code: -32001, message },
+      id: null,
+    }),
+    {
+      status: 401,
+      headers: {
+        "Content-Type": "application/json",
+        "WWW-Authenticate": 'Bearer realm="StackShield MCP"',
+      },
+    },
+  );
 }

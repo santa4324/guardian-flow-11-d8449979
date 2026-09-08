@@ -191,7 +191,7 @@ function McpKeysPage() {
                 <pre className="rounded-lg bg-black/30 p-3 font-mono text-xs overflow-x-auto">{`{
   "mcpServers": {
     "stackshield": {
-      "url": "${typeof window !== "undefined" ? window.location.origin : "https://stackshield.org"}/api/mcp",
+      "url": "https://stackshield.org/api/mcp",
       "headers": {
         "Authorization": "Bearer ss_YOUR_KEY_HERE"
       }

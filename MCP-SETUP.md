@@ -27,6 +27,12 @@ Authorization: Bearer ss_your_api_key_here
 Content-Type: application/json
 ```
 
+If an MCP client cannot forward custom headers, use the equivalent query form:
+
+```
+POST https://stackshield.org/api/mcp?api_key=ss_your_api_key_here
+```
+
 The server speaks JSON-RPC 2.0 and implements the MCP `initialize`,
 `tools/list`, and `tools/call` methods.
 
