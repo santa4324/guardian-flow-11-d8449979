@@ -11,12 +11,5 @@
   "assets": {
     "binding": "STATIC_ASSETS",
     "directory": ".output/public"
-  },
-  "routes": [
-    {
-      "pattern": "stackshield.org",
-      "zone_name": "stackshield.org",
-      "custom_domain": true
-    }
-  ]
+  }
 }
