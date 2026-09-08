@@ -1818,6 +1818,27 @@ function TelegramCard() {
             >
               <Send className="h-3.5 w-3.5" /> Open Telegram
             </a>
+            <div className="rounded-lg border border-sky-500/20 bg-background/50 p-2.5">
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                If Telegram sends only <span className="font-semibold text-foreground">/start</span>, paste this complete command into the bot chat:
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-md border border-border/60 bg-background/70 px-2 py-1.5 text-[10px] font-mono text-sky-200">
+                  /start {userId}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(`/start ${userId}`);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="rounded-md border border-border/60 px-2 py-1.5 text-[10px] font-medium transition-colors hover:bg-muted/50"
+                >
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
             <div className="flex gap-2">
               <span className="grid h-4 w-4 flex-shrink-0 place-items-center rounded-full bg-sky-500 text-[9px] font-bold text-white">2</span>
               <p className="text-[10.5px] leading-relaxed text-muted-foreground">
