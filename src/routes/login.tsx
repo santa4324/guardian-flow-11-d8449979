@@ -6,6 +6,13 @@ import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
+function clearSupabaseBrowserSessions() {
+  if (typeof window === "undefined") return;
+  for (const key of Object.keys(window.localStorage)) {
+    if (/^sb-.+-auth-token$/.test(key)) window.localStorage.removeItem(key);
+  }
+}
+
 /**
  * Cloudflare Turnstile CAPTCHA helper.
  * Site key is public by design and baked into the client bundle.
@@ -43,6 +50,7 @@ export const Route = createFileRoute("/login")({
   }),
   beforeLoad: async () => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("session_reset") === "1") {
+      clearSupabaseBrowserSessions();
       await supabase.auth.signOut({ scope: "local" });
     }
     const { data } = await supabase.auth.getSession();
