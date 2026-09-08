@@ -6,6 +6,13 @@ export type Entitlement = {
   subscription_user_id: string;
   subscription_status: string | null;
   owner_user_id: string | null;
+  resolution_checks?: {
+    admin_role: boolean;
+    profile_email_match: boolean;
+    auth_email_match: boolean;
+    profile_found: boolean;
+    subscription_found: boolean;
+  };
 };
 
 /** Pure mapping used by the database resolver and entitlement regression tests. */
@@ -14,18 +21,30 @@ export function entitlementFromRecords(input: {
   profileEmail?: string | null;
   ownerEmail: string;
   admin: boolean;
+  authEmail?: string | null;
   subscription?: { plan?: string | null; status?: string | null; current_period_end?: string | null } | null;
 }): Entitlement {
   const owner = (input.profileEmail ?? "").trim().toLowerCase() === input.ownerEmail.trim().toLowerCase();
+  const authOwner = (input.authEmail ?? "").trim().toLowerCase() === input.ownerEmail.trim().toLowerCase();
+  const checks = (subscriptionFound: boolean) => ({
+    admin_role: input.admin,
+    profile_email_match: owner,
+    auth_email_match: authOwner,
+    profile_found: Boolean(input.profileEmail),
+    subscription_found: subscriptionFound,
+  });
   if (owner) {
-    return { plan: "pro", source: input.admin ? "admin_role" : "owner_email", subscription_user_id: input.userId, subscription_status: null, owner_user_id: input.userId };
+    return { plan: "pro", source: input.admin ? "admin_role" : "owner_email", subscription_user_id: input.userId, subscription_status: null, owner_user_id: input.userId, resolution_checks: checks(Boolean(input.subscription)) };
+  }
+  if (authOwner) {
+    return { plan: "pro", source: input.admin ? "admin_role" : "owner_email", subscription_user_id: input.userId, subscription_status: null, owner_user_id: input.userId, resolution_checks: checks(Boolean(input.subscription)) };
   }
   if (input.admin) {
-    return { plan: "pro", source: "admin_role", subscription_user_id: input.userId, subscription_status: null, owner_user_id: null };
+    return { plan: "pro", source: "admin_role", subscription_user_id: input.userId, subscription_status: null, owner_user_id: null, resolution_checks: checks(Boolean(input.subscription)) };
   }
   const subscription = input.subscription;
-  if (!subscription) return { plan: "free", source: "free_default", subscription_user_id: input.userId, subscription_status: null, owner_user_id: null };
-  if (subscription.status !== "active") return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: subscription.status ?? null, owner_user_id: null };
-  if (subscription.current_period_end && new Date(subscription.current_period_end) < new Date()) return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: "expired", owner_user_id: null };
-  return { plan: (subscription.plan as Plan) ?? "free", source: "subscription", subscription_user_id: input.userId, subscription_status: subscription.status, owner_user_id: null };
+  if (!subscription) return { plan: "free", source: "free_default", subscription_user_id: input.userId, subscription_status: null, owner_user_id: null, resolution_checks: checks(false) };
+  if (subscription.status !== "active") return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: subscription.status ?? null, owner_user_id: null, resolution_checks: checks(true) };
+  if (subscription.current_period_end && new Date(subscription.current_period_end) < new Date()) return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: "expired", owner_user_id: null, resolution_checks: checks(true) };
+  return { plan: (subscription.plan as Plan) ?? "free", source: "subscription", subscription_user_id: input.userId, subscription_status: subscription.status, owner_user_id: null, resolution_checks: checks(true) };
 }

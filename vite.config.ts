@@ -20,6 +20,8 @@ export default defineConfig({
       "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify("ymkoqrdjyxchacwjwrdk"),
       "import.meta.env.VITE_BUILD_COMMIT": JSON.stringify(process.env.VITE_BUILD_COMMIT ?? "unknown"),
       "import.meta.env.VITE_RUNTIME_SERVICE": JSON.stringify(process.env.VITE_RUNTIME_SERVICE ?? "stackshield-web"),
+      __STACKSHIELD_BUILD_COMMIT__: JSON.stringify(process.env.VITE_BUILD_COMMIT ?? "unknown"),
+      __STACKSHIELD_RUNTIME_SERVICE__: JSON.stringify(process.env.VITE_RUNTIME_SERVICE ?? "stackshield-web"),
     },
   },
 });

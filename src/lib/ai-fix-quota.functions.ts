@@ -40,6 +40,11 @@ export async function resolveEntitlement(
     .select("email")
     .eq("id", userId)
     .maybeSingle();
+  let authEmail: string | null = null;
+  if (!profile?.email) {
+    const { data: userData } = await (supabase as any).auth.admin.getUserById(userId);
+    authEmail = userData?.user?.email ?? null;
+  }
   const { data } = await supabase
     .from("subscriptions")
     .select("plan,status,current_period_end")
@@ -48,6 +53,7 @@ export async function resolveEntitlement(
   return entitlementFromRecords({
     userId,
     profileEmail: profile?.email,
+    authEmail,
     ownerEmail: process.env.STACKSHIELD_OWNER_EMAIL ?? "uniquedecor208@gmail.com",
     admin,
     subscription: data,
