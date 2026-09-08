@@ -103,28 +103,36 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       }
     );
 
-    const { data, error } = await supabase.auth.getClaims(token);
-    if (error || !data?.claims) {
+    // Validate against Supabase Auth directly. This works across signing-key
+    // changes during project migrations, while still trusting only the user
+    // returned by the Auth service rather than claims from the request token.
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) {
       logWarn(
         { event: 'auth.token_invalid', endpoint: 'requireSupabaseAuth', userId: null },
         {
           configuredSupabaseHost: new URL(SUPABASE_URL).host,
           ...tokenDiagnostics(token),
-          providerError: error?.message ?? 'No claims returned',
+          providerError: error?.message ?? 'No user returned',
         },
       );
       throw new Error('Unauthorized: Invalid token');
     }
 
-    if (!data.claims.sub) {
-      throw new Error('Unauthorized: No user ID found in token');
-    }
+    const claims = {
+      sub: data.user.id,
+      email: data.user.email,
+      role: 'authenticated',
+      aud: 'authenticated',
+      app_metadata: data.user.app_metadata,
+      user_metadata: data.user.user_metadata,
+    };
 
     return next({
       context: {
         supabase,
-        userId: data.claims.sub,
-        claims: data.claims,
+        userId: data.user.id,
+        claims,
       },
     });
   },
