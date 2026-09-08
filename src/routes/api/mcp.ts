@@ -380,10 +380,29 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
     }
   }
 
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { runScanForProvider } = await import("@/lib/scan-runner");
   let findings: any[];
   try {
-    findings = await runScanForProvider(userId, provider, project_ref, { githubToken });
+    // A full GitHub rescan can exceed Cloudflare's per-invocation subrequest
+    // limit before the fix operation starts. The preceding MCP scan is saved
+    // for this user/project, and applyGithubFix independently re-reads the
+    // current repository file and SHA before writing the PR.
+    if (provider === "github") {
+      const { data: saved } = await supabaseAdmin
+        .from("scan_results")
+        .select("findings")
+        .eq("user_id", userId)
+        .eq("provider", provider)
+        .eq("project_ref", project_ref)
+        .order("scanned_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const cachedFinding = ((saved?.findings as any[]) ?? []).find((item: any) => item.id === finding_id);
+      findings = cachedFinding ? [cachedFinding] : await runScanForProvider(userId, provider, project_ref, { githubToken });
+    } else {
+      findings = await runScanForProvider(userId, provider, project_ref, { githubToken });
+    }
   } catch (error) {
     const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
     await refundAiFix(userId);
@@ -405,7 +424,6 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
     return jsonResponse({ jsonrpc: "2.0", error: { code: -32002, message: "Fix option is no longer available for this finding." }, id });
   }
 
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { applyMcpFix } = await import("@/lib/mcp-fix");
   const result = await applyMcpFix(
     { supabase: supabaseAdmin, userId, claims: null, mcp: { ...mcp, preflight: preflight.preflight, providerToken: githubToken } } as any,
