@@ -3,6 +3,7 @@ import { runWithAiFix, aiFixDeniedMessage } from "./ai-fix-quota.functions";
 import { gh, ghRaw, redactSecretsOnLine, resolveGithubToken } from "./github-scan.functions";
 import { resolveSupabaseToken, runSql } from "./supabase-scan.functions";
 import { resolveVercelContext, vercelUrl } from "./vercel-scan.functions";
+import { logInfo, logWarn } from "./observability";
 
 type FixContext = { supabase: any; userId: string; claims: any };
 
@@ -26,7 +27,7 @@ export async function applyMcpFix(
   return runWithAiFix<McpFixResult>(context, `mcp.fix.${provider}`, {
     onDenied: (d) => ({
       ok: false,
-      error: aiFixDeniedMessage(d),
+      error: `${aiFixDeniedMessage(d)} Server entitlement: plan=${d.plan}, used=${d.used}, limit=${d.limit}.`,
       reason: d.reason,
       plan: d.plan,
       used: d.used,
@@ -35,6 +36,15 @@ export async function applyMcpFix(
     onError: (error) => ({ ok: false, error: error instanceof Error ? error.message : String(error) }),
     isFailure: (result) => !result.ok,
     run: async (gate) => {
+      logInfo({ event: "mcp.fix.authorized", userId: context.userId }, {
+        provider,
+        projectRef,
+        findingId: finding.id,
+        optionId,
+        plan: gate.plan,
+        used: gate.used,
+        remaining: gate.remaining,
+      });
       if (provider === "supabase") {
         const option = finding.fixOptions?.find((item: any) => item.id === optionId);
         if (!option?.sql) throw new Error("That Supabase fix option is no longer available.");
@@ -57,6 +67,15 @@ export async function applyMcpFix(
 
       return applyVercelFix(context.userId, projectRef, finding, optionId, gate);
     },
+  }).catch((error) => {
+    logWarn({ event: "mcp.fix.failed", userId: context.userId }, {
+      provider,
+      projectRef,
+      findingId: finding.id,
+      optionId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
   });
 }
 

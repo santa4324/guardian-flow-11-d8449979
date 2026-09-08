@@ -358,12 +358,13 @@ async function handleApplyFix(userId: string, args: any, id: number) {
     fix_option_id,
   );
 
+  // Return application failures as tool content so MCP clients display the
+  // actual plan/quota/provider reason instead of collapsing everything into a
+  // generic transport error.
   return jsonResponse({
     jsonrpc: "2.0",
-    result: result.ok
-      ? { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] }
-      : undefined,
-    error: result.ok ? undefined : { code: -32003, message: result.error, data: result },
+    result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
+    isError: !result.ok,
     id,
   });
 }
