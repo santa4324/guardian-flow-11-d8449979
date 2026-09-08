@@ -363,8 +363,10 @@ async function handleApplyFix(userId: string, args: any, id: number) {
   // generic transport error.
   return jsonResponse({
     jsonrpc: "2.0",
-    result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
-    isError: !result.ok,
+    result: {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      isError: !result.ok,
+    },
     id,
   });
 }
