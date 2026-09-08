@@ -30,7 +30,7 @@ export const getProviderConnections = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { OAUTH_PROVIDERS, providerConfig } = await import("./provider-oauth.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { logInfo, logWarn } = await import("@/lib/observability");
+    const { logInfo, logWarn, logError } = await import("@/lib/observability");
 
     // Newer columns (scan_schedule, auto_merge_low_risk) may not exist yet if
     // the migration hasn't run on the connected database. A failed SELECT would
@@ -50,7 +50,16 @@ export const getProviderConnections = createServerFn({ method: "GET" })
         .select(columns)
         .eq("user_id", context.userId);
 
-    const full = await runSelect(FULL_COLUMNS);
+    let full;
+    try {
+      full = await runSelect(FULL_COLUMNS);
+    } catch (error) {
+      logError(
+        { event: "provider.connections.query_failed", endpoint: "getProviderConnections", userId: context.userId },
+        error,
+      );
+      throw error;
+    }
     if (full.error) {
       const base = await runSelect(BASE_COLUMNS);
       data = base.data;
