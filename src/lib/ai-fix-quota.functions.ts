@@ -35,19 +35,20 @@ export async function resolveEntitlement(
   const admin = await isAdmin(supabase, userId);
   // Keep the complimentary owner entitlement aligned with the billing page
   // even when the migrated user_roles RPC is unavailable.
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("email")
     .eq("id", userId)
     .maybeSingle();
   let authEmail: string | null = null;
+  let authError: string | null = null;
   try {
     const { data: userData } = await (supabase as any).auth.admin.getUserById(userId);
     authEmail = userData?.user?.email ?? null;
-  } catch {
-    authEmail = null;
+  } catch (error) {
+    authError = error instanceof Error ? error.message : String(error);
   }
-  const { data } = await supabase
+  const { data, error: subscriptionError } = await supabase
     .from("subscriptions")
     .select("plan,status,current_period_end")
     .eq("user_id", userId)
@@ -56,6 +57,7 @@ export async function resolveEntitlement(
     userId,
     profileEmail: profile?.email,
     authEmail,
+    lookupErrors: { profile: profileError?.message ?? null, auth: authError, subscription: subscriptionError?.message ?? null },
     ownerEmail: process.env.STACKSHIELD_OWNER_EMAIL ?? "uniquedecor208@gmail.com",
     admin,
     subscription: data,

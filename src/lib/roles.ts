@@ -6,12 +6,13 @@
 // This helper therefore performs the check via the service-role admin client,
 // which bypasses that revoke. The `supabase` argument is accepted only for
 // backward compatibility and is not used.
-export async function isAdmin(_supabase: unknown, userId: string): Promise<boolean> {
+export async function isAdmin(supabase: any, userId: string): Promise<boolean> {
   if (!userId) return false;
   const ownerEmail = (process.env.STACKSHIELD_OWNER_EMAIL ?? "uniquedecor208@gmail.com").trim().toLowerCase();
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.rpc("has_role", {
+    const roleClient = supabase && typeof supabase.rpc === "function" ? supabase : supabaseAdmin;
+    const { data, error } = await roleClient.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
     });
@@ -21,7 +22,7 @@ export async function isAdmin(_supabase: unknown, userId: string): Promise<boole
     // project is migrated and that RPC/row is missing, preserve the explicit
     // complimentary owner plan without granting it to other accounts.
     if (error || !data) {
-      const { data: profile } = await supabaseAdmin
+      const { data: profile } = await roleClient
         .from("profiles")
         .select("email")
         .eq("id", userId)

@@ -12,6 +12,7 @@ export type Entitlement = {
     auth_email_match: boolean;
     profile_found: boolean;
     subscription_found: boolean;
+    lookup_errors?: { profile?: string | null; auth?: string | null; subscription?: string | null };
   };
 };
 
@@ -22,6 +23,7 @@ export function entitlementFromRecords(input: {
   ownerEmail: string;
   admin: boolean;
   authEmail?: string | null;
+  lookupErrors?: { profile?: string | null; auth?: string | null; subscription?: string | null };
   subscription?: { plan?: string | null; status?: string | null; current_period_end?: string | null } | null;
 }): Entitlement {
   const owner = (input.profileEmail ?? "").trim().toLowerCase() === input.ownerEmail.trim().toLowerCase();
@@ -32,6 +34,7 @@ export function entitlementFromRecords(input: {
     auth_email_match: authOwner,
     profile_found: Boolean(input.profileEmail),
     subscription_found: subscriptionFound,
+    lookup_errors: input.lookupErrors,
   });
   if (owner) {
     return { plan: "pro", source: input.admin ? "admin_role" : "owner_email", subscription_user_id: input.userId, subscription_status: null, owner_user_id: input.userId, resolution_checks: checks(Boolean(input.subscription)) };
