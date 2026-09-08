@@ -166,6 +166,15 @@ function referencesRoleCheck(text: string | null | undefined): boolean {
   return /\b(has_role|is_admin|has_permission|current_user_has_role|jwt->>'role')\b/i.test(text);
 }
 
+function isDenyAllPolicy(policy: { qual?: string | null; with_check?: string | null }): boolean {
+  const isFalse = (value: string | null | undefined) => {
+    if (!value) return false;
+    const normalized = value.replace(/\s+/g, "").toLowerCase();
+    return normalized === "false" || normalized === "(false)";
+  };
+  return isFalse(policy.qual) && isFalse(policy.with_check);
+}
+
 // ------- Scan -------
 
 export const scanSupabase = createServerFn({ method: "POST" })
@@ -355,6 +364,7 @@ export async function scanSupabaseProject(accessToken: string, data: { projectRe
         if (ps.length === 0) continue; // covered by rls_no_policies
         const authenticatedPolicies = ps.filter((p) => /\bauthenticated\b/i.test(p.roles));
         if (authenticatedPolicies.length === 0) continue;
+        if (authenticatedPolicies.every((p) => isDenyAllPolicy(p))) continue;
         const anyRoleChecked = authenticatedPolicies.some(
           (p) => referencesRoleCheck(p.qual) || referencesRoleCheck(p.with_check),
         );
@@ -416,13 +426,15 @@ function buildFixOptions(
   const t = `public."${table}"`;
   const enableRls = `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`;
   const prefix = kind === "disabled" ? `${enableRls}\n` : "";
+  const policyName = `stackshield_lockdown_${table.replace(/[^a-zA-Z0-9_]+/g, "_")}`;
 
   const lockdown = {
     id: "lockdown",
     label: "Lockdown (deny all)",
     description:
-      "Enable RLS with no policies. Safest. Reads/writes blocked until you add policies.",
-    sql: enableRls,
+      "Enable RLS and add an explicit restrictive deny policy. Reads/writes are blocked until you add policies.",
+    sql: `${prefix}DROP POLICY IF EXISTS "${policyName}" ON ${t};
+CREATE POLICY "${policyName}" ON ${t} AS RESTRICTIVE FOR ALL TO public USING (false) WITH CHECK (false);`,
   };
 
   const grants = `GRANT SELECT, INSERT, UPDATE, DELETE ON ${t} TO authenticated;\nGRANT ALL ON ${t} TO service_role;`;
@@ -497,6 +509,17 @@ export const applySupabaseFix = createServerFn({ method: "POST" })
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
+    const executableSql = data.sql
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/--[^\n\r]*/g, "")
+      .trim();
+    if (!executableSql) {
+      return {
+        ok: false as const,
+        error: "This strategy is advisory and requires manual policy review; no SQL was applied.",
+        reason: "manual_review",
+      };
+    }
     // The reservation is refunded automatically if runSql throws or times out.
     return runWithAiFix<ApplySupabaseFixResult>(context, "fix.supabase", {
       onDenied: (d) => ({

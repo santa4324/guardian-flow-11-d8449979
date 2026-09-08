@@ -8,7 +8,7 @@ import { logInfo, logWarn } from "./observability";
 import { BUILD_COMMIT, RUNTIME_SERVICE } from "./runtime-info";
 
 type FixContext = { supabase: any; userId: string; claims: any; mcp?: { traceId: string; keyId: string; keyPrefix: string; providerToken?: string; preflight?: McpPreflight } };
-type FixErrorCode = "PLAN_DENIED" | "IDENTITY_MAPPING_FAILED" | "QUOTA_EXHAUSTED" | "GITHUB_AUTH_MISSING" | "WRONG_INSTALLATION" | "GITHUB_UPSTREAM_FAILED" | "INTERNAL_ERROR";
+type FixErrorCode = "PLAN_DENIED" | "IDENTITY_MAPPING_FAILED" | "QUOTA_EXHAUSTED" | "GITHUB_AUTH_MISSING" | "WRONG_INSTALLATION" | "GITHUB_UPSTREAM_FAILED" | "MANUAL_REVIEW_REQUIRED" | "INTERNAL_ERROR";
 
 export type McpFixResult =
   | { ok: true; provider: string; action: string; detail: string; status?: "applied" | "pending_merge"; pull_request_url?: string; plan: string; used: number; remaining: number; trace_id: string }
@@ -134,6 +134,18 @@ export async function applyMcpFix(
       });
       if (provider === "supabase") {
         const option = finding.fixOptions?.find((item: any) => item.id === optionId);
+        if (optionId === "advisory") {
+          return {
+            ok: false as const,
+            code: "MANUAL_REVIEW_REQUIRED" as const,
+            error: "This Supabase finding requires manual policy review; no SQL was applied.",
+            reason: "advisory",
+            plan: gate.plan,
+            used: gate.used,
+            remaining: gate.remaining,
+            trace_id: traceId,
+          };
+        }
         if (!option?.sql) throw new Error("That Supabase fix option is no longer available.");
         const token = await resolveSupabaseToken(context.userId);
         await runSql(token, projectRef, option.sql);
