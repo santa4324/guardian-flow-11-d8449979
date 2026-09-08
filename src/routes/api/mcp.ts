@@ -360,10 +360,30 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
 
   // Re-scan immediately before applying so an old MCP response cannot apply
   // an action to a finding or file that has changed since it was reported.
+  let githubToken: string | undefined;
+  if (provider === "github") {
+    const { getValidAccessToken } = await import("@/lib/provider-oauth.server");
+    try {
+      githubToken = (await getValidAccessToken(userId, "github")) ?? undefined;
+    } catch (error) {
+      const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
+      await refundAiFix(userId);
+      const message = error instanceof Error ? error.message : String(error);
+      const result = { ok: false, code: "GITHUB_AUTH_MISSING", error: message, trace_id: mcp.traceId };
+      return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: true }, id });
+    }
+    if (!githubToken) {
+      const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
+      await refundAiFix(userId);
+      const result = { ok: false, code: "GITHUB_AUTH_MISSING", error: "No GitHub connection found. Connect GitHub with secure sign-in, or paste an access token.", trace_id: mcp.traceId };
+      return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: true }, id });
+    }
+  }
+
   const { runScanForProvider } = await import("@/lib/scan-runner");
   let findings: any[];
   try {
-    findings = await runScanForProvider(userId, provider, project_ref);
+    findings = await runScanForProvider(userId, provider, project_ref, { githubToken });
   } catch (error) {
     const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
     await refundAiFix(userId);
@@ -388,7 +408,7 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { applyMcpFix } = await import("@/lib/mcp-fix");
   const result = await applyMcpFix(
-    { supabase: supabaseAdmin, userId, claims: null, mcp: { ...mcp, preflight: preflight.preflight } } as any,
+    { supabase: supabaseAdmin, userId, claims: null, mcp: { ...mcp, preflight: preflight.preflight, providerToken: githubToken } } as any,
     provider,
     project_ref,
     finding,

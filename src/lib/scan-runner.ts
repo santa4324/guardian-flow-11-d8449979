@@ -24,6 +24,7 @@ export async function runScanForProvider(
   userId: string,
   provider: "supabase" | "github" | "vercel",
   projectRef: string,
+  options?: { githubToken?: string },
 ): Promise<any[]> {
   if (provider === "supabase") {
     const { getValidAccessToken } = await import("./provider-oauth.server");
@@ -37,7 +38,7 @@ export async function runScanForProvider(
 
   if (provider === "github") {
     const { getValidAccessToken } = await import("./provider-oauth.server");
-    const token = await getValidAccessToken(userId, "github");
+    const token = options?.githubToken ?? await getValidAccessToken(userId, "github");
     if (!token) throw new Error("No GitHub token found. Reconnect GitHub first.");
 
     const { scanGithubRepo } = await import("@/lib/github-scan.functions");

@@ -7,7 +7,7 @@ import { resolveVercelContext, vercelUrl } from "./vercel-scan.functions";
 import { logInfo, logWarn } from "./observability";
 import { BUILD_COMMIT, RUNTIME_SERVICE } from "./runtime-info";
 
-type FixContext = { supabase: any; userId: string; claims: any; mcp?: { traceId: string; keyId: string; keyPrefix: string } };
+type FixContext = { supabase: any; userId: string; claims: any; mcp?: { traceId: string; keyId: string; keyPrefix: string; providerToken?: string; preflight?: McpPreflight } };
 type FixErrorCode = "PLAN_DENIED" | "IDENTITY_MAPPING_FAILED" | "QUOTA_EXHAUSTED" | "GITHUB_AUTH_MISSING" | "WRONG_INSTALLATION" | "GITHUB_UPSTREAM_FAILED" | "INTERNAL_ERROR";
 
 export type McpFixResult =
@@ -150,7 +150,7 @@ export async function applyMcpFix(
       }
 
       if (provider === "github") {
-        return applyGithubFix(context.userId, projectRef, finding, optionId, gate);
+        return applyGithubFix(context.userId, projectRef, finding, optionId, gate, context.mcp?.providerToken);
       }
 
       return applyVercelFix(context.userId, projectRef, finding, optionId, gate);
@@ -180,12 +180,13 @@ async function applyGithubFix(
   finding: any,
   action: string,
   gate: { plan: string; used: number; remaining: number; trace_id: string },
+  providerToken?: string,
 ): Promise<McpFixResult> {
   if (!["redact_line", "delete_file", "enable_branch_protection"].includes(action)) {
     throw new Error("That GitHub finding does not have an automated MCP fix.");
   }
   const [owner, repo] = repoRef.split("/");
-  const token = await resolveGithubToken(userId);
+  const token = providerToken ?? await resolveGithubToken(userId);
   const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
   const branch = repoInfo.default_branch ?? "main";
 
