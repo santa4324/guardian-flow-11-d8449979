@@ -741,7 +741,7 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
         for (const key of Object.keys(window.localStorage)) {
           if (/^sb-.+-auth-token$/.test(key)) window.localStorage.removeItem(key);
         }
-        setError("Your sign-in session is no longer valid. Sign in again to continue.");
+        setError("Your StackShield session is no longer valid. Sign out and sign in again from the account menu.");
         setState({ status: "error" });
         return;
       }
@@ -777,14 +777,6 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
         >
           Retry secure sign-in
         </button>
-        {error?.includes("session is no longer valid") && (
-          <a
-            href="/login?session_reset=1"
-            className="mt-3 ml-3 inline-flex rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground"
-          >
-            Sign in again
-          </a>
-        )}
       </div>
     );
   }
