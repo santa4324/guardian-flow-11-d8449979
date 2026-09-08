@@ -3,8 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isAdmin } from "./roles";
 import { logError, logWarn } from "./observability";
 import { isTimeoutError } from "./fetch-timeout";
-
-export type Plan = "free" | "starter" | "pro" | "team";
+import { entitlementFromRecords, type Entitlement, type Plan } from "./entitlement";
 
 // Monthly AI auto-fix caps per pricing page.
 // Free: 0 (AI auto-fix disabled). Starter: 20. Pro: 200. Team: legacy → 200.
@@ -24,7 +23,16 @@ export async function resolvePlan(
   userId: string,
   _claims: any,
 ): Promise<Plan> {
-  if (await isAdmin(supabase, userId)) return "pro";
+  return (await resolveEntitlement(supabase, userId, _claims)).plan;
+}
+
+/** Canonical entitlement resolver shared by UI, scans, MCP, and fixes. */
+export async function resolveEntitlement(
+  supabase: any,
+  userId: string,
+  _claims: any,
+): Promise<Entitlement> {
+  const admin = await isAdmin(supabase, userId);
   // Keep the complimentary owner entitlement aligned with the billing page
   // even when the migrated user_roles RPC is unavailable.
   const { data: profile } = await supabase
@@ -32,19 +40,18 @@ export async function resolvePlan(
     .select("email")
     .eq("id", userId)
     .maybeSingle();
-  if ((profile?.email ?? "").trim().toLowerCase() === (process.env.STACKSHIELD_OWNER_EMAIL ?? "uniquedecor208@gmail.com").trim().toLowerCase()) {
-    return "pro";
-  }
   const { data } = await supabase
     .from("subscriptions")
     .select("plan,status,current_period_end")
     .eq("user_id", userId)
     .maybeSingle();
-  if (!data) return "free";
-  if (data.status !== "active") return "free";
-  if (data.current_period_end && new Date(data.current_period_end) < new Date()) return "free";
-  const plan = (data.plan as Plan) ?? "free";
-  return plan;
+  return entitlementFromRecords({
+    userId,
+    profileEmail: profile?.email,
+    ownerEmail: process.env.STACKSHIELD_OWNER_EMAIL ?? "uniquedecor208@gmail.com",
+    admin,
+    subscription: data,
+  });
 }
 
 /**

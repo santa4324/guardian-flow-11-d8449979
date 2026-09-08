@@ -5,12 +5,14 @@ import { gh, ghRaw, redactSecretsOnLine, resolveGithubToken } from "./github-sca
 import { resolveSupabaseToken, runSql } from "./supabase-scan.functions";
 import { resolveVercelContext, vercelUrl } from "./vercel-scan.functions";
 import { logInfo, logWarn } from "./observability";
+import { BUILD_COMMIT, RUNTIME_SERVICE } from "./runtime-info";
 
-type FixContext = { supabase: any; userId: string; claims: any };
+type FixContext = { supabase: any; userId: string; claims: any; mcp?: { traceId: string; keyId: string; keyPrefix: string } };
+type FixErrorCode = "PLAN_DENIED" | "IDENTITY_MAPPING_FAILED" | "QUOTA_EXHAUSTED" | "GITHUB_AUTH_MISSING" | "WRONG_INSTALLATION" | "GITHUB_UPSTREAM_FAILED" | "INTERNAL_ERROR";
 
 export type McpFixResult =
-  | { ok: true; provider: string; action: string; detail: string; plan: string; used: number; remaining: number }
-  | { ok: false; error: string; reason?: string; plan?: string; used?: number; remaining?: number };
+  | { ok: true; provider: string; action: string; detail: string; plan: string; used: number; remaining: number; trace_id: string }
+  | { ok: false; code: FixErrorCode; error: string; reason?: string; plan?: string; used?: number; remaining?: number; trace_id: string };
 
 /**
  * Apply one of the scanner's already-present fix options. MCP never accepts
@@ -26,24 +28,61 @@ export async function applyMcpFix(
 ): Promise<McpFixResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const status = await getMcpAccountStatus(context.userId);
+  const traceId = context.mcp?.traceId ?? crypto.randomUUID();
+  const connection = await supabaseAdmin
+    .from("provider_oauth_connections")
+    .select("id, user_id, external_id, account_label, metadata")
+    .eq("user_id", context.userId)
+    .eq("provider", provider)
+    .maybeSingle();
+  const connectionMetadata = (connection.data?.metadata ?? {}) as Record<string, any>;
+  const diagnostics = {
+    traceId,
+    deploymentCommit: BUILD_COMMIT,
+    runtimeService: RUNTIME_SERVICE,
+    mcpKeyId: context.mcp?.keyId ?? null,
+    mcpKeyPrefix: context.mcp?.keyPrefix ?? null,
+    userId: context.userId,
+    workspaceId: null,
+    organizationId: null,
+    subscriptionOwnerId: status.owner_user_id,
+    resolvedPlan: status.plan,
+    entitlementSource: status.source,
+    entitlementFunction: "resolveEntitlement",
+    entitlementBranch: status.source,
+    quotaSource: "ai_fix_usage",
+    githubInstallationId: provider === "github" ? connection.data?.external_id ?? connectionMetadata.installation_id ?? null : null,
+  };
+  logInfo({ event: "mcp.fix.authorization.decision", endpoint: "/api/mcp", requestId: traceId, userId: context.userId }, {
+    ...diagnostics,
+    provider,
+    projectRef,
+    findingId: finding.id,
+    optionId,
+    allowed: status.mcp_access && status.fixes_remaining > 0,
+  });
   if (!status.mcp_access) {
     return {
       ok: false,
+      code: "PLAN_DENIED",
       error: `MCP fixes require Starter or Pro. Server entitlement: plan=${status.plan}, used=${status.fixes_used}, limit=${status.fixes_limit}.`,
       reason: "plan_free",
       plan: status.plan,
       used: status.fixes_used,
       remaining: status.fixes_remaining,
+      trace_id: traceId,
     };
   }
   if (status.fixes_remaining <= 0) {
     return {
       ok: false,
+      code: "QUOTA_EXHAUSTED",
       error: `Monthly MCP fix limit reached. Server entitlement: plan=${status.plan}, used=${status.fixes_used}, limit=${status.fixes_limit}.`,
       reason: "limit_reached",
       plan: status.plan,
       used: status.fixes_used,
       remaining: 0,
+      trace_id: traceId,
     };
   }
 
@@ -52,9 +91,9 @@ export async function applyMcpFix(
   const { error: reserveError } = await supabaseAdmin
     .from("ai_fix_usage")
     .upsert({ user_id: context.userId, period_start: periodStart, count: nextCount, updated_at: new Date().toISOString() }, { onConflict: "user_id,period_start" });
-  if (reserveError) return { ok: false, error: reserveError.message, reason: "error", plan: status.plan, used: status.fixes_used, remaining: status.fixes_remaining };
+  if (reserveError) return { ok: false, code: "INTERNAL_ERROR", error: reserveError.message, reason: "error", plan: status.plan, used: status.fixes_used, remaining: status.fixes_remaining, trace_id: traceId };
 
-  const gate = { plan: status.plan, used: nextCount, remaining: status.fixes_remaining - 1 };
+  const gate = { plan: status.plan, used: nextCount, remaining: status.fixes_remaining - 1, trace_id: traceId };
   try {
     const result = await (async () => {
       logInfo({ event: "mcp.fix.authorized", userId: context.userId }, {
@@ -65,6 +104,7 @@ export async function applyMcpFix(
         plan: gate.plan,
         used: gate.used,
         remaining: gate.remaining,
+        trace_id: traceId,
       });
       if (provider === "supabase") {
         const option = finding.fixOptions?.find((item: any) => item.id === optionId);
@@ -72,13 +112,14 @@ export async function applyMcpFix(
         const token = await resolveSupabaseToken(context.userId);
         await runSql(token, projectRef, option.sql);
         return {
-          ok: true,
+          ok: true as const,
           provider,
           action: optionId,
           detail: `Applied SQL fix to ${finding.schema ?? "public"}.${finding.table}.`,
           plan: gate.plan,
           used: gate.used,
           remaining: gate.remaining,
+          trace_id: traceId,
         };
       }
 
@@ -99,7 +140,11 @@ export async function applyMcpFix(
       optionId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    const message = error instanceof Error ? error.message : String(error);
+    const code: FixErrorCode = provider === "github"
+      ? (/No GitHub connection found/i.test(message) ? "GITHUB_AUTH_MISSING" : /installation/i.test(message) ? "WRONG_INSTALLATION" : "GITHUB_UPSTREAM_FAILED")
+      : "INTERNAL_ERROR";
+    return { ok: false, code, error: message, trace_id: traceId, plan: status.plan, used: gate.used, remaining: gate.remaining };
   }
 }
 
@@ -108,7 +153,7 @@ async function applyGithubFix(
   repoRef: string,
   finding: any,
   action: string,
-  gate: { plan: string; used: number; remaining: number },
+  gate: { plan: string; used: number; remaining: number; trace_id: string },
 ): Promise<McpFixResult> {
   if (!["redact_line", "delete_file", "enable_branch_protection"].includes(action)) {
     throw new Error("That GitHub finding does not have an automated MCP fix.");
@@ -212,7 +257,7 @@ async function applyVercelFix(
   projectId: string,
   finding: any,
   action: string,
-  gate: { plan: string; used: number; remaining: number },
+  gate: { plan: string; used: number; remaining: number; trace_id: string },
 ): Promise<McpFixResult> {
   if (!["delete_env", "remove_preview_target", "delete_preview_deployment"].includes(action)) {
     throw new Error("That Vercel finding does not have an automated MCP fix.");

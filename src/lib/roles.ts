@@ -20,7 +20,7 @@ export async function isAdmin(_supabase: unknown, userId: string): Promise<boole
     // The owner role was seeded during the original Supabase migration. If a
     // project is migrated and that RPC/row is missing, preserve the explicit
     // complimentary owner plan without granting it to other accounts.
-    if (error || data !== true) {
+    if (error || !data) {
       const { data: profile } = await supabaseAdmin
         .from("profiles")
         .select("email")

@@ -8,7 +8,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createHash, randomBytes } from "crypto";
 import { z } from "zod";
-import { resolvePlan } from "./ai-fix-quota.functions";
+import { resolveEntitlement, resolvePlan } from "./ai-fix-quota.functions";
+import { BUILD_COMMIT, RUNTIME_SERVICE } from "./runtime-info";
 
 /** Hash a raw API key with SHA-256 */
 function hashKey(raw: string): string {
@@ -91,20 +92,19 @@ export const revokeApiKey = createServerFn({ method: "POST" })
  * Verify an API key (used by the MCP server).
  * Returns the userId if valid, null otherwise.
  */
-export async function verifyApiKey(rawKey: string): Promise<string | null> {
+export type McpIdentity = { keyId: string; keyPrefix: string; userId: string };
+
+export async function verifyApiKeyIdentity(rawKey: string): Promise<McpIdentity | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const keyHash = hashKey(rawKey);
 
   const { data } = await (supabaseAdmin as any)
     .from("stackshield_api_keys")
-    .select("user_id, expires_at")
+    .select("id, user_id, key_prefix, expires_at")
     .eq("key_hash", keyHash)
     .maybeSingle();
 
   if (!data) return null;
-
-  const plan = await resolvePlan(supabaseAdmin, (data as any).user_id, null);
-  if (plan === "free") return null;
 
   // Check expiration
   const expiresAt = (data as any).expires_at;
@@ -118,13 +118,18 @@ export async function verifyApiKey(rawKey: string): Promise<string | null> {
     .update({ last_used_at: new Date().toISOString() })
     .eq("key_hash", keyHash);
 
-  return (data as any).user_id;
+  return { keyId: data.id, keyPrefix: data.key_prefix, userId: data.user_id };
+}
+
+/** Authentication only; entitlement is enforced by the MCP fix gate. */
+export async function verifyApiKey(rawKey: string): Promise<string | null> {
+  return (await verifyApiKeyIdentity(rawKey))?.userId ?? null;
 }
 
 /** Safe entitlement status for MCP clients; never returns key material. */
 export async function getMcpAccountStatus(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const plan = await resolvePlan(supabaseAdmin, userId, null);
+  const entitlement = await resolveEntitlement(supabaseAdmin, userId, null);
   const periodStart = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, "0")}-01`;
   const { data } = await supabaseAdmin
     .from("ai_fix_usage")
@@ -134,6 +139,15 @@ export async function getMcpAccountStatus(userId: string) {
     .maybeSingle();
   const limits: Record<string, number> = { free: 0, starter: 20, pro: 200, team: 200 };
   const used = data?.count ?? 0;
-  const limit = limits[plan] ?? 0;
-  return { plan, mcp_access: plan !== "free", fixes_used: used, fixes_limit: limit, fixes_remaining: Math.max(0, limit - used), period_start: periodStart };
+  const limit = limits[entitlement.plan] ?? 0;
+  return {
+    ...entitlement,
+    mcp_access: entitlement.plan !== "free",
+    fixes_used: used,
+    fixes_limit: limit,
+    fixes_remaining: Math.max(0, limit - used),
+    period_start: periodStart,
+    deployment_commit: BUILD_COMMIT,
+    runtime_service: RUNTIME_SERVICE,
+  };
 }

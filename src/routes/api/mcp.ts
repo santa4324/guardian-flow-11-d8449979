@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logInfo, logWarn } from "@/lib/observability";
+import { BUILD_COMMIT, RUNTIME_SERVICE } from "@/lib/runtime-info";
 
 /**
  * MCP (Model Context Protocol) server endpoint.
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/api/mcp")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const traceId = crypto.randomUUID();
         // Some MCP clients strip custom headers, so accept the documented
         // query form as a fallback. Never log the raw key.
         const url = new URL(request.url);
@@ -38,9 +40,10 @@ export const Route = createFileRoute("/api/mcp")({
           return unauthorizedResponse("Missing API key");
         }
 
-        const { verifyApiKey } = await import("@/lib/mcp-api-key.functions");
-        const userId = await verifyApiKey(rawKey);
-        if (!userId) {
+        const { verifyApiKeyIdentity } = await import("@/lib/mcp-api-key.functions");
+        const identity = await verifyApiKeyIdentity(rawKey);
+        const userId = identity?.userId ?? "";
+        if (!identity) {
           logWarn({
             event: "mcp.auth.failed",
             authSource,
@@ -50,6 +53,13 @@ export const Route = createFileRoute("/api/mcp")({
           });
           return unauthorizedResponse("Invalid API key");
         }
+
+        logInfo({ event: "mcp.request.authenticated", endpoint: "/api/mcp", requestId: traceId, userId }, {
+          keyPrefix: identity.keyPrefix,
+          keyId: identity.keyId,
+          deploymentCommit: BUILD_COMMIT,
+          runtimeService: RUNTIME_SERVICE,
+        });
 
         let body: any;
         try {
@@ -162,10 +172,17 @@ export const Route = createFileRoute("/api/mcp")({
               if (toolName === "stackshield_account_status") {
                 const { getMcpAccountStatus } = await import("@/lib/mcp-api-key.functions");
                 const status = await getMcpAccountStatus(userId);
+                logInfo({ event: "mcp.entitlement.status", endpoint: "/api/mcp", requestId: traceId, userId }, {
+                  keyPrefix: identity.keyPrefix,
+                  keyId: identity.keyId,
+                  deploymentCommit: BUILD_COMMIT,
+                  runtimeService: RUNTIME_SERVICE,
+                  ...status,
+                });
                 return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(status, null, 2) }] }, id });
               }
               if (toolName === "stackshield_apply_fix") {
-                return await handleApplyFix(userId, args, id);
+                return await handleApplyFix(userId, args, id, { traceId, keyId: identity.keyId, keyPrefix: identity.keyPrefix });
               }
               return jsonResponse({
                 jsonrpc: "2.0",
@@ -322,7 +339,7 @@ async function handleGetFindings(userId: string, args: any, id: number) {
   });
 }
 
-async function handleApplyFix(userId: string, args: any, id: number) {
+async function handleApplyFix(userId: string, args: any, id: number, mcp: { traceId: string; keyId: string; keyPrefix: string }) {
   const { project_ref, provider, finding_id, fix_option_id, confirm } = args;
   if (!project_ref || !provider || !finding_id || !fix_option_id || confirm !== true) {
     return jsonResponse({
@@ -351,7 +368,7 @@ async function handleApplyFix(userId: string, args: any, id: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { applyMcpFix } = await import("@/lib/mcp-fix");
   const result = await applyMcpFix(
-    { supabase: supabaseAdmin, userId, claims: null },
+    { supabase: supabaseAdmin, userId, claims: null, mcp },
     provider,
     project_ref,
     finding,

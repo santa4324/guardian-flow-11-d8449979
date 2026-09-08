@@ -8,6 +8,7 @@
     "build": "vite build && node scripts/fix-cloudflare-assets-binding.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
+    "test:mcp": "node --test tests/mcp-entitlement.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
