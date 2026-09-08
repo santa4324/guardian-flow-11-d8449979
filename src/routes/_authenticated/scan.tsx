@@ -62,6 +62,7 @@ import { AiDisclaimerBanner } from "@/components/sentinel/AiDisclaimerBanner";
 import { FixConfirmDialog, type FixConfirmDetails } from "@/components/sentinel/FixConfirmDialog";
 import { UpgradeModal } from "@/components/sentinel/UpgradeModal";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/scan")({
   head: () => ({
@@ -732,6 +733,14 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
       });
     } catch (e) {
       console.error("[SecureSignIn] load failed:", e);
+      const message = e instanceof Error ? e.message : String(e ?? "");
+      if (/unauthorized: invalid token/i.test(message)) {
+        // A Supabase project migration invalidates sessions issued by the old project.
+        // Clear the local session so the user can authenticate against the new project.
+        await supabase.auth.signOut({ scope: "local" });
+        window.location.replace("/login?session_reset=1");
+        return;
+      }
       setError("Secure sign-in status could not be loaded. Please retry.");
       setState({ status: "error" });
     }
