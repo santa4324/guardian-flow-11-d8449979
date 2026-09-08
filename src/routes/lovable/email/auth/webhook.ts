@@ -127,7 +127,7 @@ async function verifyWebhookSignature(
     // No secret configured — skip verification (dev mode)
     logWarn(
       { event: 'email.auth.webhook.no_secret', endpoint: '/lovable/email/auth/webhook' },
-      new Error('SEND_EMAIL_HOOK_SECRET not set — skipping signature verification'),
+      { reason: 'SEND_EMAIL_HOOK_SECRET not set — skipping signature verification' },
     )
     return true
   }
@@ -156,7 +156,7 @@ async function verifyWebhookSignature(
     )
 
     const bodyData = encoder.encode(body)
-    const sigData = encoder.decode(base64ToArrayBuffer(expectedSig))
+    const sigData = base64ToArrayBuffer(expectedSig)
 
     return await crypto.subtle.verify('HMAC', key, sigData, bodyData)
   } catch (error) {
@@ -223,7 +223,7 @@ export const Route = createFileRoute('/lovable/email/auth/webhook')({
               event: 'email.auth.webhook.invalid_payload',
               endpoint: '/lovable/email/auth/webhook',
             },
-            new Error('Missing user.email or email_data.email_action_type'),
+            { reason: 'Missing user.email or email_data.email_action_type' },
           )
           return Response.json({ error: 'Invalid payload' }, { status: 400 })
         }
