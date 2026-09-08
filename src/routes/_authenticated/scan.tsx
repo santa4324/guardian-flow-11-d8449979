@@ -737,10 +737,12 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
       if (/unauthorized: invalid token/i.test(message)) {
         // A Supabase project migration invalidates sessions issued by the old project.
         // Clear the local session so the user can authenticate against the new project.
-        await supabase.auth.signOut({ scope: "local" });
         for (const key of Object.keys(window.localStorage)) {
           if (/^sb-.+-auth-token$/.test(key)) window.localStorage.removeItem(key);
         }
+        // The Auth API may return 403 for an already-invalid token. Local cleanup
+        // must not depend on that network logout succeeding.
+        void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
         setError("Your StackShield session is no longer valid. Sign out and sign in again from the account menu.");
         setState({ status: "error" });
         return;
