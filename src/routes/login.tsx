@@ -42,6 +42,9 @@ export const Route = createFileRoute("/login")({
     links: [{ rel: "canonical", href: "https://stackshield.org/login" }],
   }),
   beforeLoad: async () => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("session_reset") === "1") {
+      await supabase.auth.signOut({ scope: "local" });
+    }
     const { data } = await supabase.auth.getSession();
     if (data.session) throw redirect({ to: "/scan" });
   },

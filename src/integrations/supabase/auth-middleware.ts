@@ -3,6 +3,7 @@ import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
+import { logWarn } from '@/lib/observability'
 
 
 
@@ -28,6 +29,19 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     headers.set('apikey', supabaseKey);
     return fetch(input, { ...init, headers });
   };
+}
+
+function tokenDiagnostics(token: string): { issuer: string | null; audience: string | null } {
+  try {
+    const payload = token.split('.')[1];
+    const decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return {
+      issuer: typeof decoded?.iss === 'string' ? decoded.iss : null,
+      audience: typeof decoded?.aud === 'string' ? decoded.aud : null,
+    };
+  } catch {
+    return { issuer: null, audience: null };
+  }
 }
 
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
@@ -91,6 +105,14 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
 
     const { data, error } = await supabase.auth.getClaims(token);
     if (error || !data?.claims) {
+      logWarn(
+        { event: 'auth.token_invalid', endpoint: 'requireSupabaseAuth', userId: null },
+        {
+          configuredSupabaseHost: new URL(SUPABASE_URL).host,
+          ...tokenDiagnostics(token),
+          providerError: error?.message ?? 'No claims returned',
+        },
+      );
       throw new Error('Unauthorized: Invalid token');
     }
 
