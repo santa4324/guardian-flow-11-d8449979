@@ -29,13 +29,26 @@ type ProviderConfig = {
 };
 
 export function providerConfig(provider: OAuthProvider): ProviderConfig {
+  const oauthEncryptionConfigured = encryptionConfigured();
+
   if (provider === "supabase") {
     const clientId = process.env["SB_OAUTH_CLIENT_ID"];
     const clientSecret = process.env["SB_OAUTH_CLIENT_SECRET"];
+    const configured = !!clientId && !!clientSecret && oauthEncryptionConfigured;
+    logInfo(
+      { event: "oauth.provider_config", endpoint: "providerConfig" },
+      {
+        provider,
+        clientIdPresent: !!clientId,
+        clientSecretPresent: !!clientSecret,
+        encryptionKeyPresent: oauthEncryptionConfigured,
+        configured,
+      },
+    );
     return {
       clientId,
       clientSecret,
-      configured: !!clientId && !!clientSecret && encryptionConfigured(),
+      configured,
       implemented: true,
       usesPkce: true,
       label: "Supabase",
@@ -45,10 +58,22 @@ export function providerConfig(provider: OAuthProvider): ProviderConfig {
     const clientId = process.env["VERCEL_OAUTH_CLIENT_ID"];
     const clientSecret = process.env["VERCEL_OAUTH_CLIENT_SECRET"];
     const slug = process.env["VERCEL_INTEGRATION_SLUG"];
+    const configured = !!clientId && !!clientSecret && !!slug && oauthEncryptionConfigured;
+    logInfo(
+      { event: "oauth.provider_config", endpoint: "providerConfig" },
+      {
+        provider,
+        clientIdPresent: !!clientId,
+        clientSecretPresent: !!clientSecret,
+        integrationSlugPresent: !!slug,
+        encryptionKeyPresent: oauthEncryptionConfigured,
+        configured,
+      },
+    );
     return {
       clientId,
       clientSecret,
-      configured: !!clientId && !!clientSecret && !!slug && encryptionConfigured(),
+      configured,
       implemented: true,
       usesPkce: false,
       label: "Vercel",
@@ -56,10 +81,21 @@ export function providerConfig(provider: OAuthProvider): ProviderConfig {
   }
   const clientId = process.env["GITHUB_CLIENT_ID"];
   const clientSecret = process.env["GITHUB_CLIENT_SECRET"];
+  const configured = !!clientId && !!clientSecret && oauthEncryptionConfigured;
+  logInfo(
+    { event: "oauth.provider_config", endpoint: "providerConfig" },
+    {
+      provider,
+      clientIdPresent: !!clientId,
+      clientSecretPresent: !!clientSecret,
+      encryptionKeyPresent: oauthEncryptionConfigured,
+      configured,
+    },
+  );
   return {
     clientId,
     clientSecret,
-    configured: !!clientId && !!clientSecret && encryptionConfigured(),
+    configured,
     implemented: true,
     usesPkce: false,
     label: "GitHub",
