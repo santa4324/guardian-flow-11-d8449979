@@ -12,7 +12,7 @@ type FixErrorCode = "PLAN_DENIED" | "IDENTITY_MAPPING_FAILED" | "QUOTA_EXHAUSTED
 
 export type McpFixResult =
   | { ok: true; provider: string; action: string; detail: string; plan: string; used: number; remaining: number; trace_id: string }
-  | { ok: false; code: FixErrorCode; error: string; reason?: string; plan?: string; used?: number; remaining?: number; trace_id: string };
+  | { ok: false; code: FixErrorCode; error: string; reason?: string; plan?: string; used?: number; remaining?: number; trace_id: string; entitlement_source?: string; resolution_checks?: unknown; deployment_commit?: string; runtime_service?: string };
 
 /**
  * Apply one of the scanner's already-present fix options. MCP never accepts
@@ -71,6 +71,10 @@ export async function applyMcpFix(
       used: status.fixes_used,
       remaining: status.fixes_remaining,
       trace_id: traceId,
+      entitlement_source: status.source,
+      resolution_checks: status.resolution_checks,
+      deployment_commit: BUILD_COMMIT,
+      runtime_service: RUNTIME_SERVICE,
     };
   }
   if (status.fixes_remaining <= 0) {
@@ -83,6 +87,10 @@ export async function applyMcpFix(
       used: status.fixes_used,
       remaining: 0,
       trace_id: traceId,
+      entitlement_source: status.source,
+      resolution_checks: status.resolution_checks,
+      deployment_commit: BUILD_COMMIT,
+      runtime_service: RUNTIME_SERVICE,
     };
   }
 

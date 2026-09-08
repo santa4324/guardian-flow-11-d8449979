@@ -41,9 +41,11 @@ export async function resolveEntitlement(
     .eq("id", userId)
     .maybeSingle();
   let authEmail: string | null = null;
-  if (!profile?.email) {
+  try {
     const { data: userData } = await (supabase as any).auth.admin.getUserById(userId);
     authEmail = userData?.user?.email ?? null;
+  } catch {
+    authEmail = null;
   }
   const { data } = await supabase
     .from("subscriptions")
