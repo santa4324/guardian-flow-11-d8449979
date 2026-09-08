@@ -8,15 +8,30 @@
 // backward compatibility and is not used.
 export async function isAdmin(_supabase: unknown, userId: string): Promise<boolean> {
   if (!userId) return false;
+  const ownerEmail = (process.env.STACKSHIELD_OWNER_EMAIL ?? "uniquedecor208@gmail.com").trim().toLowerCase();
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
     });
-    if (error) return false;
-    return data === true;
-  } catch {
+    if (data === true) return true;
+
+    // The owner role was seeded during the original Supabase migration. If a
+    // project is migrated and that RPC/row is missing, preserve the explicit
+    // complimentary owner plan without granting it to other accounts.
+    if (error || data !== true) {
+      const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
+      return (userData.user?.email ?? "").trim().toLowerCase() === ownerEmail;
+    }
     return false;
+  } catch {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
+      return (userData.user?.email ?? "").trim().toLowerCase() === ownerEmail;
+    } catch {
+      return false;
+    }
   }
 }
