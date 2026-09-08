@@ -58,7 +58,9 @@ function McpKeysPage() {
         setNewKeyName("");
         await loadKeys();
       }
-    } catch {}
+    } catch (error: any) {
+      alert(error?.message ?? "Could not generate an MCP key.");
+    }
     setGenerating(false);
   };
 

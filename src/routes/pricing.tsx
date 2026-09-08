@@ -70,6 +70,7 @@ export const TIERS = [
     bullets: [
       "Scan Supabase, GitHub, and Vercel",
       "Manual scans on demand",
+      "MCP access not included",
       "No AI auto-fixing",
       "Production Readiness Checklist PDF not included",
     ],
@@ -85,6 +86,7 @@ export const TIERS = [
     limit: "Unlimited scanning · 20 AI fixes/mo",
     bullets: [
       "Unlimited scanning across Supabase, GitHub, and Vercel",
+      "MCP access for Claude Code, Cursor, and other AI tools",
       "20 AI auto-fixes per month",
       "Bring your own AI provider key",
       "Email support",
@@ -102,6 +104,7 @@ export const TIERS = [
     limit: "Unlimited scanning · 200 AI fixes/mo",
     bullets: [
       "Unlimited scanning across Supabase, GitHub, and Vercel",
+      "MCP access for Claude Code, Cursor, and other AI tools",
       "200 AI auto-fixes per month",
       "Bring your own AI provider key",
       "Priority processing & support",

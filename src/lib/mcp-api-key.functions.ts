@@ -8,6 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createHash, randomBytes } from "crypto";
 import { z } from "zod";
+import { resolvePlan } from "./ai-fix-quota.functions";
 
 /** Hash a raw API key with SHA-256 */
 function hashKey(raw: string): string {
@@ -44,6 +45,10 @@ export const generateApiKey = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const plan = await resolvePlan(supabaseAdmin, context.userId, context.claims);
+    if (plan === "free") {
+      throw new Error("MCP access requires an active Starter or Pro plan.");
+    }
 
     const rawKey = generateRawKey();
     const keyHash = hashKey(rawKey);
@@ -97,6 +102,9 @@ export async function verifyApiKey(rawKey: string): Promise<string | null> {
     .maybeSingle();
 
   if (!data) return null;
+
+  const plan = await resolvePlan(supabaseAdmin, (data as any).user_id, null);
+  if (plan === "free") return null;
 
   // Check expiration
   const expiresAt = (data as any).expires_at;

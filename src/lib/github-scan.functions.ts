@@ -125,7 +125,7 @@ export async function gh(path: string, token: string, init?: RequestInit) {
   return r.json() as any;
 }
 
-async function ghRaw(path: string, token: string, init?: RequestInit) {
+export async function ghRaw(path: string, token: string, init?: RequestInit) {
   return fetchWithTimeout(`https://api.github.com${path}`, {
     ...init,
     headers: {
@@ -149,7 +149,7 @@ const REDACT_PLACEHOLDER = "REDACTED_BY_STACKSHIELD";
  * rest of the line intact so the file still parses. Returns the original line
  * unchanged when nothing matched (caller falls back to a whole-line comment).
  */
-function redactSecretsOnLine(line: string): string {
+export function redactSecretsOnLine(line: string): string {
   let out = line;
   let matched = false;
   for (const p of SECRET_PATTERNS) {

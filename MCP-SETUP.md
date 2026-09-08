@@ -43,6 +43,7 @@ The server speaks JSON-RPC 2.0 and implements the MCP `initialize`,
 | `stackshield_scan(provider, project_ref)` | Runs a real scan on the project and returns findings (severity, path, suggested fixes). Each run is saved to scan history. |
 | `stackshield_get_findings(provider, project_ref)` | Returns the latest saved scan results without running a new scan. |
 | `stackshield_list_projects()` | Lists your connected providers, project refs, and scan schedules. |
+| `stackshield_apply_fix(project_ref, provider, finding_id, fix_option_id, confirm)` | Re-scans, validates the selected option, enforces the monthly fix quota, and applies the approved fix. GitHub changes open a PR. |
 
 ## Quick test with curl
 
@@ -87,6 +88,13 @@ Once connected, ask your assistant something like:
 
 > Run a StackShield scan on my GitHub repo `acme/web-app` and summarize any
 > critical findings.
+
+To apply a fix through MCP, explicitly ask the assistant to show the finding
+and fix option first, then confirm the exact option you want applied. MCP
+requires `confirm: true`; GitHub changes are opened as pull requests, while
+Supabase and Vercel changes are applied through their provider APIs. Free
+accounts cannot create or use MCP keys. Starter includes 20 fixes per month;
+Pro includes 200 fixes per month. Scanning remains unlimited on both plans.
 
 ## Security notes
 

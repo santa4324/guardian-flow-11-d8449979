@@ -121,6 +121,21 @@ export const Route = createFileRoute("/api/mcp")({
                       description: "List all connected projects and their scan schedules.",
                       inputSchema: { type: "object", properties: {} },
                     },
+                    {
+                      name: "stackshield_apply_fix",
+                      description: "Apply one approved fix option from a fresh StackShield finding. GitHub fixes open a pull request; Supabase fixes run the selected SQL; Vercel fixes update or delete the selected resource. Requires explicit confirmation and a Starter or Pro plan.",
+                      inputSchema: {
+                        type: "object",
+                        properties: {
+                          project_ref: { type: "string", description: "The connected project reference" },
+                          provider: { type: "string", enum: ["supabase", "github", "vercel"] },
+                          finding_id: { type: "string", description: "Finding ID returned by stackshield_scan" },
+                          fix_option_id: { type: "string", description: "Fix option ID returned for that finding" },
+                          confirm: { type: "boolean", description: "Must be true to apply the selected fix" },
+                        },
+                        required: ["project_ref", "provider", "finding_id", "fix_option_id", "confirm"],
+                      },
+                    },
                   ],
                 },
                 id,
@@ -138,6 +153,9 @@ export const Route = createFileRoute("/api/mcp")({
               }
               if (toolName === "stackshield_list_projects") {
                 return await handleListProjects(userId, id);
+              }
+              if (toolName === "stackshield_apply_fix") {
+                return await handleApplyFix(userId, args, id);
               }
               return jsonResponse({
                 jsonrpc: "2.0",
@@ -290,6 +308,52 @@ async function handleGetFindings(userId: string, args: any, id: number) {
         },
       ],
     },
+    id,
+  });
+}
+
+async function handleApplyFix(userId: string, args: any, id: number) {
+  const { project_ref, provider, finding_id, fix_option_id, confirm } = args;
+  if (!project_ref || !provider || !finding_id || !fix_option_id || confirm !== true) {
+    return jsonResponse({
+      jsonrpc: "2.0",
+      error: { code: -32602, message: "Requires project_ref, provider, finding_id, fix_option_id, and confirm: true" },
+      id,
+    });
+  }
+  if (!["supabase", "github", "vercel"].includes(provider)) {
+    return jsonResponse({ jsonrpc: "2.0", error: { code: -32602, message: "provider must be one of supabase, github, vercel" }, id });
+  }
+
+  // Re-scan immediately before applying so an old MCP response cannot apply
+  // an action to a finding or file that has changed since it was reported.
+  const { runScanForProvider } = await import("@/lib/scan-runner");
+  const findings = await runScanForProvider(userId, provider, project_ref);
+  const finding = findings.find((item: any) => item.id === finding_id);
+  if (!finding) {
+    return jsonResponse({ jsonrpc: "2.0", error: { code: -32002, message: "Finding not found in a fresh scan. Run stackshield_scan again." }, id });
+  }
+  const option = finding.fixOptions?.find((item: any) => item.id === fix_option_id);
+  if (!option) {
+    return jsonResponse({ jsonrpc: "2.0", error: { code: -32002, message: "Fix option is no longer available for this finding." }, id });
+  }
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { applyMcpFix } = await import("@/lib/mcp-fix");
+  const result = await applyMcpFix(
+    { supabase: supabaseAdmin, userId, claims: null },
+    provider,
+    project_ref,
+    finding,
+    fix_option_id,
+  );
+
+  return jsonResponse({
+    jsonrpc: "2.0",
+    result: result.ok
+      ? { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] }
+      : undefined,
+    error: result.ok ? undefined : { code: -32003, message: result.error, data: result },
     id,
   });
 }

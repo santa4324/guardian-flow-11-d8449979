@@ -52,7 +52,7 @@ export async function resolveVercelContext(userId: string): Promise<{ token: str
 }
 
 /** Builds a Vercel API URL with the teamId query param when under a team. */
-function vercelUrl(base: string, teamId: string | null): string {
+export function vercelUrl(base: string, teamId: string | null): string {
   if (!teamId) return base;
   const sep = base.includes("?") ? "&" : "?";
   return `${base}${sep}teamId=${encodeURIComponent(teamId)}`;
