@@ -352,23 +352,43 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
     return jsonResponse({ jsonrpc: "2.0", error: { code: -32602, message: "provider must be one of supabase, github, vercel" }, id });
   }
 
+  const { reserveMcpFixSlot } = await import("@/lib/mcp-fix");
+  const preflight = await reserveMcpFixSlot(userId, mcp.traceId);
+  if (!preflight.ok) {
+    return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(preflight.result, null, 2) }], isError: true }, id });
+  }
+
   // Re-scan immediately before applying so an old MCP response cannot apply
   // an action to a finding or file that has changed since it was reported.
   const { runScanForProvider } = await import("@/lib/scan-runner");
-  const findings = await runScanForProvider(userId, provider, project_ref);
+  let findings: any[];
+  try {
+    findings = await runScanForProvider(userId, provider, project_ref);
+  } catch (error) {
+    const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
+    await refundAiFix(userId);
+    const message = error instanceof Error ? error.message : String(error);
+    const code = provider === "github" ? (/No GitHub token|No GitHub connection/i.test(message) ? "GITHUB_AUTH_MISSING" : "GITHUB_UPSTREAM_FAILED") : "INTERNAL_ERROR";
+    const result = { ok: false, code, error: message, trace_id: mcp.traceId, deployment_commit: undefined };
+    return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: true }, id });
+  }
   const finding = findings.find((item: any) => item.id === finding_id);
   if (!finding) {
+    const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
+    await refundAiFix(userId);
     return jsonResponse({ jsonrpc: "2.0", error: { code: -32002, message: "Finding not found in a fresh scan. Run stackshield_scan again." }, id });
   }
   const option = finding.fixOptions?.find((item: any) => item.id === fix_option_id);
   if (!option) {
+    const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
+    await refundAiFix(userId);
     return jsonResponse({ jsonrpc: "2.0", error: { code: -32002, message: "Fix option is no longer available for this finding." }, id });
   }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { applyMcpFix } = await import("@/lib/mcp-fix");
   const result = await applyMcpFix(
-    { supabase: supabaseAdmin, userId, claims: null, mcp },
+    { supabase: supabaseAdmin, userId, claims: null, mcp: { ...mcp, preflight: preflight.preflight } } as any,
     provider,
     project_ref,
     finding,

@@ -14,6 +14,26 @@ export type McpFixResult =
   | { ok: true; provider: string; action: string; detail: string; plan: string; used: number; remaining: number; trace_id: string }
   | { ok: false; code: FixErrorCode; error: string; reason?: string; plan?: string; used?: number; remaining?: number; trace_id: string; entitlement_source?: string; resolution_checks?: unknown; deployment_commit?: string; runtime_service?: string };
 
+export type McpPreflight = {
+  status: Awaited<ReturnType<typeof getMcpAccountStatus>>;
+  gate: { plan: string; used: number; remaining: number; trace_id: string };
+};
+
+export async function reserveMcpFixSlot(userId: string, traceId: string): Promise<{ ok: true; preflight: McpPreflight } | { ok: false; result: McpFixResult }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const status = await getMcpAccountStatus(userId);
+  if (!status.mcp_access) {
+    return { ok: false, result: { ok: false, code: "PLAN_DENIED", error: `MCP fixes require Starter or Pro. Server entitlement: plan=${status.plan}, used=${status.fixes_used}, limit=${status.fixes_limit}.`, reason: "plan_free", plan: status.plan, used: status.fixes_used, remaining: status.fixes_remaining, trace_id: traceId, entitlement_source: status.source, resolution_checks: status.resolution_checks, deployment_commit: BUILD_COMMIT, runtime_service: RUNTIME_SERVICE } };
+  }
+  if (status.fixes_remaining <= 0) {
+    return { ok: false, result: { ok: false, code: "QUOTA_EXHAUSTED", error: `Monthly MCP fix limit reached. Server entitlement: plan=${status.plan}, used=${status.fixes_used}, limit=${status.fixes_limit}.`, reason: "limit_reached", plan: status.plan, used: status.fixes_used, remaining: 0, trace_id: traceId, entitlement_source: status.source, resolution_checks: status.resolution_checks, deployment_commit: BUILD_COMMIT, runtime_service: RUNTIME_SERVICE } };
+  }
+  const nextCount = status.fixes_used + 1;
+  const { error } = await supabaseAdmin.from("ai_fix_usage").upsert({ user_id: userId, period_start: status.period_start, count: nextCount, updated_at: new Date().toISOString() }, { onConflict: "user_id,period_start" });
+  if (error) return { ok: false, result: { ok: false, code: "INTERNAL_ERROR", error: error.message, reason: "quota_reservation_failed", plan: status.plan, used: status.fixes_used, remaining: status.fixes_remaining, trace_id: traceId } };
+  return { ok: true, preflight: { status, gate: { plan: status.plan, used: nextCount, remaining: status.fixes_remaining - 1, trace_id: traceId } } };
+}
+
 /**
  * Apply one of the scanner's already-present fix options. MCP never accepts
  * arbitrary SQL or arbitrary provider commands: the route resolves a fresh
@@ -27,9 +47,10 @@ export async function applyMcpFix(
   optionId: string,
 ): Promise<McpFixResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const status = await getMcpAccountStatus(context.userId);
   const traceId = context.mcp?.traceId ?? crypto.randomUUID();
-  const connection = await supabaseAdmin
+  const preflight = (context.mcp as any)?.preflight as McpPreflight | undefined;
+  const status = preflight?.status ?? await getMcpAccountStatus(context.userId);
+  const connection = preflight ? { data: null } : await supabaseAdmin
     .from("provider_oauth_connections")
     .select("id, user_id, external_id, account_label, metadata")
     .eq("user_id", context.userId)
@@ -61,7 +82,7 @@ export async function applyMcpFix(
     optionId,
     allowed: status.mcp_access && status.fixes_remaining > 0,
   });
-  if (!status.mcp_access) {
+  if (!preflight && !status.mcp_access) {
     return {
       ok: false,
       code: "PLAN_DENIED",
@@ -77,7 +98,7 @@ export async function applyMcpFix(
       runtime_service: RUNTIME_SERVICE,
     };
   }
-  if (status.fixes_remaining <= 0) {
+  if (!preflight && status.fixes_remaining <= 0) {
     return {
       ok: false,
       code: "QUOTA_EXHAUSTED",
@@ -94,14 +115,11 @@ export async function applyMcpFix(
     };
   }
 
-  const periodStart = status.period_start;
-  const nextCount = status.fixes_used + 1;
-  const { error: reserveError } = await supabaseAdmin
-    .from("ai_fix_usage")
-    .upsert({ user_id: context.userId, period_start: periodStart, count: nextCount, updated_at: new Date().toISOString() }, { onConflict: "user_id,period_start" });
-  if (reserveError) return { ok: false, code: "INTERNAL_ERROR", error: reserveError.message, reason: "error", plan: status.plan, used: status.fixes_used, remaining: status.fixes_remaining, trace_id: traceId };
-
-  const gate = { plan: status.plan, used: nextCount, remaining: status.fixes_remaining - 1, trace_id: traceId };
+  const gate = preflight?.gate ?? { plan: status.plan, used: status.fixes_used + 1, remaining: status.fixes_remaining - 1, trace_id: traceId };
+  if (!preflight) {
+    const { error: reserveError } = await supabaseAdmin.from("ai_fix_usage").upsert({ user_id: context.userId, period_start: status.period_start, count: gate.used, updated_at: new Date().toISOString() }, { onConflict: "user_id,period_start" });
+    if (reserveError) return { ok: false, code: "INTERNAL_ERROR", error: reserveError.message, reason: "error", plan: status.plan, used: status.fixes_used, remaining: status.fixes_remaining, trace_id: traceId };
+  }
   try {
     const result = await (async () => {
       logInfo({ event: "mcp.fix.authorized", userId: context.userId }, {
