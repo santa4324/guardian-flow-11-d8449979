@@ -24,5 +24,9 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.STACKSHIELD_CRON_SECRET }}
         run: |
-          curl -fsS -G "https://stackshield.org/api/public/cron/scan" \
-            --data-urlencode "secret=${CRON_SECRET}"
+          response=$(curl -sS -G "https://stackshield.org/api/public/cron/scan" \
+            --data-urlencode "secret=${CRON_SECRET}" \
+            -w '\nHTTP_STATUS:%{http_code}')
+          printf '%s\n' "$response"
+          status=$(printf '%s\n' "$response" | sed -n 's/^HTTP_STATUS://p')
+          test "$status" = "200"
