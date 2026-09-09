@@ -23,9 +23,9 @@ export function UserMenu() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null));
-    getStatus({}).then((s: any) =>
+    getStatus({ data: { slot: "fixes" } }).then((s: any) =>
       setInfo({ connected: s.connected, provider: s.provider, model: s.model ?? null }),
-    );
+    ).catch(() => setInfo({ connected: false }));
     checkOwner({})
       .then((r: { isOwner: boolean }) => setIsOwner(r.isOwner))
       .catch(() => setIsOwner(false));
