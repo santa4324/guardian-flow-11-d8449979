@@ -350,6 +350,10 @@ export const saveScanSchedule = createServerFn({ method: "POST" })
       throw new Error(error.message);
     }
 
+    if (!updated || updated.length === 0) {
+      throw new Error("No connected projects found for this account. Connect a provider before scheduling scans.");
+    }
+
     return {
       ok: true as const,
       affectedRows: (updated ?? []).length,

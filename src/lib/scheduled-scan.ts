@@ -17,6 +17,7 @@ import {
   markNewFindings,
   esc,
 } from "./scan-runner";
+import { getRuntimeEnv } from "./runtime-env";
 
 /**
  * Run scheduled scans for all connections with an active schedule.
@@ -197,7 +198,7 @@ async function sendDriftAlert(
   const chatId = (profile as any)?.telegram_chat_id;
   if (!chatId) return; // User hasn't connected Telegram
 
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const token = await getRuntimeEnv("TELEGRAM_BOT_TOKEN");
   if (!token) return;
 
   const severity = severitySummary(newFindings);

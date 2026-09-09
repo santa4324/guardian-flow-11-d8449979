@@ -1394,8 +1394,7 @@ function ScanScheduleCard() {
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
     } catch {
-      // DB save failed (likely no provider rows yet) — keep the localStorage value
-      setSaveMsg("saved");
+      setSaveMsg("error");
       setTimeout(() => setSaveMsg(null), 2000);
     }
     setSaving(false);
@@ -1412,7 +1411,7 @@ function ScanScheduleCard() {
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
     } catch {
-      setSaveMsg("saved");
+      setSaveMsg("error");
       setTimeout(() => setSaveMsg(null), 2000);
     }
     setSaving(false);

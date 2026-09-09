@@ -1,19 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logInfo, logError } from "@/lib/observability";
-
-async function getRuntimeSecret(name: string): Promise<string | undefined> {
-  // Cloudflare Pages exposes production secrets through the per-request env
-  // binding. Keep process.env as a fallback for local/Node deployments. This
-  // is intentionally resolved inside the request handler after deployment.
-  const fromProcess = process.env[name];
-  if (fromProcess) return fromProcess;
-  try {
-    const { env } = await import("cloudflare:workers");
-    return (env as Record<string, unknown>)[name] as string | undefined;
-  } catch {
-    return undefined;
-  }
-}
+import { getRuntimeEnv } from "@/lib/runtime-env";
 
 /**
  * Cron endpoint: triggers scheduled scans for all connections with active schedules.
@@ -32,7 +19,7 @@ export const Route = createFileRoute("/api/public/cron/scan")({
         const secret = url.searchParams.get("secret");
 
         // Verify the cron secret
-        const expectedSecret = await getRuntimeSecret("CRON_SECRET");
+        const expectedSecret = await getRuntimeEnv("CRON_SECRET");
         if (!expectedSecret) {
           return new Response("CRON_SECRET not configured", { status: 500 });
         }
