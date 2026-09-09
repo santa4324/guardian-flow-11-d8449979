@@ -53,11 +53,23 @@ function encryptKey(plain: string): string {
   return "v1:" + Buffer.concat([iv, tag, ct]).toString("base64");
 }
 
-export function decryptStoredApiKey(blob: string): string {
-  if (!blob || !blob.startsWith("v1:")) {
+export function decryptStoredApiKey(blob: unknown): string {
+  // PostgREST serializes PostgreSQL BYTEA as a hex string (\\x7631...)
+  // while local/server adapters may return the original UTF-8 envelope.
+  let envelope: string;
+  if (typeof blob === "string" && blob.startsWith("\\x")) {
+    envelope = Buffer.from(blob.slice(2), "hex").toString("utf8");
+  } else if (typeof blob === "string") {
+    envelope = blob;
+  } else if (Buffer.isBuffer(blob) || blob instanceof Uint8Array) {
+    envelope = Buffer.from(blob).toString("utf8");
+  } else {
+    envelope = "";
+  }
+  if (!envelope.startsWith("v1:")) {
     throw new Error("Stored key uses an unsupported format. Reconnect required.");
   }
-  const buf = Buffer.from(blob.slice(3), "base64");
+  const buf = Buffer.from(envelope.slice(3), "base64");
   const iv = buf.subarray(0, 12);
   const tag = buf.subarray(12, 28);
   const ct = buf.subarray(28);
