@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, LogOut, User as UserIcon, CreditCard, Settings, Images } from "lucide-react";
+import { KeyRound, LogOut, User as UserIcon, CreditCard, Settings, Images, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { isOwnerAccount } from "@/lib/billing.functions";
@@ -90,6 +90,13 @@ export function UserMenu() {
               </Link>
             )}
 
+            <Link
+              to="/chat"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-zinc-200 hover:bg-white/5"
+            >
+              <MessageCircle className="h-3.5 w-3.5" /> StackShield Assistant
+            </Link>
             <Link
               to="/settings/api-key"
               onClick={() => setOpen(false)}

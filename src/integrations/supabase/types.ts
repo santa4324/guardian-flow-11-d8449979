@@ -69,6 +69,7 @@ export type Database = {
           last4: string
           model: string | null
           provider: string
+          slot: "fixes" | "chatbot_agent"
           user_id: string
         }
         Insert: {
@@ -77,6 +78,7 @@ export type Database = {
           last4: string
           model?: string | null
           provider: string
+          slot?: "fixes" | "chatbot_agent"
           user_id: string
         }
         Update: {
@@ -85,6 +87,7 @@ export type Database = {
           last4?: string
           model?: string | null
           provider?: string
+          slot?: "fixes" | "chatbot_agent"
           user_id?: string
         }
         Relationships: []

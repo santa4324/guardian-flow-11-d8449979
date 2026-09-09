@@ -6,16 +6,17 @@ import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 export type PolarPlanKey = "starter" | "pro";
 
 export function polarIsSandbox(): boolean {
-  // Forced to production. Sandbox mode is disabled.
-  return false;
+  return String(process.env.POLAR_ENV ?? "production").toLowerCase() === "sandbox";
 }
 
 export function polarBaseUrl(): string {
-  return "https://api.polar.sh";
+  return polarIsSandbox() ? "https://sandbox-api.polar.sh" : "https://api.polar.sh";
 }
 
 export function polarAccessToken(): string {
-  const token = process.env.POLAR_ACCESS_TOKEN;
+  const token = polarIsSandbox()
+    ? process.env.POLAR_SANDBOX_TOKEN ?? process.env.POLAR_ACCESS_TOKEN
+    : process.env.POLAR_ACCESS_TOKEN;
   if (!token) {
     // Polar is optional — billing features degrade gracefully when not configured.
     // Return a sentinel that calling code should handle.
@@ -38,7 +39,11 @@ export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
     starter: "2f015e18-a024-4561-8293-77c8acb4cd95",
     pro: "93dc6139-1c7f-448f-8307-61e7756504fe",
   };
-  const raw = process.env[envName];
+  const raw = process.env[envName] ?? (sandbox
+    ? plan === "starter"
+      ? process.env.POLAR_SANDBOX_STARTER
+      : process.env.POLAR_SANDBOX_PRO
+    : undefined);
   let trimmed = typeof raw === "string" ? raw.trim() : undefined;
   if (!trimmed && !sandbox) trimmed = LIVE_FALLBACK[plan];
   console.log(
@@ -49,7 +54,7 @@ export function polarProductIdFor(plan: PolarPlanKey): string | undefined {
   if (!trimmed) {
     console.warn(
       `[polar] misconfigured: ${envName} is missing or empty ` +
-        `(POLAR_ENV=${process.env.POLAR_ENV ?? "sandbox"}). ` +
+        `(POLAR_ENV=${process.env.POLAR_ENV ?? "production"}). ` +
         `Checkout for ${plan} plan will be unavailable.`,
     );
     return undefined;
@@ -68,6 +73,8 @@ export function polarPlanKeyFromProductId(productId?: string | null): PolarPlanK
   if (process.env.POLAR_PRODUCT_PRO) map[process.env.POLAR_PRODUCT_PRO] = "pro";
   if (process.env.POLAR_PRODUCT_STARTER_SANDBOX) map[process.env.POLAR_PRODUCT_STARTER_SANDBOX] = "starter";
   if (process.env.POLAR_PRODUCT_PRO_SANDBOX) map[process.env.POLAR_PRODUCT_PRO_SANDBOX] = "pro";
+  if (process.env.POLAR_SANDBOX_STARTER) map[process.env.POLAR_SANDBOX_STARTER] = "starter";
+  if (process.env.POLAR_SANDBOX_PRO) map[process.env.POLAR_SANDBOX_PRO] = "pro";
   return map[productId];
 }
 

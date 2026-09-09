@@ -18,6 +18,7 @@ import {
   listMyModels,
   type AiProvider,
   type ModelOption,
+  type ApiKeySlot,
 } from "@/lib/byok.functions";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 
@@ -62,6 +63,7 @@ function ApiKeyPage() {
 
   const [status, setStatus] = useState<any>(null);
   const [provider, setProvider] = useState<AiProvider>("ollama");
+  const [slot, setSlot] = useState<ApiKeySlot>("fixes");
   const [key, setKey] = useState("");
   const [models, setModels] = useState<ModelOption[] | null>(null);
   const [selectedModel, setSelectedModel] = useState<string>("");
@@ -70,7 +72,7 @@ function ApiKeyPage() {
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   async function refresh() {
-    const s = await getStatus({});
+    const s = await getStatus({ data: { slot } });
     setStatus(s);
     if (s.connected) {
       setProvider(s.provider as AiProvider);
@@ -79,7 +81,7 @@ function ApiKeyPage() {
   }
   useEffect(() => {
     refresh();
-  }, []);
+  }, [slot]);
 
   async function onValidate(e: React.FormEvent) {
     e.preventDefault();
@@ -109,7 +111,7 @@ function ApiKeyPage() {
     setSaving(true);
     setMsg(null);
     try {
-      const res = await save({ data: { provider, key, model: selectedModel } });
+      const res = await save({ data: { provider, key, model: selectedModel, slot } });
       if (!res.ok) {
         setMsg({ kind: "err", text: res.error });
         return;
@@ -132,7 +134,7 @@ function ApiKeyPage() {
     setValidating(true);
     setMsg(null);
     try {
-      const res = await listMine({});
+      const res = await listMine({ data: { slot } });
       if (!res.ok) {
         setMsg({ kind: "err", text: res.error });
         return;
@@ -151,8 +153,8 @@ function ApiKeyPage() {
     // Re-use save path requires the key; instead call setActiveModel via save with no key isn't allowed.
     // Easiest: call the lightweight setActiveModel server fn directly.
     const { setActiveModel } = await import("@/lib/byok.functions");
-    const fn = setActiveModel as unknown as (a: { data: { model: string } }) => Promise<any>;
-    const res = await fn({ data: { model: selectedModel } });
+    const fn = setActiveModel as unknown as (a: { data: { model: string; slot: ApiKeySlot } }) => Promise<any>;
+    const res = await fn({ data: { model: selectedModel, slot } });
     setSaving(false);
     if (res?.ok) {
       setMsg({ kind: "ok", text: `Active model updated to ${selectedModel}` });
@@ -164,7 +166,7 @@ function ApiKeyPage() {
 
   async function onDelete() {
     if (!confirm("Disconnect your AI provider?")) return;
-    await del({});
+    await del({ data: { slot } });
     setMsg({ kind: "ok", text: "Provider disconnected." });
     setKey("");
     setModels(null);
@@ -193,6 +195,27 @@ function ApiKeyPage() {
           StackShield uses <strong>your own</strong> AI provider key to generate fixes. We never include
           AI costs in any plan. Your key is encrypted before storage and never returned to the
           browser.
+        </p>
+
+        <div className="mt-6 flex gap-2 rounded-lg border border-white/10 bg-zinc-900/40 p-1">
+          {(["fixes", "chatbot_agent"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => {
+                setSlot(value);
+                setKey("");
+                setModels(null);
+                setMsg(null);
+              }}
+              className={`flex-1 rounded-md px-3 py-2 text-xs ${slot === value ? "bg-emerald-500 text-emerald-950" : "text-zinc-400 hover:bg-white/5"}`}
+            >
+              {value === "fixes" ? "Security fixes" : "Chatbot & shield agent"}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-zinc-500">
+          {slot === "fixes" ? "Used for approved security fixes and existing AI remediation features." : "Optional second Ollama account. Used only by the StackShield chatbot and visual shield agent; falls back to the security-fixes key when empty."}
         </p>
 
         {/* Current connection */}

@@ -22,6 +22,7 @@ import {
  */
 
 export type AiProvider = "ollama";
+export type ApiKeySlot = "fixes" | "chatbot_agent";
 
 export type ModelOption = {
   id: string;
@@ -52,7 +53,7 @@ function encryptKey(plain: string): string {
   return "v1:" + Buffer.concat([iv, tag, ct]).toString("base64");
 }
 
-function decryptKey(blob: string): string {
+export function decryptStoredApiKey(blob: string): string {
   if (!blob || !blob.startsWith("v1:")) {
     throw new Error("Stored key uses an unsupported format. Reconnect required.");
   }
@@ -228,6 +229,7 @@ export const saveApiKey = createServerFn({ method: "POST" })
         provider: z.enum(["ollama"]),
         key: z.string().min(8).max(512),
         model: z.string().min(1).max(200),
+        slot: z.enum(["fixes", "chatbot_agent"]).default("fixes"),
       })
       .parse(input),
   )
@@ -259,6 +261,7 @@ export const saveApiKey = createServerFn({ method: "POST" })
 
     const { error } = await context.supabase.from("api_keys").upsert({
       user_id: context.userId,
+      slot: data.slot,
       provider: data.provider,
       key_encrypted: blob as unknown as string,
       last4,
@@ -281,12 +284,13 @@ export const saveApiKey = createServerFn({ method: "POST" })
 
 export const setActiveModel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ model: z.string().min(1).max(200) }).parse(input))
+  .inputValidator((input) => z.object({ model: z.string().min(1).max(200), slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("api_keys")
       .update({ model: data.model })
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .eq("slot", data.slot);
     if (error) return { ok: false as const, error: error.message };
     return { ok: true as const, model: data.model };
   });
@@ -296,11 +300,13 @@ export const listMyModels = createServerFn({ method: "POST" })
     requireSupabaseAuth,
     createIpRateLimitMiddleware("ip:byok", IP_API_LIMIT, IP_API_WINDOW_SECONDS),
   ])
-  .handler(async ({ context }) => {
+  .inputValidator((input) => z.object({ slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
+  .handler(async ({ data: input, context }) => {
     const { data } = await context.supabase
       .from("api_keys")
       .select("provider,key_encrypted")
       .eq("user_id", context.userId)
+      .eq("slot", input.slot)
       .maybeSingle();
     if (!data) return { ok: false as const, error: "No provider connected." };
     if (!PROVIDERS.includes(data.provider as AiProvider)) {
@@ -308,7 +314,7 @@ export const listMyModels = createServerFn({ method: "POST" })
     }
     let key = "";
     try {
-      key = decryptKey(data.key_encrypted as unknown as string);
+      key = decryptStoredApiKey(data.key_encrypted as unknown as string);
     } catch (e: any) {
       return {
         ok: false as const,
@@ -328,11 +334,13 @@ export const listMyModels = createServerFn({ method: "POST" })
 
 export const getApiKeyStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input) => z.object({ slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
+  .handler(async ({ data: input, context }) => {
     const { data } = await context.supabase
       .from("api_keys")
       .select("provider,last4,model,created_at")
       .eq("user_id", context.userId)
+      .eq("slot", input.slot)
       .maybeSingle();
     return data
       ? {
@@ -347,8 +355,9 @@ export const getApiKeyStatus = createServerFn({ method: "GET" })
 
 export const deleteApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await context.supabase.from("api_keys").delete().eq("user_id", context.userId);
+  .inputValidator((input) => z.object({ slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
+  .handler(async ({ data, context }) => {
+    await context.supabase.from("api_keys").delete().eq("user_id", context.userId).eq("slot", data.slot);
     // Audit trail: provider disconnected (stored key destroyed).
     logInfo(
       { event: "audit.provider.disconnected", endpoint: "deleteApiKey", userId: context.userId },

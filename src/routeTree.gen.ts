@@ -26,6 +26,7 @@ import { Route as ScanInstantRouteImport } from './routes/scan-instant'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
+import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
@@ -124,6 +125,11 @@ const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedScanRoute = AuthenticatedScanRouteImport.update({
   id: '/scan',
   path: '/scan',
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/billing': typeof AuthenticatedBillingRoute
+  '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
   '/api/mcp': typeof ApiMcpRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/billing': typeof AuthenticatedBillingRoute
+  '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
   '/api/mcp': typeof ApiMcpRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
+  '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/scan': typeof AuthenticatedScanRoute
   '/api/mcp': typeof ApiMcpRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
@@ -309,6 +318,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/billing'
+    | '/chat'
     | '/scan'
     | '/api/mcp'
     | '/settings/account'
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/billing'
+    | '/chat'
     | '/scan'
     | '/api/mcp'
     | '/settings/account'
@@ -372,6 +383,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/_authenticated/billing'
+    | '/_authenticated/chat'
     | '/_authenticated/scan'
     | '/api/mcp'
     | '/_authenticated/settings/account'
@@ -536,6 +548,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBillingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/chat': {
+      id: '/_authenticated/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/scan': {
       id: '/_authenticated/scan'
       path: '/scan'
@@ -632,6 +651,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
+  AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedScanRoute: typeof AuthenticatedScanRoute
   AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
   AuthenticatedSettingsApiKeyRoute: typeof AuthenticatedSettingsApiKeyRoute
@@ -640,6 +660,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
+  AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedScanRoute: AuthenticatedScanRoute,
   AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
   AuthenticatedSettingsApiKeyRoute: AuthenticatedSettingsApiKeyRoute,
