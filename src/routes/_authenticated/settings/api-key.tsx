@@ -215,7 +215,9 @@ function ApiKeyPage() {
           ))}
         </div>
         <p className="mt-2 text-xs text-zinc-500">
-          {slot === "fixes" ? "Used for approved security fixes and existing AI remediation features." : "Optional second Ollama account. Used only by the StackShield chatbot and visual shield agent; falls back to the security-fixes key when empty."}
+          {slot === "fixes"
+            ? "Used for approved security fixes and existing AI remediation features."
+            : "This is a separate, optional Ollama account for the chatbot and visual shield agent, so those conversations do not use the key reserved for security fixes. If you leave it empty, those features use your Security fixes key instead."}
         </p>
 
         {/* Current connection */}
