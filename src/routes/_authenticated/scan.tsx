@@ -193,7 +193,11 @@ function StackShieldApp() {
   const [registering, setRegistering] = useState(false);
 
   useEffect(() => {
-    getKeyStatus({}).then((s) => setHasApiKey(s.connected)).catch(() => setHasApiKey(false));
+    // Pass the same explicit slot used by the settings page. A malformed
+    // server-function call was being caught as "not connected" here.
+    getKeyStatus({ data: { slot: "fixes" } })
+      .then((s) => setHasApiKey(s.connected))
+      .catch(() => setHasApiKey(false));
     refreshQuota();
   }, []);
 
