@@ -101,8 +101,10 @@ export async function runScheduledScans(): Promise<{
 
       if (newFindings.length > 0) {
         driftDetected++;
-        await sendDriftAlert(conn.user_id, conn.provider, conn.project_ref, newFindings);
       }
+      // Send a daily status update even when no new findings were detected.
+      // A healthy scheduled scan should still reassure the user that it ran.
+      await sendDriftAlert(conn.user_id, conn.provider, conn.project_ref, newFindings, findings.length);
 
       logInfo(
         { event: "scheduled_scan.completed", userId: conn.user_id },
@@ -181,6 +183,7 @@ async function sendDriftAlert(
   provider: string,
   projectRef: string,
   newFindings: any[],
+  totalFindings: number,
 ): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -203,19 +206,23 @@ async function sendDriftAlert(
     .map(([sev, count]) => `  ${sev}: ${count}`)
     .join("\n");
 
-  const findingList = newFindings
-    .slice(0, 5) // Limit to 5 findings to keep message readable
-    .map((f) => {
-      const desc = f.message ?? f.rule ?? f.id ?? JSON.stringify(f).slice(0, 100);
-      return `  • ${desc}`;
-    })
-    .join("\n");
+  const findingList = newFindings.length > 0
+    ? newFindings
+        .slice(0, 5) // Limit to 5 findings to keep message readable
+        .map((f) => {
+          const desc = f.message ?? f.rule ?? f.id ?? JSON.stringify(f).slice(0, 100);
+          return `  • ${desc}`;
+        })
+        .join("\n")
+    : "  ✅ No new security issues detected since the previous scan.";
 
   const message = [
-    `🛡️ <b>StackShield Drift Alert</b>`,
+    newFindings.length > 0
+      ? `🛡️ <b>StackShield Drift Alert</b>`
+      : `🛡️ <b>StackShield Scheduled Scan</b>`,
     ``,
     `Project: <code>${esc(projectRef)}</code> (${esc(provider)})`,
-    `New findings: <b>${newFindings.length}</b>`,
+    `New findings: <b>${newFindings.length}</b> · Current findings: <b>${totalFindings}</b>`,
     ``,
     `<b>Severity breakdown:</b>`,
     summaryLines,
@@ -230,7 +237,7 @@ async function sendDriftAlert(
     .join("\n");
 
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -240,6 +247,9 @@ async function sendDriftAlert(
         disable_web_page_preview: true,
       }),
     });
+    if (!response.ok) {
+      throw new Error(`Telegram returned ${response.status}: ${(await response.text()).slice(0, 200)}`);
+    }
     logInfo(
       { event: "drift_alert.sent", userId, provider, projectRef },
       { findingsCount: newFindings.length, chatId },
