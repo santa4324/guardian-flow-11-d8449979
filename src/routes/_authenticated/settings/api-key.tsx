@@ -210,7 +210,7 @@ function ApiKeyPage() {
               }}
               className={`flex-1 rounded-md px-3 py-2 text-xs ${slot === value ? "bg-emerald-500 text-emerald-950" : "text-zinc-400 hover:bg-white/5"}`}
             >
-              {value === "fixes" ? "Security fixes" : "Chatbot & shield agent"}
+              {value === "fixes" ? "Primary · scans & fixes" : "Chatbot · optional key"}
             </button>
           ))}
         </div>
