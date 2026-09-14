@@ -139,6 +139,29 @@ export function markNewFindings(findings: any[], newFindings: any[]): any[] {
 }
 
 /** Escape HTML for Telegram messages. */
+/** Escape HTML special characters for Telegram HTML parse mode */
 export function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * Delete scan results older than 30 days.
+ * Enforces data retention policy.
+ */
+export async function purgeOldScanResults(supabaseAdmin: any): Promise<number> {
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await (supabaseAdmin as any)
+    .from("scan_results")
+    .delete()
+    .lt("scanned_at", cutoff)
+    .select("id");
+  if (error) {
+    console.warn("[scan_results.purge_failed]", error.message);
+    return 0;
+  }
+  const count = data?.length ?? 0;
+  if (count > 0) {
+    console.info("[scan_results.purged]", { count, cutoff });
+  }
+  return count;
 }

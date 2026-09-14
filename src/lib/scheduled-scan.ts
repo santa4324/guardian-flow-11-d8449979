@@ -16,6 +16,7 @@ import {
   getPreviousFindings,
   markNewFindings,
   esc,
+  purgeOldScanResults,
 } from "./scan-runner";
 import { getRuntimeEnv } from "./runtime-env";
 
@@ -120,10 +121,14 @@ export async function runScheduledScans(): Promise<{
       const msg = `Scan failed for ${conn.provider}/${conn.project_ref}: ${(e as Error).message}`;
       errors.push(msg);
       logError({ event: "scheduled_scan.scan_failed", userId: conn.user_id }, e);
+      await sendFailureAlert(conn.user_id, conn.provider, conn.project_ref, e as Error);
     }
   }
 
   logInfo({ event: "scheduled_scan.summary" }, { scanned, driftDetected, errors: errors.length });
+
+  // Purge scan results older than 30 days (data retention policy)
+  await purgeOldScanResults(supabaseAdmin);
 
   return { scanned, driftDetected, errors };
 }
@@ -177,6 +182,56 @@ async function isScanDue(
 }
 
 /**
+ * Send a Telegram alert when a scheduled scan fails.
+ */
+async function sendFailureAlert(
+  userId: string,
+  provider: string,
+  projectRef: string,
+  error: Error,
+): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  const { data: profile } = await (supabaseAdmin as any)
+    .from("profiles")
+    .select("telegram_chat_id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const chatId = (profile as any)?.telegram_chat_id;
+  if (!chatId) return;
+
+  const token = await getRuntimeEnv("TELEGRAM_BOT_TOKEN");
+  if (!token) return;
+
+  const message = [
+    `🔴 <b>StackShield Scan Failed</b>`,
+    ``,
+    `Project: <code>${esc(projectRef)}</code> (${esc(provider)})`,
+    `Error: <code>${esc(error.message)}</code>`,
+    ``,
+    `<a href="https://stackshield.org/scan">Check status in dashboard →</a>`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: message,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+      }),
+    });
+  } catch (e) {
+    logWarn({ event: "failure_alert.failed" }, { userId, error: (e as Error).message });
+  }
+}
+
+/**
  * Send a Telegram alert about new (drift) findings.
  */
 async function sendDriftAlert(
@@ -215,7 +270,7 @@ async function sendDriftAlert(
           return `  • ${desc}`;
         })
         .join("\n")
-    : "  ✅ No new security issues detected since the previous scan.";
+    : "  Everything is fine. ✅ No new security issues detected since the previous scan.";
 
   const message = [
     newFindings.length > 0
