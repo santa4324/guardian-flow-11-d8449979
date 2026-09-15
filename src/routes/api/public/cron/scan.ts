@@ -49,6 +49,9 @@ export const Route = createFileRoute("/api/public/cron/scan")({
               scanned: result.scanned,
               driftDetected: result.driftDetected,
               errors: result.errors,
+              // Which DB this worker reads — catches a worker still pointed at
+              // a pre-migration database.
+              dbProjectRef: result.dbProjectRef,
               // Per-connection outcomes (scanned/skipped_not_due/failed) so the
               // GitHub Actions log shows WHY a tick did nothing.
               details: result.details,

@@ -32,6 +32,8 @@ export interface ScheduledScanResult {
   scanned: number;
   driftDetected: number;
   errors: string[];
+  /** Project ref of the database THIS worker reads (from SUPABASE_URL) — catches stale-pointing workers. */
+  dbProjectRef?: string;
   /** Per-connection outcome, surfaced in the cron response so GitHub Actions logs show WHY nothing ran. */
   details: Array<{
     provider: string;
@@ -46,6 +48,10 @@ export interface ScheduledScanResult {
       expiresAt: string | null;
       expired: boolean;
       updatedAt: string;
+      /** First 8 chars of the owning user id — identifies stale rows without exposing the full id. */
+      userIdPrefix?: string;
+      /** Whether the owning profile has a Telegram chat linked (explains missing alerts). */
+      telegramLinked?: boolean;
     };
   }>;
 }
@@ -62,7 +68,12 @@ export async function runScheduledScans(options?: {
 }): Promise<ScheduledScanResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  // Parse the force filter once; malformed values are ignored rather than fatal.
+  // Which database is this worker actually reading? Non-secret (the ref is
+  // public in the URL); catches a worker still pointed at a pre-migration DB.
+  const dbProjectRef = (await getRuntimeEnv("SUPABASE_URL"))?.match(
+    /https:\/\/([a-z0-9]+)\.supabase\.co/,
+  )?.[1];
+
   let forceProvider: string | undefined;
   let forceRef: string | undefined;
   if (options?.force) {
@@ -99,7 +110,13 @@ export async function runScheduledScans(options?: {
 
   if (fetchError) {
     logError({ event: "scheduled_scan.fetch_failed" }, fetchError);
-    return { scanned: 0, driftDetected: 0, errors: [fetchError.message], details: [] };
+    return {
+      scanned: 0,
+      driftDetected: 0,
+      errors: [fetchError.message],
+      details: [],
+      dbProjectRef,
+    };
   }
 
   if (!connections || connections.length === 0) {
@@ -107,7 +124,7 @@ export async function runScheduledScans(options?: {
       { event: "scheduled_scan.no_connections" },
       { message: "No connections with active schedules" },
     );
-    return { scanned: 0, driftDetected: 0, errors: [], details: [] };
+    return { scanned: 0, driftDetected: 0, errors: [], details: [], dbProjectRef };
   }
 
   const now = new Date();
@@ -225,11 +242,18 @@ export async function runScheduledScans(options?: {
           .eq("provider", conn.provider)
           .maybeSingle();
         if (tok) {
+          const { data: prof } = await (supabaseAdmin as any)
+            .from("profiles")
+            .select("telegram_chat_id")
+            .eq("id", conn.user_id)
+            .maybeSingle();
           tokenDiag = {
             hasRefreshToken: !!tok.refresh_token_enc,
             expiresAt: tok.expires_at ?? null,
             expired: tok.expires_at ? new Date(tok.expires_at).getTime() < Date.now() : false,
             updatedAt: tok.updated_at,
+            userIdPrefix: String(conn.user_id).slice(0, 8),
+            telegramLinked: !!prof?.telegram_chat_id,
           };
         }
       } catch {
@@ -253,7 +277,7 @@ export async function runScheduledScans(options?: {
   // Purge scan results older than 30 days (data retention policy)
   await purgeOldScanResults(supabaseAdmin);
 
-  return { scanned, driftDetected, errors, details };
+  return { scanned, driftDetected, errors, details, dbProjectRef };
 }
 
 /**
