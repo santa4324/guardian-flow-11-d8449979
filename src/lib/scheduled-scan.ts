@@ -40,6 +40,13 @@ export interface ScheduledScanResult {
     newFindings?: number;
     error?: string;
     forced?: boolean;
+    /** Non-secret token diagnostics to debug "connection expired" failures. */
+    tokenDiag?: {
+      hasRefreshToken: boolean;
+      expiresAt: string | null;
+      expired: boolean;
+      updatedAt: string;
+    };
   }>;
 }
 
@@ -207,12 +214,34 @@ export async function runScheduledScans(options?: {
     } catch (e) {
       const msg = `Scan failed for ${conn.provider}/${conn.project_ref}: ${(e as Error).message}`;
       errors.push(msg);
+      // Non-secret token diagnostics so "connection expired" failures are
+      // debuggable without DB access. never logs token material.
+      let tokenDiag: ScheduledScanResult["details"][number]["tokenDiag"];
+      try {
+        const { data: tok } = await (supabaseAdmin as any)
+          .from("provider_oauth_connections")
+          .select("refresh_token_enc, expires_at, updated_at")
+          .eq("user_id", conn.user_id)
+          .eq("provider", conn.provider)
+          .maybeSingle();
+        if (tok) {
+          tokenDiag = {
+            hasRefreshToken: !!tok.refresh_token_enc,
+            expiresAt: tok.expires_at ?? null,
+            expired: tok.expires_at ? new Date(tok.expires_at).getTime() < Date.now() : false,
+            updatedAt: tok.updated_at,
+          };
+        }
+      } catch {
+        // diagnostics are best-effort
+      }
       details.push({
         provider: conn.provider,
         projectRef: conn.project_ref,
         status: "failed",
         error: (e as Error).message,
         ...(forced ? { forced: true } : {}),
+        ...(tokenDiag ? { tokenDiag } : {}),
       });
       logError({ event: "scheduled_scan.scan_failed", userId: conn.user_id }, e);
       await sendFailureAlert(conn.user_id, conn.provider, conn.project_ref, e as Error);
