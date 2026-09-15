@@ -308,6 +308,7 @@ export type Database = {
           expires_at: string | null
           external_id: string | null
           id: string
+          last_scheduled_scan_at: string | null
           metadata: Json
           project_ref: string | null
           provider: string
@@ -326,6 +327,7 @@ export type Database = {
           expires_at?: string | null
           external_id?: string | null
           id?: string
+          last_scheduled_scan_at?: string | null
           metadata?: Json
           project_ref?: string | null
           provider: string
@@ -344,6 +346,7 @@ export type Database = {
           expires_at?: string | null
           external_id?: string | null
           id?: string
+          last_scheduled_scan_at?: string | null
           metadata?: Json
           project_ref?: string | null
           provider?: string

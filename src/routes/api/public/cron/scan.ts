@@ -46,6 +46,9 @@ export const Route = createFileRoute("/api/public/cron/scan")({
               scanned: result.scanned,
               driftDetected: result.driftDetected,
               errors: result.errors,
+              // Per-connection outcomes (scanned/skipped_not_due/failed) so the
+              // GitHub Actions log shows WHY a tick did nothing.
+              details: result.details,
             }),
             {
               status: 200,
@@ -54,13 +57,10 @@ export const Route = createFileRoute("/api/public/cron/scan")({
           );
         } catch (e) {
           logError({ event: "cron.scan.failed" }, e);
-          return new Response(
-            JSON.stringify({ ok: false, error: (e as Error).message }),
-            {
-              status: 500,
-              headers: { "Content-Type": "application/json" },
-            },
-          );
+          return new Response(JSON.stringify({ ok: false, error: (e as Error).message }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
         }
       },
     },
