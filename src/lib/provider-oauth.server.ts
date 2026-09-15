@@ -423,8 +423,16 @@ async function refreshSupabase(refreshToken: string): Promise<TokenSet> {
     TIMEOUT_MS.supabaseManagement,
     "Supabase token refresh",
   );
-  if (!r.ok) throw new Error("Your Supabase connection expired. Please reconnect.");
-  const j: any = await r.json();
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    // Include the OAuth error code (e.g. invalid_grant) — no secrets — so
+    // failed refreshes are diagnosable from logs.
+    logWarn(
+      { event: "oauth.refresh.failed", endpoint: "refreshSupabase" },
+      { status: r.status, oauthError: j.error ?? null, oauthErrorDescription: j.error_description ?? null },
+    );
+    throw new Error("Your Supabase connection expired. Please reconnect.");
+  }
   return {
     accessToken: j.access_token,
     refreshToken: j.refresh_token ?? refreshToken,
