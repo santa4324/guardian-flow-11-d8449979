@@ -29,7 +29,10 @@ export const Route = createFileRoute("/api/public/cron/scan")({
 
         try {
           const { runScheduledScans } = await import("@/lib/scheduled-scan");
-          const result = await runScheduledScans();
+          // Optional ?force=provider/project_ref runs that connection now,
+          // bypassing the once-per-day/week dedupe (used for end-to-end tests).
+          const force = url.searchParams.get("force") ?? undefined;
+          const result = await runScheduledScans({ force });
 
           logInfo(
             { event: "cron.scan.completed" },

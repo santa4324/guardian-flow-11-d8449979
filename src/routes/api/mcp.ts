@@ -29,14 +29,20 @@ export const Route = createFileRoute("/api/mcp")({
         // Some MCP clients strip custom headers, so accept the documented
         // query form as a fallback. Never log the raw key.
         const url = new URL(request.url);
-        const authHeader = request.headers.get("Authorization") ?? request.headers.get("authorization");
+        const authHeader =
+          request.headers.get("Authorization") ?? request.headers.get("authorization");
         const bearerKey = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
         const queryKey = url.searchParams.get("api_key")?.trim();
         const rawKey = bearerKey || queryKey;
         const authSource = bearerKey ? "bearer" : queryKey ? "query" : "none";
 
         if (!rawKey) {
-          logWarn({ event: "mcp.auth.failed", authSource, reason: "missing_api_key", keyLength: 0 });
+          logWarn({
+            event: "mcp.auth.failed",
+            authSource,
+            reason: "missing_api_key",
+            keyLength: 0,
+          });
           return unauthorizedResponse("Missing API key");
         }
 
@@ -54,18 +60,25 @@ export const Route = createFileRoute("/api/mcp")({
           return unauthorizedResponse("Invalid API key");
         }
 
-        logInfo({ event: "mcp.request.authenticated", endpoint: "/api/mcp", requestId: traceId, userId }, {
-          keyPrefix: identity.keyPrefix,
-          keyId: identity.keyId,
-          deploymentCommit: BUILD_COMMIT,
-          runtimeService: RUNTIME_SERVICE,
-        });
+        logInfo(
+          { event: "mcp.request.authenticated", endpoint: "/api/mcp", requestId: traceId, userId },
+          {
+            keyPrefix: identity.keyPrefix,
+            keyId: identity.keyId,
+            deploymentCommit: BUILD_COMMIT,
+            runtimeService: RUNTIME_SERVICE,
+          },
+        );
 
         let body: any;
         try {
           body = await request.json();
         } catch {
-          return jsonResponse({ jsonrpc: "2.0", error: { code: -32700, message: "Parse error" }, id: null });
+          return jsonResponse({
+            jsonrpc: "2.0",
+            error: { code: -32700, message: "Parse error" },
+            id: null,
+          });
         }
 
         const { method, id } = body;
@@ -90,13 +103,15 @@ export const Route = createFileRoute("/api/mcp")({
                   tools: [
                     {
                       name: "stackshield_scan",
-                      description: "Run a security scan on a connected project. Returns findings with severity, file paths, and suggested fixes.",
+                      description:
+                        "Run a security scan on a connected project. Returns findings with severity, file paths, and suggested fixes.",
                       inputSchema: {
                         type: "object",
                         properties: {
                           project_ref: {
                             type: "string",
-                            description: "The project reference (Supabase project ID, GitHub owner/repo, or Vercel project ID)",
+                            description:
+                              "The project reference (Supabase project ID, GitHub owner/repo, or Vercel project ID)",
                           },
                           provider: {
                             type: "string",
@@ -109,7 +124,8 @@ export const Route = createFileRoute("/api/mcp")({
                     },
                     {
                       name: "stackshield_get_findings",
-                      description: "Get the latest scan results for a project without running a new scan.",
+                      description:
+                        "Get the latest scan results for a project without running a new scan.",
                       inputSchema: {
                         type: "object",
                         properties: {
@@ -133,22 +149,42 @@ export const Route = createFileRoute("/api/mcp")({
                     },
                     {
                       name: "stackshield_account_status",
-                      description: "Show the StackShield plan and monthly MCP fix entitlement for the authenticated account. Does not expose secrets.",
+                      description:
+                        "Show the StackShield plan and monthly MCP fix entitlement for the authenticated account. Does not expose secrets.",
                       inputSchema: { type: "object", properties: {} },
                     },
                     {
                       name: "stackshield_apply_fix",
-                      description: "Apply one approved fix option from a fresh StackShield finding. MCP reflects the connected GitHub auto-merge-low-risk setting: eligible redact_line fixes are automatically squash-merged when enabled, while other GitHub fixes return status=pending_merge. Supabase fixes run the selected SQL; Vercel fixes update or delete the selected resource. Requires explicit confirmation and a Starter or Pro plan.",
+                      description:
+                        "Apply one approved fix option from a fresh StackShield finding. MCP reflects the connected GitHub auto-merge-low-risk setting: eligible redact_line fixes are automatically squash-merged when enabled, while other GitHub fixes return status=pending_merge. Supabase fixes run the selected SQL; Vercel fixes update or delete the selected resource. Requires explicit confirmation and a Starter or Pro plan.",
                       inputSchema: {
                         type: "object",
                         properties: {
-                          project_ref: { type: "string", description: "The connected project reference" },
+                          project_ref: {
+                            type: "string",
+                            description: "The connected project reference",
+                          },
                           provider: { type: "string", enum: ["supabase", "github", "vercel"] },
-                          finding_id: { type: "string", description: "Finding ID returned by stackshield_scan" },
-                          fix_option_id: { type: "string", description: "Fix option ID returned for that finding" },
-                          confirm: { type: "boolean", description: "Must be true to apply the selected fix" },
+                          finding_id: {
+                            type: "string",
+                            description: "Finding ID returned by stackshield_scan",
+                          },
+                          fix_option_id: {
+                            type: "string",
+                            description: "Fix option ID returned for that finding",
+                          },
+                          confirm: {
+                            type: "boolean",
+                            description: "Must be true to apply the selected fix",
+                          },
                         },
-                        required: ["project_ref", "provider", "finding_id", "fix_option_id", "confirm"],
+                        required: [
+                          "project_ref",
+                          "provider",
+                          "finding_id",
+                          "fix_option_id",
+                          "confirm",
+                        ],
                       },
                     },
                   ],
@@ -172,17 +208,33 @@ export const Route = createFileRoute("/api/mcp")({
               if (toolName === "stackshield_account_status") {
                 const { getMcpAccountStatus } = await import("@/lib/mcp-api-key.functions");
                 const status = await getMcpAccountStatus(userId);
-                logInfo({ event: "mcp.entitlement.status", endpoint: "/api/mcp", requestId: traceId, userId }, {
-                  keyPrefix: identity.keyPrefix,
-                  keyId: identity.keyId,
-                  deploymentCommit: BUILD_COMMIT,
-                  runtimeService: RUNTIME_SERVICE,
-                  ...status,
+                logInfo(
+                  {
+                    event: "mcp.entitlement.status",
+                    endpoint: "/api/mcp",
+                    requestId: traceId,
+                    userId,
+                  },
+                  {
+                    keyPrefix: identity.keyPrefix,
+                    keyId: identity.keyId,
+                    deploymentCommit: BUILD_COMMIT,
+                    runtimeService: RUNTIME_SERVICE,
+                    ...status,
+                  },
+                );
+                return jsonResponse({
+                  jsonrpc: "2.0",
+                  result: { content: [{ type: "text", text: JSON.stringify(status, null, 2) }] },
+                  id,
                 });
-                return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(status, null, 2) }] }, id });
               }
               if (toolName === "stackshield_apply_fix") {
-                return await handleApplyFix(userId, args, id, { traceId, keyId: identity.keyId, keyPrefix: identity.keyPrefix });
+                return await handleApplyFix(userId, args, id, {
+                  traceId,
+                  keyId: identity.keyId,
+                  keyPrefix: identity.keyPrefix,
+                });
               }
               return jsonResponse({
                 jsonrpc: "2.0",
@@ -253,7 +305,10 @@ async function handleScan(userId: string, args: any, id: number) {
     severity_summary: summary,
   });
 
-  logInfo({ event: "mcp.scan", userId, provider, project_ref }, { findingsCount: findings.length, newFindingsCount: newFindings.length });
+  logInfo(
+    { event: "mcp.scan", userId, provider, project_ref },
+    { findingsCount: findings.length, newFindingsCount: newFindings.length },
+  );
 
   return jsonResponse({
     jsonrpc: "2.0",
@@ -261,20 +316,24 @@ async function handleScan(userId: string, args: any, id: number) {
       content: [
         {
           type: "text",
-          text: JSON.stringify({
-            project_ref,
-            provider,
-            findings_count: findings.length,
-            severity_summary: summary,
-            findings: findings.map((f: any) => ({
-              id: f.id,
-              severity: f.severity,
-              message: f.message,
-              path: f.path ?? f.file ?? f.table ?? f.envKey,
-              line: f.line,
-              fix_options: f.fixOptions?.map((o: any) => ({ id: o.id, label: o.label })) ?? [],
-            })),
-          }, null, 2),
+          text: JSON.stringify(
+            {
+              project_ref,
+              provider,
+              findings_count: findings.length,
+              severity_summary: summary,
+              findings: findings.map((f: any) => ({
+                id: f.id,
+                severity: f.severity,
+                message: f.message,
+                path: f.path ?? f.file ?? f.table ?? f.envKey,
+                line: f.line,
+                fix_options: f.fixOptions?.map((o: any) => ({ id: o.id, label: o.label })) ?? [],
+              })),
+            },
+            null,
+            2,
+          ),
         },
       ],
     },
@@ -307,7 +366,12 @@ async function handleGetFindings(userId: string, args: any, id: number) {
     return jsonResponse({
       jsonrpc: "2.0",
       result: {
-        content: [{ type: "text", text: "No scan results found for this project. Run stackshield_scan first." }],
+        content: [
+          {
+            type: "text",
+            text: "No scan results found for this project. Run stackshield_scan first.",
+          },
+        ],
       },
       id,
     });
@@ -319,19 +383,23 @@ async function handleGetFindings(userId: string, args: any, id: number) {
       content: [
         {
           type: "text",
-          text: JSON.stringify({
-            project_ref,
-            provider,
-            scanned_at: (data as any).scanned_at,
-            severity_summary: (data as any).severity_summary,
-            findings: ((data as any).findings ?? []).map((f: any) => ({
-              id: f.id,
-              severity: f.severity,
-              message: f.message,
-              path: f.path ?? f.file ?? f.table ?? f.envKey,
-              line: f.line,
-            })),
-          }, null, 2),
+          text: JSON.stringify(
+            {
+              project_ref,
+              provider,
+              scanned_at: (data as any).scanned_at,
+              severity_summary: (data as any).severity_summary,
+              findings: ((data as any).findings ?? []).map((f: any) => ({
+                id: f.id,
+                severity: f.severity,
+                message: f.message,
+                path: f.path ?? f.file ?? f.table ?? f.envKey,
+                line: f.line,
+              })),
+            },
+            null,
+            2,
+          ),
         },
       ],
     },
@@ -339,23 +407,42 @@ async function handleGetFindings(userId: string, args: any, id: number) {
   });
 }
 
-async function handleApplyFix(userId: string, args: any, id: number, mcp: { traceId: string; keyId: string; keyPrefix: string }) {
+async function handleApplyFix(
+  userId: string,
+  args: any,
+  id: number,
+  mcp: { traceId: string; keyId: string; keyPrefix: string },
+) {
   const { project_ref, provider, finding_id, fix_option_id, confirm } = args;
   if (!project_ref || !provider || !finding_id || !fix_option_id || confirm !== true) {
     return jsonResponse({
       jsonrpc: "2.0",
-      error: { code: -32602, message: "Requires project_ref, provider, finding_id, fix_option_id, and confirm: true" },
+      error: {
+        code: -32602,
+        message: "Requires project_ref, provider, finding_id, fix_option_id, and confirm: true",
+      },
       id,
     });
   }
   if (!["supabase", "github", "vercel"].includes(provider)) {
-    return jsonResponse({ jsonrpc: "2.0", error: { code: -32602, message: "provider must be one of supabase, github, vercel" }, id });
+    return jsonResponse({
+      jsonrpc: "2.0",
+      error: { code: -32602, message: "provider must be one of supabase, github, vercel" },
+      id,
+    });
   }
 
   const { reserveMcpFixSlot } = await import("@/lib/mcp-fix");
   const preflight = await reserveMcpFixSlot(userId, mcp.traceId);
   if (!preflight.ok) {
-    return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(preflight.result, null, 2) }], isError: true }, id });
+    return jsonResponse({
+      jsonrpc: "2.0",
+      result: {
+        content: [{ type: "text", text: JSON.stringify(preflight.result, null, 2) }],
+        isError: true,
+      },
+      id,
+    });
   }
 
   // Re-scan immediately before applying so an old MCP response cannot apply
@@ -369,14 +456,38 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
       const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
       await refundAiFix(userId);
       const message = error instanceof Error ? error.message : String(error);
-      const result = { ok: false, code: "GITHUB_AUTH_MISSING", error: message, trace_id: mcp.traceId };
-      return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: true }, id });
+      const result = {
+        ok: false,
+        code: "GITHUB_AUTH_MISSING",
+        error: message,
+        trace_id: mcp.traceId,
+      };
+      return jsonResponse({
+        jsonrpc: "2.0",
+        result: {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          isError: true,
+        },
+        id,
+      });
     }
     if (!githubToken) {
       const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
       await refundAiFix(userId);
-      const result = { ok: false, code: "GITHUB_AUTH_MISSING", error: "No GitHub connection found. Connect GitHub with secure sign-in, or paste an access token.", trace_id: mcp.traceId };
-      return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: true }, id });
+      const result = {
+        ok: false,
+        code: "GITHUB_AUTH_MISSING",
+        error: "No GitHub connection found. Connect GitHub with secure sign-in.",
+        trace_id: mcp.traceId,
+      };
+      return jsonResponse({
+        jsonrpc: "2.0",
+        result: {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          isError: true,
+        },
+        id,
+      });
     }
   }
 
@@ -398,8 +509,12 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
         .order("scanned_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      const cachedFinding = ((saved?.findings as any[]) ?? []).find((item: any) => item.id === finding_id);
-      findings = cachedFinding ? [cachedFinding] : await runScanForProvider(userId, provider, project_ref, { githubToken });
+      const cachedFinding = ((saved?.findings as any[]) ?? []).find(
+        (item: any) => item.id === finding_id,
+      );
+      findings = cachedFinding
+        ? [cachedFinding]
+        : await runScanForProvider(userId, provider, project_ref, { githubToken });
     } else {
       findings = await runScanForProvider(userId, provider, project_ref, { githubToken });
     }
@@ -407,26 +522,57 @@ async function handleApplyFix(userId: string, args: any, id: number, mcp: { trac
     const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
     await refundAiFix(userId);
     const message = error instanceof Error ? error.message : String(error);
-    const code = provider === "github" ? (/No GitHub token|No GitHub connection/i.test(message) ? "GITHUB_AUTH_MISSING" : "GITHUB_UPSTREAM_FAILED") : "INTERNAL_ERROR";
-    const result = { ok: false, code, error: message, trace_id: mcp.traceId, deployment_commit: undefined };
-    return jsonResponse({ jsonrpc: "2.0", result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: true }, id });
+    const code =
+      provider === "github"
+        ? /No GitHub token|No GitHub connection/i.test(message)
+          ? "GITHUB_AUTH_MISSING"
+          : "GITHUB_UPSTREAM_FAILED"
+        : "INTERNAL_ERROR";
+    const result = {
+      ok: false,
+      code,
+      error: message,
+      trace_id: mcp.traceId,
+      deployment_commit: undefined,
+    };
+    return jsonResponse({
+      jsonrpc: "2.0",
+      result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: true },
+      id,
+    });
   }
   const finding = findings.find((item: any) => item.id === finding_id);
   if (!finding) {
     const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
     await refundAiFix(userId);
-    return jsonResponse({ jsonrpc: "2.0", error: { code: -32002, message: "Finding not found in a fresh scan. Run stackshield_scan again." }, id });
+    return jsonResponse({
+      jsonrpc: "2.0",
+      error: {
+        code: -32002,
+        message: "Finding not found in a fresh scan. Run stackshield_scan again.",
+      },
+      id,
+    });
   }
   const option = finding.fixOptions?.find((item: any) => item.id === fix_option_id);
   if (!option) {
     const { refundAiFix } = await import("@/lib/ai-fix-quota.functions");
     await refundAiFix(userId);
-    return jsonResponse({ jsonrpc: "2.0", error: { code: -32002, message: "Fix option is no longer available for this finding." }, id });
+    return jsonResponse({
+      jsonrpc: "2.0",
+      error: { code: -32002, message: "Fix option is no longer available for this finding." },
+      id,
+    });
   }
 
   const { applyMcpFix } = await import("@/lib/mcp-fix");
   const result = await applyMcpFix(
-    { supabase: supabaseAdmin, userId, claims: null, mcp: { ...mcp, preflight: preflight.preflight, providerToken: githubToken } } as any,
+    {
+      supabase: supabaseAdmin,
+      userId,
+      claims: null,
+      mcp: { ...mcp, preflight: preflight.preflight, providerToken: githubToken },
+    } as any,
     provider,
     project_ref,
     finding,

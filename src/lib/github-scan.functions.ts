@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { createIpRateLimitMiddleware, IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS } from "./rate-limit.server";
+import {
+  createIpRateLimitMiddleware,
+  IP_SCAN_LIMIT,
+  IP_SCAN_WINDOW_SECONDS,
+} from "./rate-limit.server";
 import { z } from "zod";
 
 export type GithubFixOption = {
@@ -47,9 +51,7 @@ export async function resolveGithubToken(userId: string, pasted?: string): Promi
   const { getValidAccessToken } = await import("./provider-oauth.server");
   const token = await getValidAccessToken(userId, "github");
   if (!token) {
-    throw new Error(
-      "No GitHub connection found. Connect GitHub with secure sign-in, or paste an access token.",
-    );
+    throw new Error("No GitHub connection found. Connect GitHub with secure sign-in.");
   }
   logInfo(
     { event: "audit.scan.credential", endpoint: "scanGithub", userId },
@@ -112,29 +114,39 @@ const MAX_BYTES = 200_000;
 const ENV_FILE_RE = /(^|\/)\.env($|\.(?!example|sample|template|dist|schema)[a-z0-9_.-]+$)/i;
 
 export async function gh(path: string, token: string, init?: RequestInit) {
-  const r = await fetchWithTimeout(`https://api.github.com${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "User-Agent": "stackshield-scanner",
-      ...(init?.headers ?? {}),
+  const r = await fetchWithTimeout(
+    `https://api.github.com${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "stackshield-scanner",
+        ...(init?.headers ?? {}),
+      },
     },
-  }, init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github, "GitHub");
+    init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github,
+    "GitHub",
+  );
   if (!r.ok) throw new Error(`GitHub ${r.status}: ${await r.text()}`);
   return r.json() as any;
 }
 
 export async function ghRaw(path: string, token: string, init?: RequestInit) {
-  return fetchWithTimeout(`https://api.github.com${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "User-Agent": "stackshield-scanner",
-      ...(init?.headers ?? {}),
+  return fetchWithTimeout(
+    `https://api.github.com${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "stackshield-scanner",
+        ...(init?.headers ?? {}),
+      },
     },
-  }, init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github, "GitHub");
+    init?.method && init.method !== "GET" ? TIMEOUT_MS.githubWrite : TIMEOUT_MS.github,
+    "GitHub",
+  );
 }
 
 function redact(s: string) {
@@ -198,160 +210,152 @@ export const scanGithub = createServerFn({ method: "POST" })
 export async function scanGithubRepo(token: string, repoRef: string) {
   const [owner, repo] = repoRef.split("/");
   const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
-      const branch = repoInfo.default_branch ?? "main";
-      const tree: any = await gh(
-        `/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`,
-        token,
-      );
+  const branch = repoInfo.default_branch ?? "main";
+  const tree: any = await gh(`/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`, token);
 
-      const findings: GithubFinding[] = [];
-      let idx = 0;
-      const nextId = () => `SEC-${String(++idx).padStart(3, "0")}`;
+  const findings: GithubFinding[] = [];
+  let idx = 0;
+  const nextId = () => `SEC-${String(++idx).padStart(3, "0")}`;
 
-      // -------- 1) Committed .env files --------
-      const envFiles = (tree.tree as any[]).filter(
-        (n) => n.type === "blob" && ENV_FILE_RE.test("/" + n.path),
-      );
-      for (const f of envFiles) {
-        findings.push({
-          id: nextId(),
-          severity: "critical",
-          path: f.path,
-          line: 1,
-          pattern: "Committed .env file",
-          match: "—",
-          message: `${f.path} is committed to the default branch. .env files typically contain secrets and should never be tracked in git.`,
-          fixOptions: [
-            {
-              id: "delete_file",
-              label: "Open PR to delete file",
-              description: `Opens a pull request on ${branch} that removes ${f.path}. Rotate any credentials it contained — deletion does not scrub git history.`,
-            },
-          ],
-          branch,
-        });
-      }
+  // -------- 1) Committed .env files --------
+  const envFiles = (tree.tree as any[]).filter(
+    (n) => n.type === "blob" && ENV_FILE_RE.test("/" + n.path),
+  );
+  for (const f of envFiles) {
+    findings.push({
+      id: nextId(),
+      severity: "critical",
+      path: f.path,
+      line: 1,
+      pattern: "Committed .env file",
+      match: "—",
+      message: `${f.path} is committed to the default branch. .env files typically contain secrets and should never be tracked in git.`,
+      fixOptions: [
+        {
+          id: "delete_file",
+          label: "Open PR to delete file",
+          description: `Opens a pull request on ${branch} that removes ${f.path}. Rotate any credentials it contained — deletion does not scrub git history.`,
+        },
+      ],
+      branch,
+    });
+  }
 
-      // -------- 2) Hardcoded secrets in file contents --------
-      const candidates = (tree.tree as any[])
-        .filter(
-          (n) =>
-            n.type === "blob" &&
-            n.size != null &&
-            n.size <= MAX_BYTES &&
-            (TEXT_EXT.test(n.path) || !BINARY_EXT.test(n.path)) &&
-            !SKIP_DIR.test("/" + n.path),
-        )
-        .slice(0, MAX_FILES);
+  // -------- 2) Hardcoded secrets in file contents --------
+  const candidates = (tree.tree as any[])
+    .filter(
+      (n) =>
+        n.type === "blob" &&
+        n.size != null &&
+        n.size <= MAX_BYTES &&
+        (TEXT_EXT.test(n.path) || !BINARY_EXT.test(n.path)) &&
+        !SKIP_DIR.test("/" + n.path),
+    )
+    .slice(0, MAX_FILES);
 
-      const batch = 8;
-      for (let i = 0; i < candidates.length; i += batch) {
-        const slice = candidates.slice(i, i + batch);
-        await Promise.all(
-          slice.map(async (node) => {
-            try {
-              const blob: any = await gh(
-                `/repos/${owner}/${repo}/git/blobs/${node.sha}`,
-                token,
-              );
-              if (blob.encoding !== "base64") return;
-              const text = Buffer.from(blob.content, "base64").toString("utf-8");
-              // Skip binary blobs that slipped through the extension filter
-              // (e.g. extensionless binaries like .DS_Store).
-              if (text.includes("\u0000")) return;
-              const lines = text.split("\n");
-              for (let li = 0; li < lines.length; li++) {
-                for (const p of SECRET_PATTERNS) {
-                  const m = lines[li].match(p.re);
-                  if (m) {
-                    findings.push({
-                      id: nextId(),
-                      severity: p.severity,
-                      path: node.path,
-                      line: li + 1,
-                      pattern: p.name,
-                      match: redact(m[0]),
-                      message: `${p.name} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
-                      fixOptions: [
-                        {
-                          id: "redact_line",
-                          label: "Open PR: redact line",
-                          description: `Opens a pull request that replaces the leaked secret on line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder, leaving the rest of the line intact. You must still rotate the credential at the provider.`,
-                        },
-                        {
-                          id: "delete_file",
-                          label: "Open PR: delete file",
-                          description: `Opens a pull request that removes ${node.path}. Only safe if the file is not required by the build.`,
-                        },
-                      ],
-                      branch,
-                    });
-                  }
-                }
+  const batch = 8;
+  for (let i = 0; i < candidates.length; i += batch) {
+    const slice = candidates.slice(i, i + batch);
+    await Promise.all(
+      slice.map(async (node) => {
+        try {
+          const blob: any = await gh(`/repos/${owner}/${repo}/git/blobs/${node.sha}`, token);
+          if (blob.encoding !== "base64") return;
+          const text = Buffer.from(blob.content, "base64").toString("utf-8");
+          // Skip binary blobs that slipped through the extension filter
+          // (e.g. extensionless binaries like .DS_Store).
+          if (text.includes("\u0000")) return;
+          const lines = text.split("\n");
+          for (let li = 0; li < lines.length; li++) {
+            for (const p of SECRET_PATTERNS) {
+              const m = lines[li].match(p.re);
+              if (m) {
+                findings.push({
+                  id: nextId(),
+                  severity: p.severity,
+                  path: node.path,
+                  line: li + 1,
+                  pattern: p.name,
+                  match: redact(m[0]),
+                  message: `${p.name} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
+                  fixOptions: [
+                    {
+                      id: "redact_line",
+                      label: "Open PR: redact line",
+                      description: `Opens a pull request that replaces the leaked secret on line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder, leaving the rest of the line intact. You must still rotate the credential at the provider.`,
+                    },
+                    {
+                      id: "delete_file",
+                      label: "Open PR: delete file",
+                      description: `Opens a pull request that removes ${node.path}. Only safe if the file is not required by the build.`,
+                    },
+                  ],
+                  branch,
+                });
               }
-            } catch {
-              // ignore file errors
             }
-          }),
-        );
-      }
-
-      // -------- 3) Branch protection audit on default branch --------
-      try {
-        const pr = await ghRaw(
-          `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
-          token,
-        );
-        const issues: string[] = [];
-        let hasProtection = false;
-        if (pr.status === 404) {
-          issues.push(`Default branch "${branch}" has no protection rules at all.`);
-        } else if (pr.ok) {
-          hasProtection = true;
-          const body: any = await pr.json();
-          const reviewCount =
-            body?.required_pull_request_reviews?.required_approving_review_count ?? 0;
-          if (reviewCount < 1) issues.push("Pull request reviews are not required before merge.");
-          const checks =
-            body?.required_status_checks?.contexts ?? body?.required_status_checks?.checks ?? [];
-          if (!body?.required_status_checks || checks.length === 0)
-            issues.push("No required status checks are configured.");
-          if (body?.allow_force_pushes?.enabled)
-            issues.push("Force pushes are allowed on the default branch.");
-          if (body?.allow_deletions?.enabled)
-            issues.push("Branch deletion is allowed on the default branch.");
-          if (!body?.enforce_admins?.enabled)
-            issues.push("Rules are not enforced for administrators.");
+          }
+        } catch {
+          // ignore file errors
         }
-        if (issues.length > 0) {
-          findings.push({
-            id: nextId(),
-            severity: hasProtection ? "medium" : "high",
-            path: `branch:${branch}`,
-            line: 0,
-            pattern: "Branch protection",
-            match: "—",
-            message: `Default branch ${branch} has weak protection: ${issues.join(" ")}`,
-            fixOptions: [
-              {
-                id: "enable_branch_protection",
-                label: "Apply recommended protection",
-                description: `Enables branch protection on ${branch}: require 1 PR review, block force-pushes, block deletion, enforce for admins. Existing required status checks are preserved. Requires admin scope on the token.`,
-              },
-            ],
-            branch,
-          });
-        }
-      } catch {
-        // token likely lacks admin:repo scope — skip silently
-      }
+      }),
+    );
+  }
 
-      return {
-        findings,
-        scannedFiles: candidates.length,
-        defaultBranch: branch,
-        repo: repoRef,
-      };
+  // -------- 3) Branch protection audit on default branch --------
+  try {
+    const pr = await ghRaw(
+      `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
+      token,
+    );
+    const issues: string[] = [];
+    let hasProtection = false;
+    if (pr.status === 404) {
+      issues.push(`Default branch "${branch}" has no protection rules at all.`);
+    } else if (pr.ok) {
+      hasProtection = true;
+      const body: any = await pr.json();
+      const reviewCount = body?.required_pull_request_reviews?.required_approving_review_count ?? 0;
+      if (reviewCount < 1) issues.push("Pull request reviews are not required before merge.");
+      const checks =
+        body?.required_status_checks?.contexts ?? body?.required_status_checks?.checks ?? [];
+      if (!body?.required_status_checks || checks.length === 0)
+        issues.push("No required status checks are configured.");
+      if (body?.allow_force_pushes?.enabled)
+        issues.push("Force pushes are allowed on the default branch.");
+      if (body?.allow_deletions?.enabled)
+        issues.push("Branch deletion is allowed on the default branch.");
+      if (!body?.enforce_admins?.enabled) issues.push("Rules are not enforced for administrators.");
+    }
+    if (issues.length > 0) {
+      findings.push({
+        id: nextId(),
+        severity: hasProtection ? "medium" : "high",
+        path: `branch:${branch}`,
+        line: 0,
+        pattern: "Branch protection",
+        match: "—",
+        message: `Default branch ${branch} has weak protection: ${issues.join(" ")}`,
+        fixOptions: [
+          {
+            id: "enable_branch_protection",
+            label: "Apply recommended protection",
+            description: `Enables branch protection on ${branch}: require 1 PR review, block force-pushes, block deletion, enforce for admins. Existing required status checks are preserved. Requires admin scope on the token.`,
+          },
+        ],
+        branch,
+      });
+    }
+  } catch {
+    // token likely lacks admin:repo scope — skip silently
+  }
+
+  return {
+    findings,
+    scannedFiles: candidates.length,
+    defaultBranch: branch,
+    repo: repoRef,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -444,165 +448,165 @@ export const applyGithubFix = createServerFn({ method: "POST" })
     const fail = async (error: string) => ({ ok: false as const, error });
     const run = async (): Promise<ApplyGithubFixResult> => {
       try {
-      const token = await resolveGithubToken(context.userId, data.token);
-      const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
-      const branch: string = repoInfo.default_branch ?? "main";
+        const token = await resolveGithubToken(context.userId, data.token);
+        const repoInfo: any = await gh(`/repos/${owner}/${repo}`, token);
+        const branch: string = repoInfo.default_branch ?? "main";
 
-      // ---- Branch-protection auto-fix ----
-      if (data.action === "enable_branch_protection") {
-        const putRes = await ghRaw(
-          `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
-          token,
-          {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-              // Required for some protection features
-              Accept: "application/vnd.github+json",
-            },
-            body: JSON.stringify({
-              required_status_checks: null,
-              enforce_admins: true,
-              required_pull_request_reviews: {
-                required_approving_review_count: 1,
-                dismiss_stale_reviews: true,
+        // ---- Branch-protection auto-fix ----
+        if (data.action === "enable_branch_protection") {
+          const putRes = await ghRaw(
+            `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}/protection`,
+            token,
+            {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                // Required for some protection features
+                Accept: "application/vnd.github+json",
               },
-              restrictions: null,
-              allow_force_pushes: false,
-              allow_deletions: false,
-            }),
-          },
-        );
-        if (!putRes.ok) return await fail(`GitHub ${putRes.status}: ${await putRes.text()}`);
-        return {
-          ok: true as const,
-          branch,
-          sha: null,
-          commit: null,
-          prUrl: null,
-        };
-      }
-
-      if (data.action === "advisory") {
-        return {
-          ok: true as const,
-          branch,
-          sha: null,
-          commit: null,
-          prUrl: null,
-        };
-      }
-
-      // ---- File-based fixes: always via a new branch + PR ----
-      const stamp = Date.now();
-      const safePath = data.path.replace(/[^\w.-]+/g, "-").slice(0, 40);
-      const newBranch = `stackshield/${data.action === "delete_file" ? "delete" : "redact"}-${safePath}-${stamp}`;
-
-      await openPullRequest({
-        token: token,
-        owner,
-        repo,
-        baseBranch: branch,
-        newBranch,
-        title: "",
-        body: "",
-      });
-
-      // Look up file on base
-      const fileRes = await ghRaw(
-        `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}?ref=${encodeURIComponent(branch)}`,
-        token,
-      );
-      if (!fileRes.ok) {
-        return await fail(`GitHub ${fileRes.status}: ${await fileRes.text()}`);
-      }
-      const file: any = await fileRes.json();
-      const sha: string = file.sha;
-
-      let commitSha: string | null = null;
-
-      if (data.action === "delete_file") {
-        const del = await ghRaw(
-          `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
-          token,
-          {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              message: `chore(security): remove ${data.path} via StackShield`,
-              sha,
-              branch: newBranch,
-            }),
-          },
-        );
-        if (!del.ok) return await fail(`GitHub ${del.status}: ${await del.text()}`);
-        commitSha = (await del.json()).commit?.sha ?? null;
-      } else {
-        // redact_line — replace the leaked secret on the line, keeping the rest
-        // of the line intact so the file stays valid. Only fall back to a
-        // whole-line comment when the secret no longer matches (file drifted).
-        const original = Buffer.from(String(file.content ?? ""), "base64").toString("utf-8");
-        const lines = original.split("\n");
-        const idx = data.line - 1;
-        if (idx < 0 || idx >= lines.length) {
-          return await fail("Line out of range — file changed since scan.");
+              body: JSON.stringify({
+                required_status_checks: null,
+                enforce_admins: true,
+                required_pull_request_reviews: {
+                  required_approving_review_count: 1,
+                  dismiss_stale_reviews: true,
+                },
+                restrictions: null,
+                allow_force_pushes: false,
+                allow_deletions: false,
+              }),
+            },
+          );
+          if (!putRes.ok) return await fail(`GitHub ${putRes.status}: ${await putRes.text()}`);
+          return {
+            ok: true as const,
+            branch,
+            sha: null,
+            commit: null,
+            prUrl: null,
+          };
         }
-        const redacted = redactSecretsOnLine(lines[idx]);
-        lines[idx] =
-          redacted === lines[idx]
-            ? "// REDACTED_BY_STACKSHIELD — secret removed; rotate at provider"
-            : redacted;
-        const newContent = lines.join("\n");
-        const put = await ghRaw(
-          `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
+
+        if (data.action === "advisory") {
+          return {
+            ok: true as const,
+            branch,
+            sha: null,
+            commit: null,
+            prUrl: null,
+          };
+        }
+
+        // ---- File-based fixes: always via a new branch + PR ----
+        const stamp = Date.now();
+        const safePath = data.path.replace(/[^\w.-]+/g, "-").slice(0, 40);
+        const newBranch = `stackshield/${data.action === "delete_file" ? "delete" : "redact"}-${safePath}-${stamp}`;
+
+        await openPullRequest({
+          token: token,
+          owner,
+          repo,
+          baseBranch: branch,
+          newBranch,
+          title: "",
+          body: "",
+        });
+
+        // Look up file on base
+        const fileRes = await ghRaw(
+          `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}?ref=${encodeURIComponent(branch)}`,
           token,
-          {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              message: `chore(security): redact leaked secret in ${data.path} via StackShield`,
-              content: Buffer.from(newContent, "utf-8").toString("base64"),
-              sha,
-              branch: newBranch,
-            }),
-          },
         );
-        if (!put.ok) return await fail(`GitHub ${put.status}: ${await put.text()}`);
-        commitSha = (await put.json()).commit?.sha ?? null;
-      }
+        if (!fileRes.ok) {
+          return await fail(`GitHub ${fileRes.status}: ${await fileRes.text()}`);
+        }
+        const file: any = await fileRes.json();
+        const sha: string = file.sha;
 
-      const title =
-        data.action === "delete_file"
-          ? `Security: remove ${data.path}`
-          : `Security: redact secret in ${data.path}:${data.line}`;
-      const body = [
-        "Automated fix opened by **StackShield**.",
-        "",
-        data.action === "delete_file"
-          ? `Deletes \`${data.path}\` from the default branch.`
-          : `Redacts the secret detected on \`${data.path}:${data.line}\`.`,
-        "",
-        "**You must still rotate the credential at the provider.** Deletion / redaction does not scrub git history.",
-      ].join("\n");
+        let commitSha: string | null = null;
 
-      const pr = await openPr({
-        token: token,
-        owner,
-        repo,
-        baseBranch: branch,
-        headBranch: newBranch,
-        title,
-        body,
-      });
+        if (data.action === "delete_file") {
+          const del = await ghRaw(
+            `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
+            token,
+            {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                message: `chore(security): remove ${data.path} via StackShield`,
+                sha,
+                branch: newBranch,
+              }),
+            },
+          );
+          if (!del.ok) return await fail(`GitHub ${del.status}: ${await del.text()}`);
+          commitSha = (await del.json()).commit?.sha ?? null;
+        } else {
+          // redact_line — replace the leaked secret on the line, keeping the rest
+          // of the line intact so the file stays valid. Only fall back to a
+          // whole-line comment when the secret no longer matches (file drifted).
+          const original = Buffer.from(String(file.content ?? ""), "base64").toString("utf-8");
+          const lines = original.split("\n");
+          const idx = data.line - 1;
+          if (idx < 0 || idx >= lines.length) {
+            return await fail("Line out of range — file changed since scan.");
+          }
+          const redacted = redactSecretsOnLine(lines[idx]);
+          lines[idx] =
+            redacted === lines[idx]
+              ? "// REDACTED_BY_STACKSHIELD — secret removed; rotate at provider"
+              : redacted;
+          const newContent = lines.join("\n");
+          const put = await ghRaw(
+            `/repos/${owner}/${repo}/contents/${encodeURIComponent(data.path)}`,
+            token,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                message: `chore(security): redact leaked secret in ${data.path} via StackShield`,
+                content: Buffer.from(newContent, "utf-8").toString("base64"),
+                sha,
+                branch: newBranch,
+              }),
+            },
+          );
+          if (!put.ok) return await fail(`GitHub ${put.status}: ${await put.text()}`);
+          commitSha = (await put.json()).commit?.sha ?? null;
+        }
 
-      return {
-        ok: true as const,
-        branch: newBranch,
-        sha,
-        commit: commitSha,
-        prUrl: pr.url,
-        prNumber: pr.number,
-      };
+        const title =
+          data.action === "delete_file"
+            ? `Security: remove ${data.path}`
+            : `Security: redact secret in ${data.path}:${data.line}`;
+        const body = [
+          "Automated fix opened by **StackShield**.",
+          "",
+          data.action === "delete_file"
+            ? `Deletes \`${data.path}\` from the default branch.`
+            : `Redacts the secret detected on \`${data.path}:${data.line}\`.`,
+          "",
+          "**You must still rotate the credential at the provider.** Deletion / redaction does not scrub git history.",
+        ].join("\n");
+
+        const pr = await openPr({
+          token: token,
+          owner,
+          repo,
+          baseBranch: branch,
+          headBranch: newBranch,
+          title,
+          body,
+        });
+
+        return {
+          ok: true as const,
+          branch: newBranch,
+          sha,
+          commit: commitSha,
+          prUrl: pr.url,
+          prNumber: pr.number,
+        };
       } catch (e: any) {
         return await fail(String(e?.message ?? e));
       }
@@ -621,19 +625,15 @@ export const applyGithubFix = createServerFn({ method: "POST" })
 /** Fetch the diff of a GitHub PR. */
 export const fetchPrDiff = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
-    z.object({ repo: z.string(), prNumber: z.number() }).parse(input),
-  )
+  .inputValidator((input) => z.object({ repo: z.string(), prNumber: z.number() }).parse(input))
   .handler(async ({ data, context }) => {
     const token = await resolveGithubToken(context.userId);
     if (!token) return { ok: false as const, error: "GitHub not connected." };
     const [owner, repo] = data.repo.split("/");
     try {
-      const diffRes = await ghRaw(
-        `/repos/${owner}/${repo}/pulls/${data.prNumber}`,
-        token,
-        { headers: { Accept: "application/vnd.github.v3.diff" } },
-      );
+      const diffRes = await ghRaw(`/repos/${owner}/${repo}/pulls/${data.prNumber}`, token, {
+        headers: { Accept: "application/vnd.github.v3.diff" },
+      });
       if (!diffRes.ok) return { ok: false as const, error: `GitHub ${diffRes.status}` };
       const diff = await diffRes.text();
       return { ok: true as const, diff };
@@ -645,26 +645,20 @@ export const fetchPrDiff = createServerFn({ method: "GET" })
 /** Merge a GitHub PR. */
 export const mergePr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
-    z.object({ repo: z.string(), prNumber: z.number() }).parse(input),
-  )
+  .inputValidator((input) => z.object({ repo: z.string(), prNumber: z.number() }).parse(input))
   .handler(async ({ data, context }) => {
     const token = await resolveGithubToken(context.userId);
     if (!token) return { ok: false as const, error: "GitHub not connected." };
     const [owner, repo] = data.repo.split("/");
     try {
-      const res = await ghRaw(
-        `/repos/${owner}/${repo}/pulls/${data.prNumber}/merge`,
-        token,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            merge_method: "squash",
-            commit_title: `fix: merge StackShield security fix (#${data.prNumber})`,
-          }),
-        },
-      );
+      const res = await ghRaw(`/repos/${owner}/${repo}/pulls/${data.prNumber}/merge`, token, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          merge_method: "squash",
+          commit_title: `fix: merge StackShield security fix (#${data.prNumber})`,
+        }),
+      });
       if (!res.ok) {
         const body = await res.text();
         return { ok: false as const, error: `GitHub ${res.status}: ${body}` };

@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { createIpRateLimitMiddleware, IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS } from "./rate-limit.server";
+import {
+  createIpRateLimitMiddleware,
+  IP_SCAN_LIMIT,
+  IP_SCAN_WINDOW_SECONDS,
+} from "./rate-limit.server";
 import { z } from "zod";
 
 export type SupabaseFinding = {
@@ -54,9 +58,7 @@ export async function resolveSupabaseToken(userId: string, pasted?: string): Pro
   const { getValidAccessToken } = await import("./provider-oauth.server");
   const token = await getValidAccessToken(userId, "supabase");
   if (!token) {
-    throw new Error(
-      "No Supabase connection found. Connect Supabase with secure sign-in, or paste an access token.",
-    );
+    throw new Error("No Supabase connection found. Connect Supabase with secure sign-in.");
   }
   logInfo(
     { event: "audit.scan.credential", endpoint: "scanSupabase", userId },
@@ -207,215 +209,213 @@ export const scanSupabase = createServerFn({ method: "POST" })
  * findings.
  */
 export async function scanSupabaseProject(accessToken: string, data: { projectRef: string }) {
-      // Tables + RLS state
-      const tables = await runSql<{
-        schemaname: string;
-        tablename: string;
-        rls_enabled: boolean;
-      }>(
-        accessToken,
-        data.projectRef,
-        `select n.nspname as schemaname,
+  // Tables + RLS state
+  const tables = await runSql<{
+    schemaname: string;
+    tablename: string;
+    rls_enabled: boolean;
+  }>(
+    accessToken,
+    data.projectRef,
+    `select n.nspname as schemaname,
               c.relname as tablename,
               c.relrowsecurity as rls_enabled
        from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
        where c.relkind = 'r' and n.nspname = 'public'
        order by c.relname`,
-      );
+  );
 
-      // Full policies (roles, cmd, qual, with_check)
-      const policies = await runSql<{
-        schemaname: string;
-        tablename: string;
-        policyname: string;
-        permissive: string;
-        roles: string; // pg text array as string, e.g. "{anon,authenticated}"
-        cmd: string;
-        qual: string | null;
-        with_check: string | null;
-      }>(
-        accessToken,
-        data.projectRef,
-        `select schemaname, tablename, policyname, permissive,
+  // Full policies (roles, cmd, qual, with_check)
+  const policies = await runSql<{
+    schemaname: string;
+    tablename: string;
+    policyname: string;
+    permissive: string;
+    roles: string; // pg text array as string, e.g. "{anon,authenticated}"
+    cmd: string;
+    qual: string | null;
+    with_check: string | null;
+  }>(
+    accessToken,
+    data.projectRef,
+    `select schemaname, tablename, policyname, permissive,
               roles::text as roles, cmd, qual, with_check
        from pg_policies where schemaname = 'public'`,
-      );
+  );
 
-      const policyCountByTable = new Map<string, number>();
-      for (const p of policies) {
-        const k = `${p.schemaname}.${p.tablename}`;
-        policyCountByTable.set(k, (policyCountByTable.get(k) ?? 0) + 1);
-      }
+  const policyCountByTable = new Map<string, number>();
+  for (const p of policies) {
+    const k = `${p.schemaname}.${p.tablename}`;
+    policyCountByTable.set(k, (policyCountByTable.get(k) ?? 0) + 1);
+  }
 
-      // Columns for PII heuristic
-      const cols = await runSql<{ table_name: string; column_name: string }>(
-        accessToken,
-        data.projectRef,
-        `select table_name, column_name
+  // Columns for PII heuristic
+  const cols = await runSql<{ table_name: string; column_name: string }>(
+    accessToken,
+    data.projectRef,
+    `select table_name, column_name
        from information_schema.columns
        where table_schema = 'public'`,
-      );
-      const columnsByTable = new Map<string, string[]>();
-      for (const c of cols) {
-        const arr = columnsByTable.get(c.table_name) ?? [];
-        arr.push(c.column_name);
-        columnsByTable.set(c.table_name, arr);
-      }
-      // Owner-column heuristic for buildFixOptions
-      const ownerMap = new Map<string, string>();
-      for (const c of cols) {
-        if (
-          ["user_id", "owner_id", "created_by", "profile_id"].includes(c.column_name) &&
-          !ownerMap.has(c.table_name)
-        ) {
-          ownerMap.set(c.table_name, c.column_name);
-        }
-      }
+  );
+  const columnsByTable = new Map<string, string[]>();
+  for (const c of cols) {
+    const arr = columnsByTable.get(c.table_name) ?? [];
+    arr.push(c.column_name);
+    columnsByTable.set(c.table_name, arr);
+  }
+  // Owner-column heuristic for buildFixOptions
+  const ownerMap = new Map<string, string>();
+  for (const c of cols) {
+    if (
+      ["user_id", "owner_id", "created_by", "profile_id"].includes(c.column_name) &&
+      !ownerMap.has(c.table_name)
+    ) {
+      ownerMap.set(c.table_name, c.column_name);
+    }
+  }
 
-      // Storage buckets
-      let publicBuckets: { id: string; name: string }[] = [];
-      try {
-        publicBuckets = await runSql<{ id: string; name: string; public: boolean }>(
-          accessToken,
-          data.projectRef,
-          `select id, name, public from storage.buckets where public = true`,
-        ).then((rows) =>
-          rows.filter((r: any) => r.public).map((r: any) => ({ id: r.id, name: r.name })),
-        );
-      } catch {
-        publicBuckets = [];
-      }
+  // Storage buckets
+  let publicBuckets: { id: string; name: string }[] = [];
+  try {
+    publicBuckets = await runSql<{ id: string; name: string; public: boolean }>(
+      accessToken,
+      data.projectRef,
+      `select id, name, public from storage.buckets where public = true`,
+    ).then((rows) =>
+      rows.filter((r: any) => r.public).map((r: any) => ({ id: r.id, name: r.name })),
+    );
+  } catch {
+    publicBuckets = [];
+  }
 
-      const findings: SupabaseFinding[] = [];
-      let idx = 0;
-      const nextId = () => `SB-${String(++idx).padStart(3, "0")}`;
+  const findings: SupabaseFinding[] = [];
+  let idx = 0;
+  const nextId = () => `SB-${String(++idx).padStart(3, "0")}`;
 
-      // 1) RLS state
-      for (const t of tables) {
-        const fq = `${t.schemaname}.${t.tablename}`;
-        const policyCount = policyCountByTable.get(fq) ?? 0;
-        const owner = ownerMap.get(t.tablename) ?? null;
+  // 1) RLS state
+  for (const t of tables) {
+    const fq = `${t.schemaname}.${t.tablename}`;
+    const policyCount = policyCountByTable.get(fq) ?? 0;
+    const owner = ownerMap.get(t.tablename) ?? null;
 
-        if (!t.rls_enabled) {
-          findings.push({
-            id: nextId(),
-            severity: "critical",
-            kind: "rls_disabled",
-            schema: t.schemaname,
-            table: t.tablename,
-            ownerColumn: owner,
-            message: `Row-Level Security is OFF on ${fq} — anyone with the anon key can read/write every row.`,
-            fixOptions: buildFixOptions(t.tablename, owner, "disabled"),
-          });
-        } else if (policyCount === 0) {
-          findings.push({
-            id: nextId(),
-            severity: "high",
-            kind: "rls_no_policies",
-            schema: t.schemaname,
-            table: t.tablename,
-            ownerColumn: owner,
-            message: `RLS is enabled on ${fq} but no policies exist — every request will be denied.`,
-            fixOptions: buildFixOptions(t.tablename, owner, "no_policies"),
-          });
-        }
-      }
+    if (!t.rls_enabled) {
+      findings.push({
+        id: nextId(),
+        severity: "critical",
+        kind: "rls_disabled",
+        schema: t.schemaname,
+        table: t.tablename,
+        ownerColumn: owner,
+        message: `Row-Level Security is OFF on ${fq} — anyone with the anon key can read/write every row.`,
+        fixOptions: buildFixOptions(t.tablename, owner, "disabled"),
+      });
+    } else if (policyCount === 0) {
+      findings.push({
+        id: nextId(),
+        severity: "high",
+        kind: "rls_no_policies",
+        schema: t.schemaname,
+        table: t.tablename,
+        ownerColumn: owner,
+        message: `RLS is enabled on ${fq} but no policies exist — every request will be denied.`,
+        fixOptions: buildFixOptions(t.tablename, owner, "no_policies"),
+      });
+    }
+  }
 
-      // 2) Anon SELECT on PII columns
-      for (const p of policies) {
-        const rolesLower = p.roles.toLowerCase();
-        const isAnon = /\banon\b/.test(rolesLower) || /\bpublic\b/.test(rolesLower);
-        if (!isAnon) continue;
-        const cmd = (p.cmd || "").toUpperCase();
-        if (cmd !== "SELECT" && cmd !== "ALL") continue;
-        if (!policyIsUnrestricted(p.qual)) continue;
+  // 2) Anon SELECT on PII columns
+  for (const p of policies) {
+    const rolesLower = p.roles.toLowerCase();
+    const isAnon = /\banon\b/.test(rolesLower) || /\bpublic\b/.test(rolesLower);
+    if (!isAnon) continue;
+    const cmd = (p.cmd || "").toUpperCase();
+    if (cmd !== "SELECT" && cmd !== "ALL") continue;
+    if (!policyIsUnrestricted(p.qual)) continue;
 
-        const tableCols = columnsByTable.get(p.tablename) ?? [];
-        const hits = tableCols.map((c) => ({ col: c, kw: looksPii(c) })).filter((h) => h.kw);
-        if (hits.length === 0) continue;
+    const tableCols = columnsByTable.get(p.tablename) ?? [];
+    const hits = tableCols.map((c) => ({ col: c, kw: looksPii(c) })).filter((h) => h.kw);
+    if (hits.length === 0) continue;
 
-        findings.push({
-          id: nextId(),
-          severity: "critical",
-          kind: "anon_pii_exposure",
-          schema: p.schemaname,
-          table: p.tablename,
-          ownerColumn: null,
-          message: `Anon-readable policy "${p.policyname}" on ${p.schemaname}.${p.tablename} exposes PII-shaped columns to the public API: ${hits.map((h) => h.col).join(", ")}.`,
-          fixOptions: [
-            {
-              id: "drop_anon_policy",
-              label: `Drop policy "${p.policyname}"`,
-              description:
-                "Removes the anon-facing SELECT policy so PII columns stop leaking. Add a scoped policy (owner-only or authenticated) afterwards.",
-              sql: `DROP POLICY IF EXISTS "${p.policyname}" ON ${p.schemaname}."${p.tablename}";`,
-            },
-          ],
-        });
-      }
+    findings.push({
+      id: nextId(),
+      severity: "critical",
+      kind: "anon_pii_exposure",
+      schema: p.schemaname,
+      table: p.tablename,
+      ownerColumn: null,
+      message: `Anon-readable policy "${p.policyname}" on ${p.schemaname}.${p.tablename} exposes PII-shaped columns to the public API: ${hits.map((h) => h.col).join(", ")}.`,
+      fixOptions: [
+        {
+          id: "drop_anon_policy",
+          label: `Drop policy "${p.policyname}"`,
+          description:
+            "Removes the anon-facing SELECT policy so PII columns stop leaking. Add a scoped policy (owner-only or authenticated) afterwards.",
+          sql: `DROP POLICY IF EXISTS "${p.policyname}" ON ${p.schemaname}."${p.tablename}";`,
+        },
+      ],
+    });
+  }
 
-      // 3) Missing has_role() gate on admin-sensitive tables
-      const adminTables = tables.filter((t) => looksAdminSensitive(t.tablename));
-      for (const t of adminTables) {
-        const ps = policies.filter(
-          (p) => p.tablename === t.tablename && p.schemaname === t.schemaname,
-        );
-        if (ps.length === 0) continue; // covered by rls_no_policies
-        const authenticatedPolicies = ps.filter((p) => /\bauthenticated\b/i.test(p.roles));
-        if (authenticatedPolicies.length === 0) continue;
-        if (authenticatedPolicies.every((p) => isDenyAllPolicy(p))) continue;
-        const anyRoleChecked = authenticatedPolicies.some(
-          (p) => referencesRoleCheck(p.qual) || referencesRoleCheck(p.with_check),
-        );
-        if (anyRoleChecked) continue;
+  // 3) Missing has_role() gate on admin-sensitive tables
+  const adminTables = tables.filter((t) => looksAdminSensitive(t.tablename));
+  for (const t of adminTables) {
+    const ps = policies.filter((p) => p.tablename === t.tablename && p.schemaname === t.schemaname);
+    if (ps.length === 0) continue; // covered by rls_no_policies
+    const authenticatedPolicies = ps.filter((p) => /\bauthenticated\b/i.test(p.roles));
+    if (authenticatedPolicies.length === 0) continue;
+    if (authenticatedPolicies.every((p) => isDenyAllPolicy(p))) continue;
+    const anyRoleChecked = authenticatedPolicies.some(
+      (p) => referencesRoleCheck(p.qual) || referencesRoleCheck(p.with_check),
+    );
+    if (anyRoleChecked) continue;
 
-        findings.push({
-          id: nextId(),
-          severity: "high",
-          kind: "admin_no_role_gate",
-          schema: t.schemaname,
-          table: t.tablename,
-          ownerColumn: null,
-          message: `${t.schemaname}.${t.tablename} looks admin-sensitive but none of its authenticated-role policies call has_role() (or a similar role-gating function). Any signed-in user may pass RLS.`,
-          fixOptions: [
-            {
-              id: "advisory",
-              label: "Review policies manually",
-              description:
-                "This finding is advisory — auto-generated admin policies vary. Rewrite each authenticated policy to require public.has_role(auth.uid(), 'admin'), then re-scan.",
-              sql: `-- Example rewrite (adapt per policy):\n-- DROP POLICY IF EXISTS "<policy_name>" ON ${t.schemaname}."${t.tablename}";\n-- CREATE POLICY "<policy_name>" ON ${t.schemaname}."${t.tablename}"\n--   FOR ALL TO authenticated\n--   USING (public.has_role(auth.uid(), 'admin'))\n--   WITH CHECK (public.has_role(auth.uid(), 'admin'));`,
-            },
-          ],
-        });
-      }
+    findings.push({
+      id: nextId(),
+      severity: "high",
+      kind: "admin_no_role_gate",
+      schema: t.schemaname,
+      table: t.tablename,
+      ownerColumn: null,
+      message: `${t.schemaname}.${t.tablename} looks admin-sensitive but none of its authenticated-role policies call has_role() (or a similar role-gating function). Any signed-in user may pass RLS.`,
+      fixOptions: [
+        {
+          id: "advisory",
+          label: "Review policies manually",
+          description:
+            "This finding is advisory — auto-generated admin policies vary. Rewrite each authenticated policy to require public.has_role(auth.uid(), 'admin'), then re-scan.",
+          sql: `-- Example rewrite (adapt per policy):\n-- DROP POLICY IF EXISTS "<policy_name>" ON ${t.schemaname}."${t.tablename}";\n-- CREATE POLICY "<policy_name>" ON ${t.schemaname}."${t.tablename}"\n--   FOR ALL TO authenticated\n--   USING (public.has_role(auth.uid(), 'admin'))\n--   WITH CHECK (public.has_role(auth.uid(), 'admin'));`,
+        },
+      ],
+    });
+  }
 
-      // 4) Public storage buckets
-      for (const b of publicBuckets) {
-        findings.push({
-          id: nextId(),
-          severity: "high",
-          kind: "public_storage_bucket",
-          schema: "storage",
-          table: b.id,
-          ownerColumn: null,
-          message: `Storage bucket "${b.name}" (id: ${b.id}) is public — every object URL is world-readable.`,
-          fixOptions: [
-            {
-              id: "make_private",
-              label: "Make bucket private",
-              description:
-                "Flips the bucket to public=false. Existing signed URLs continue to work; unsigned public URLs stop resolving. Add storage.objects RLS policies to control per-user access.",
-              sql: `UPDATE storage.buckets SET public = false WHERE id = '${b.id.replace(/'/g, "''")}';`,
-            },
-          ],
-        });
-      }
+  // 4) Public storage buckets
+  for (const b of publicBuckets) {
+    findings.push({
+      id: nextId(),
+      severity: "high",
+      kind: "public_storage_bucket",
+      schema: "storage",
+      table: b.id,
+      ownerColumn: null,
+      message: `Storage bucket "${b.name}" (id: ${b.id}) is public — every object URL is world-readable.`,
+      fixOptions: [
+        {
+          id: "make_private",
+          label: "Make bucket private",
+          description:
+            "Flips the bucket to public=false. Existing signed URLs continue to work; unsigned public URLs stop resolving. Add storage.objects RLS policies to control per-user access.",
+          sql: `UPDATE storage.buckets SET public = false WHERE id = '${b.id.replace(/'/g, "''")}';`,
+        },
+      ],
+    });
+  }
 
-      return {
-        findings: findings.map((f) => ({ ...f, rule: f.kind })),
-        scannedTables: tables.length,
-      };
+  return {
+    findings: findings.map((f) => ({ ...f, rule: f.kind })),
+    scannedTables: tables.length,
+  };
 }
 
 function buildFixOptions(

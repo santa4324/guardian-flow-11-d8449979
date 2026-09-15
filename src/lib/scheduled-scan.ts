@@ -39,6 +39,7 @@ export interface ScheduledScanResult {
     status: "scanned" | "skipped_not_due" | "failed";
     newFindings?: number;
     error?: string;
+    forced?: boolean;
   }>;
 }
 
@@ -48,8 +49,24 @@ const HOUR_MS = 60 * 60 * 1000;
  * Run scheduled scans for all connections with an active schedule.
  * Returns a summary of what was scanned and any drift detected.
  */
-export async function runScheduledScans(): Promise<ScheduledScanResult> {
+export async function runScheduledScans(options?: {
+  /** "provider/project_ref" — run that connection now, bypassing the dedupe (end-to-end testing). */
+  force?: string;
+}): Promise<ScheduledScanResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  // Parse the force filter once; malformed values are ignored rather than fatal.
+  let forceProvider: string | undefined;
+  let forceRef: string | undefined;
+  if (options?.force) {
+    const idx = options.force.indexOf("/");
+    if (idx > 0 && idx < options.force.length - 1) {
+      forceProvider = options.force.slice(0, idx);
+      forceRef = options.force.slice(idx + 1);
+    } else {
+      logWarn({ event: "scheduled_scan.force_invalid" }, { force: options.force });
+    }
+  }
 
   // Find all connections with an active scan schedule (daily/weekly).
   // last_scheduled_scan_at may not exist yet if the migration hasn't run —
@@ -93,11 +110,16 @@ export async function runScheduledScans(): Promise<ScheduledScanResult> {
   const details: ScheduledScanResult["details"] = [];
 
   for (const conn of connections) {
+    const forced =
+      forceProvider !== undefined &&
+      conn.provider === forceProvider &&
+      conn.project_ref === forceRef;
     try {
       // Skip connections that already ran in their window (an hourly cron
       // triggers this endpoint often; the per-connection watermark +
-      // once-per-day/week logic keep scans meaningful and cheap).
-      const due = await isScanDue(supabaseAdmin, conn, now);
+      // once-per-day/week logic keep scans meaningful and cheap). A forced
+      // connection always runs, for end-to-end testing.
+      const due = forced || (await isScanDue(supabaseAdmin, conn, now));
       if (!due) {
         details.push({
           provider: conn.provider,
@@ -105,6 +127,12 @@ export async function runScheduledScans(): Promise<ScheduledScanResult> {
           status: "skipped_not_due",
         });
         continue;
+      }
+      if (forced) {
+        logInfo(
+          { event: "scheduled_scan.forced", userId: conn.user_id },
+          { provider: conn.provider, projectRef: conn.project_ref },
+        );
       }
 
       // Run the real scan using the stored OAuth token
@@ -138,7 +166,16 @@ export async function runScheduledScans(): Promise<ScheduledScanResult> {
 
       // Mark this connection as scanned ONLY after a successful run, so a
       // failed run is retried on the next cron tick instead of waiting a day.
-      await markScheduledScanRan(supabaseAdmin, conn.user_id, conn.provider, conn.project_ref, now);
+      // Forced test runs do NOT consume the real schedule.
+      if (!forced) {
+        await markScheduledScanRan(
+          supabaseAdmin,
+          conn.user_id,
+          conn.provider,
+          conn.project_ref,
+          now,
+        );
+      }
 
       // Send a daily status update even when no new findings were detected.
       // A healthy scheduled scan should still reassure the user that it ran.
@@ -155,6 +192,7 @@ export async function runScheduledScans(): Promise<ScheduledScanResult> {
         projectRef: conn.project_ref,
         status: "scanned",
         newFindings: newFindings.length,
+        ...(forced ? { forced: true } : {}),
       });
 
       logInfo(
@@ -174,6 +212,7 @@ export async function runScheduledScans(): Promise<ScheduledScanResult> {
         projectRef: conn.project_ref,
         status: "failed",
         error: (e as Error).message,
+        ...(forced ? { forced: true } : {}),
       });
       logError({ event: "scheduled_scan.scan_failed", userId: conn.user_id }, e);
       await sendFailureAlert(conn.user_id, conn.provider, conn.project_ref, e as Error);
@@ -303,10 +342,22 @@ async function sendFailureAlert(
     .maybeSingle();
 
   const chatId = (profile as any)?.telegram_chat_id;
-  if (!chatId) return;
+  if (!chatId) {
+    logWarn(
+      { event: "failure_alert.skipped", userId },
+      { reason: "no_telegram_chat", provider, projectRef },
+    );
+    return;
+  }
 
   const token = await getRuntimeEnv("TELEGRAM_BOT_TOKEN");
-  if (!token) return;
+  if (!token) {
+    logWarn(
+      { event: "failure_alert.skipped", userId },
+      { reason: "no_bot_token", provider, projectRef },
+    );
+    return;
+  }
 
   const message = [
     `🔴 <b>StackShield Scan Failed</b>`,
@@ -320,7 +371,7 @@ async function sendFailureAlert(
     .join("\n");
 
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -330,6 +381,15 @@ async function sendFailureAlert(
         disable_web_page_preview: true,
       }),
     });
+    if (!response.ok) {
+      throw new Error(
+        `Telegram returned ${response.status}: ${(await response.text()).slice(0, 200)}`,
+      );
+    }
+    logInfo(
+      { event: "failure_alert.sent", userId, provider, projectRef },
+      { chatId: `${String(chatId).slice(0, 3)}***` },
+    );
   } catch (e) {
     logWarn({ event: "failure_alert.failed" }, { userId, error: (e as Error).message });
   }
@@ -357,10 +417,23 @@ async function sendDriftAlert(
     .maybeSingle();
 
   const chatId = (profile as any)?.telegram_chat_id;
-  if (!chatId) return; // User hasn't connected Telegram
+  if (!chatId) {
+    // User hasn't connected Telegram
+    logWarn(
+      { event: "drift_alert.skipped", userId, provider, projectRef },
+      { reason: "no_telegram_chat" },
+    );
+    return;
+  }
 
   const token = await getRuntimeEnv("TELEGRAM_BOT_TOKEN");
-  if (!token) return;
+  if (!token) {
+    logWarn(
+      { event: "drift_alert.skipped", userId, provider, projectRef },
+      { reason: "no_bot_token" },
+    );
+    return;
+  }
 
   const severity = severitySummary(newFindings);
   const summaryLines = Object.entries(severity)
