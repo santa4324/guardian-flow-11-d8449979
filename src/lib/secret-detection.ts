@@ -178,27 +178,34 @@ export function findSecretMatches(line: string, isEnvFile: boolean): SecretMatch
     }
   }
 
-  // 3) Env-var name heuristic (committed .env files only). Redaction span is
-  //    the value only, so auto-fix keeps the assignment valid.
+  // 3) Env-var lines: keep only evidence inside the VALUE span. Generic
+  //    patterns can start inside the variable name (the "TOKEN" in
+  //    POLAR_SANDBOX_TOKEN="…") — redacting such a span corrupts the
+  //    assignment, so those matches are dropped and, when the name itself
+  //    looks credential-ish, replaced by a value-only match.
   if (isEnvFile) {
     const env = extractEnvAssignment(line);
-    if (
-      env &&
-      looksLikeLiveSecret(env.value) &&
-      !PUBLIC_NAME_RE.test(env.name) &&
-      !HARMLESS_NAME_RE.test(env.name) &&
-      CREDENTIAL_NAME_RE.test(env.name)
-    ) {
+    if (env && looksLikeLiveSecret(env.value)) {
       const valueStart = line.indexOf(env.value);
       if (valueStart >= 0) {
-        const isPrivateKey = /PRIVATE_?KEY|ENCRYPTION_?KEY|SERVICE_?ROLE/i.test(env.name);
-        matches.push({
-          pattern: `Credential in env var (${env.name})`,
-          severity: isPrivateKey ? "critical" : "high",
-          start: valueStart,
-          end: valueStart + env.value.length,
-          kind: "env_credential",
-        });
+        const valueEnd = valueStart + env.value.length;
+        const inValue = matches.filter((m) => m.start >= valueStart && m.end <= valueEnd);
+        matches.length = 0;
+        matches.push(...inValue);
+        const nameBased =
+          !PUBLIC_NAME_RE.test(env.name) &&
+          !HARMLESS_NAME_RE.test(env.name) &&
+          CREDENTIAL_NAME_RE.test(env.name);
+        if (matches.length === 0 && nameBased) {
+          const isPrivateKey = /PRIVATE_?KEY|ENCRYPTION_?KEY|SERVICE_?ROLE/i.test(env.name);
+          matches.push({
+            pattern: `Credential in env var (${env.name})`,
+            severity: isPrivateKey ? "critical" : "high",
+            start: valueStart,
+            end: valueEnd,
+            kind: "env_credential",
+          });
+        }
       }
     }
   }

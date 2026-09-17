@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   decodeJwtRole,
   findSecretMatches,
+  REDACT_PLACEHOLDER,
   redactSecretsOnLine,
 } from "../src/lib/secret-detection.ts";
 
@@ -156,4 +157,39 @@ test("redactSecretsOnLine handles a service_role JWT value and strips quotes", (
 test("redactSecretsOnLine leaves clean lines untouched", () => {
   const line = `SUPABASE_PUBLISHABLE_KEY="${ANON_KEY}"`;
   assert.equal(redactSecretsOnLine(line), line);
+});
+
+// --- regression: auto-fix must never corrupt the variable name --------------
+// Dogfood incident 2026-09-17: merging redact PRs for quoted values produced
+// `POLAR_SANDBOX_REDACTED_BY_STACKSHIELD` — the generic "Hardcoded Token"
+// pattern had matched `TOKEN="…"` starting INSIDE the variable name, and
+// redaction replaced the name suffix along with the value.
+
+test("redaction of a quoted value keeps the variable name intact (name ends in TOKEN)", () => {
+  const secret = `polar_oa_${"x".repeat(40)}OVT3`;
+  const line = `POLAR_SANDBOX_TOKEN="${secret}"`;
+  const matches = findSecretMatches(line, true);
+  assert.equal(matches.length, 1, `expected exactly the value match, got ${JSON.stringify(matches)}`);
+  assert.equal(line.slice(matches[0].start, matches[0].end), secret, "match span must be the value only");
+  const out = redactSecretsOnLine(line);
+  assert.match(out, /^POLAR_SANDBOX_TOKEN="REDACTED_BY_STACKSHIELD"$/);
+});
+
+test("redaction of a quoted value keeps the variable name intact (name ends in SECRET_KEY)", () => {
+  const secret = `0x4AAAA${"A".repeat(22)}MfM`;
+  const line = `TURNSTILE_SECRET_KEY="${secret}"`;
+  const matches = findSecretMatches(line, true);
+  assert.equal(matches.length, 1);
+  assert.equal(line.slice(matches[0].start, matches[0].end), secret);
+  assert.equal(redactSecretsOnLine(line), `TURNSTILE_SECRET_KEY="REDACTED_BY_STACKSHIELD"`);
+});
+
+test("value matches inside the assignment win over name-spanning generic matches", () => {
+  // The JWT is a real value match; the generic pattern would span from inside
+  // the name to the end of the value — it must be dropped, not reported.
+  const line = `SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY}"`;
+  const matches = findSecretMatches(line, true);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].kind, "jwt_service_role");
+  assert.equal(redactSecretsOnLine(line), `SUPABASE_SERVICE_ROLE_KEY="${REDACT_PLACEHOLDER}"`);
 });
