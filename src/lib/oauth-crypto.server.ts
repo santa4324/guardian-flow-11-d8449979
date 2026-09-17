@@ -33,7 +33,14 @@ export function decryptToken(blob: string): string {
   const buf = Buffer.from(blob.slice(3), "base64");
   const decipher = createDecipheriv("aes-256-gcm", key(), buf.subarray(0, 12));
   decipher.setAuthTag(buf.subarray(12, 28));
-  return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
+  try {
+    return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
+  } catch {
+    // Wrong key (e.g. OAUTH_TOKEN_ENCRYPTION_KEY was rotated) or corrupted blob —
+    // GCM auth fails. Surface a user-actionable error instead of a raw crypto
+    // failure; reconnecting re-encrypts the token with the current key.
+    throw new Error("Stored token could not be decrypted. Please reconnect the provider.");
+  }
 }
 
 export function encryptionConfigured(): boolean {
