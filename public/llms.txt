@@ -7,9 +7,18 @@ StackShield is a safety net for apps built with vibe-coding tools like Lovable, 
 ## Pages
 
 - [Home](/): Product overview and how StackShield works.
+- [Pricing](/pricing): Free, Starter, and Pro plans.
 - [About](/about): Our mission and the team behind StackShield.
-- [Pricing](/pricing): Free, Starter, Pro, and Team plans.
+- [Guides](/guides): Practical security guides for vibe-coded apps.
 - [Contact](/contact): Reach the StackShield team.
+
+## Guides
+
+- [Supabase RLS Not Working? 7 Causes and Fixes](/guides/supabase-rls-not-working): Diagnose and fix Row Level Security failures in Supabase.
+- [Leaked API Keys in Vibe-Coded Apps](/guides/leaked-api-keys-vibe-coded-app): Find and rotate leaked keys in 15 minutes.
+- [Is Your Lovable App Secure? 8-Point Pre-Launch Check](/guides/is-my-lovable-app-secure): The security checklist for Lovable-built apps before launch.
+- [The Supabase Security Checklist for Production Apps](/guides/supabase-security-checklist): Ordered by what actually gets exploited.
+- [Vibe Coding Security Risks: What Actually Goes Wrong](/guides/vibe-coding-security-risks): The four consistent gaps AI-built apps ship with, and fixes.
 
 ## Optional
 

@@ -29,6 +29,8 @@ import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
+import { Route as GuidesIndexRouteImport } from './routes/guides.index'
+import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedSettingsApiKeyRouteImport } from './routes/_authenticated/settings/api-key'
 import { Route as AuthenticatedSettingsMcpKeysRouteImport } from './routes/_authenticated/settings/mcp-keys'
@@ -140,6 +142,16 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
   path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesSlugRoute = GuidesSlugRouteImport.update({
+  id: '/guides/$slug',
+  path: '/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedSettingsAccountRoute =
   AuthenticatedSettingsAccountRouteImport.update({
     id: '/settings/account',
@@ -221,6 +233,8 @@ export interface FileRoutesByFullPath {
   '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/guides/': typeof GuidesIndexRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/settings/mcp-keys': typeof AuthenticatedSettingsMcpKeysRoute
@@ -253,6 +267,8 @@ export interface FileRoutesByTo {
   '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/guides': typeof GuidesIndexRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/settings/mcp-keys': typeof AuthenticatedSettingsMcpKeysRoute
@@ -287,6 +303,8 @@ export interface FileRoutesById {
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/scan': typeof AuthenticatedScanRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/guides/': typeof GuidesIndexRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/api-key': typeof AuthenticatedSettingsApiKeyRoute
   '/_authenticated/settings/mcp-keys': typeof AuthenticatedSettingsMcpKeysRoute
@@ -321,6 +339,8 @@ export interface FileRouteTypes {
     | '/chat'
     | '/scan'
     | '/api/mcp'
+    | '/guides/$slug'
+    | '/guides/'
     | '/settings/account'
     | '/settings/api-key'
     | '/settings/mcp-keys'
@@ -353,6 +373,8 @@ export interface FileRouteTypes {
     | '/chat'
     | '/scan'
     | '/api/mcp'
+    | '/guides/$slug'
+    | '/guides'
     | '/settings/account'
     | '/settings/api-key'
     | '/settings/mcp-keys'
@@ -386,6 +408,8 @@ export interface FileRouteTypes {
     | '/_authenticated/chat'
     | '/_authenticated/scan'
     | '/api/mcp'
+    | '/guides/$slug'
+    | '/guides/'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/api-key'
     | '/_authenticated/settings/mcp-keys'
@@ -417,6 +441,8 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   ApiMcpRoute: typeof ApiMcpRoute
+  GuidesSlugRoute: typeof GuidesSlugRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
   ApiPublicCronScanRoute: typeof ApiPublicCronScanRoute
   ApiPublicLoadtestScanRoute: typeof ApiPublicLoadtestScanRoute
   ApiPublicOauthCallbackRoute: typeof ApiPublicOauthCallbackRoute
@@ -569,6 +595,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/$slug': {
+      id: '/guides/$slug'
+      path: '/guides/$slug'
+      fullPath: '/guides/$slug'
+      preLoaderRoute: typeof GuidesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/settings/account': {
       id: '/_authenticated/settings/account'
       path: '/settings/account'
@@ -688,6 +728,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   ApiMcpRoute: ApiMcpRoute,
+  GuidesSlugRoute: GuidesSlugRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
   ApiPublicCronScanRoute: ApiPublicCronScanRoute,
   ApiPublicLoadtestScanRoute: ApiPublicLoadtestScanRoute,
   ApiPublicOauthCallbackRoute: ApiPublicOauthCallbackRoute,

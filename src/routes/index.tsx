@@ -131,6 +131,41 @@ export const Route = createFileRoute("/")({
           url: `${loaderData?.origin ?? ""}/`,
         }),
       },
+      {
+        // SoftwareApplication: helps AI engines and rich results describe the product
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "StackShield",
+          applicationCategory: "SecurityApplication",
+          operatingSystem: "Web",
+          url: `${loaderData?.origin ?? ""}/`,
+          description:
+            "Pre-launch security checks for vibe-coded apps built with Lovable, Bolt, v0, Cursor, or Replit. Scans Supabase, GitHub, and Vercel for leaked keys, broken RLS, and open CORS.",
+          featureList: featureItems.map((f) => f.title).join(", "),
+          offers: {
+            "@type": "AggregateOffer",
+            lowPrice: "0",
+            highPrice: "69",
+            priceCurrency: "USD",
+            offerCount: "3",
+          },
+        }),
+      },
+      {
+        // FAQPage: makes the existing FAQ eligible for rich results and quotable by AI engines (AEO)
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqItems.map(({ q, a }) => ({
+            "@type": "Question",
+            name: q,
+            acceptedAnswer: { "@type": "Answer", text: a },
+          })),
+        }),
+      },
     ],
   }),
   loader: async () => {
