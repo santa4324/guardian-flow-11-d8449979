@@ -16,9 +16,11 @@ dist-ssr
 .nitro
 *.local
 
-# Lovable requires .env in git for deployment
-# Only keep sensitive secrets (service_role keys) out of the repo
-!.env
+# Secrets live in the deployment platform (Cloudflare Pages) and .env.local.
+# Never track .env in git — Lovable is no longer part of the deploy pipeline.
+.env
+.env.*
+!.env.example
 
 # Wrangler / Cloudflare
 .wrangler/
