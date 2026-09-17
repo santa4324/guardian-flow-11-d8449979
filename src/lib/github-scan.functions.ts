@@ -60,43 +60,12 @@ export async function resolveGithubToken(userId: string, pasted?: string): Promi
   return token;
 }
 
-const SECRET_PATTERNS: { name: string; severity: GithubFinding["severity"]; re: RegExp }[] = [
-  { name: "AWS Access Key", severity: "critical", re: /AKIA[0-9A-Z]{16}/ },
-  { name: "Stripe Secret Key", severity: "critical", re: /sk_live_[0-9a-zA-Z]{24,}/ },
-  { name: "Stripe Restricted Key", severity: "critical", re: /rk_live_[0-9a-zA-Z]{24,}/ },
-  { name: "OpenAI API Key", severity: "high", re: /sk-[A-Za-z0-9_\-]{20,}/ },
-  {
-    name: "Supabase Service Role",
-    severity: "critical",
-    re: /eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}/,
-  },
-  { name: "GitHub PAT", severity: "critical", re: /gh[pousr]_[A-Za-z0-9]{36,}/ },
-  { name: "Google API Key", severity: "high", re: /AIza[0-9A-Za-z_\-]{35}/ },
-  {
-    name: "Private Key Block",
-    severity: "critical",
-    re: /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/,
-  },
-  { name: "Slack Token", severity: "high", re: /xox[abprs]-[A-Za-z0-9-]{10,}/ },
-  // Generic assignment heuristics — catch naive patterns (e.g. sk_test_ keys,
-  // raw API keys) that don't match any named provider format.
-  {
-    name: "Hardcoded API Key",
-    severity: "high",
-    re: /(?:api[_-]?key|apikey|secret[_-]?key|api[_-]?secret)\s*[:=]\s*['"][A-Za-z0-9+/=_-]{16,}['"]/gi,
-  },
-  {
-    name: "Hardcoded Password",
-    severity: "high",
-    re: /(?:password|passwd|pwd)\s*[:=]\s*['"][^'"]{8,}['"]/gi,
-  },
-  {
-    name: "Hardcoded Token",
-    severity: "high",
-    re: /(?:token|auth[_-]?token|access[_-]?token)\s*[:=]\s*['"][A-Za-z0-9+/=_-]{16,}['"]/gi,
-  },
-  { name: "Exposed JWT", severity: "high", re: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}/g },
-];
+// Secret detection primitives live in ./secret-detection — a framework-free
+// module so `node --test` can exercise them directly. JWTs are classified by
+// their decoded `role` claim: service_role → verified critical finding,
+// anon/authenticated → public by design and never reported.
+export { redactSecretsOnLine, REDACT_PLACEHOLDER } from "./secret-detection";
+import { findSecretMatches, redactSecretsOnLine } from "./secret-detection";
 
 const TEXT_EXT =
   /\.(t|j)sx?$|\.json$|\.ya?ml$|\.env(\..+)?$|\.md$|\.toml$|\.html?$|\.css$|\.sh$|\.py$|\.rb$|\.go$|\.rs$|\.java$|\.kt$|\.swift$|\.php$/i;
@@ -154,28 +123,9 @@ function redact(s: string) {
   return s.slice(0, 4) + "•".repeat(Math.min(s.length - 8, 12)) + s.slice(-4);
 }
 
-const REDACT_PLACEHOLDER = "REDACTED_BY_STACKSHIELD";
-
-/**
- * Replace every known secret on a single line with a placeholder, keeping the
- * rest of the line intact so the file still parses. Returns the original line
- * unchanged when nothing matched (caller falls back to a whole-line comment).
- */
-export function redactSecretsOnLine(line: string): string {
-  let out = line;
-  let matched = false;
-  for (const p of SECRET_PATTERNS) {
-    const flags = p.re.flags.includes("g") ? p.re.flags : `${p.re.flags}g`;
-    const re = new RegExp(p.re.source, flags);
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(out)) !== null) {
-      out = out.slice(0, m.index) + REDACT_PLACEHOLDER + out.slice(m.index + m[0].length);
-      re.lastIndex = m.index + REDACT_PLACEHOLDER.length;
-      matched = true;
-    }
-  }
-  return matched ? out : line;
-}
+// redactSecretsOnLine moved to ./secret-detection and is re-exported above;
+// it redacts exactly the spans detection reports (including .env values), so
+// auto-fix PRs always match the findings users see.
 
 export const scanGithub = createServerFn({ method: "POST" })
   .middleware([
@@ -265,35 +215,42 @@ export async function scanGithubRepo(token: string, repoRef: string) {
           // Skip binary blobs that slipped through the extension filter
           // (e.g. extensionless binaries like .DS_Store).
           if (text.includes("\u0000")) return;
+          const isEnvFile = ENV_FILE_RE.test("/" + node.path);
           const lines = text.split("\n");
           for (let li = 0; li < lines.length; li++) {
-            for (const p of SECRET_PATTERNS) {
-              const m = lines[li].match(p.re);
-              if (m) {
-                findings.push({
-                  id: nextId(),
-                  severity: p.severity,
-                  path: node.path,
-                  line: li + 1,
-                  pattern: p.name,
-                  match: redact(m[0]),
-                  message: `${p.name} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
-                  fixOptions: [
-                    {
-                      id: "redact_line",
-                      label: "Open PR: redact line",
-                      description: `Opens a pull request that replaces the leaked secret on line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder, leaving the rest of the line intact. You must still rotate the credential at the provider.`,
-                    },
-                    {
-                      id: "delete_file",
-                      label: "Open PR: delete file",
-                      description: `Opens a pull request that removes ${node.path}. Only safe if the file is not required by the build.`,
-                    },
-                  ],
-                  branch,
-                });
-              }
-            }
+            // One finding per line: the strongest match wins, so overlapping
+            // patterns (e.g. a JWT flagged both as "Supabase Service Role"
+            // and "Exposed JWT") can never duplicate.
+            const top = findSecretMatches(lines[li], isEnvFile)[0];
+            if (!top) continue;
+            const envVarName = /^Credential in env var \((.+)\)$/.exec(top.pattern)?.[1];
+            findings.push({
+              id: nextId(),
+              severity: top.severity,
+              path: node.path,
+              line: li + 1,
+              pattern: top.pattern,
+              match: redact(lines[li].slice(top.start, top.end)),
+              message:
+                top.kind === "jwt_service_role"
+                  ? `Verified Supabase service_role JWT in ${node.path}:${li + 1} — it bypasses all Row Level Security. Rotate the key in the Supabase dashboard and remove it from git.`
+                  : top.kind === "env_credential"
+                    ? `${envVarName} in ${node.path}:${li + 1} looks like a live credential. Rotate it at the provider and remove it from git history.`
+                    : `${top.pattern} appears in ${node.path}:${li + 1}. Rotate the credential and remove from git history.`,
+              fixOptions: [
+                {
+                  id: "redact_line",
+                  label: "Open PR: redact line",
+                  description: `Opens a pull request that replaces the leaked secret on line ${li + 1} of ${node.path} with a REDACTED_BY_STACKSHIELD placeholder, leaving the rest of the line intact. You must still rotate the credential at the provider.`,
+                },
+                {
+                  id: "delete_file",
+                  label: "Open PR: delete file",
+                  description: `Opens a pull request that removes ${node.path}. Only safe if the file is not required by the build.`,
+                },
+              ],
+              branch,
+            });
           }
         } catch {
           // ignore file errors
