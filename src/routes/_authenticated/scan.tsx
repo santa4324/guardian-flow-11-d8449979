@@ -36,7 +36,13 @@ import {
   applySupabaseFix,
   type SupabaseFinding,
 } from "@/lib/supabase-scan.functions";
-import { scanGithub, applyGithubFix, fetchPrDiff, mergePr, type GithubFinding } from "@/lib/github-scan.functions";
+import {
+  scanGithub,
+  applyGithubFix,
+  fetchPrDiff,
+  mergePr,
+  type GithubFinding,
+} from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 import { saveScanResult } from "@/lib/save-scan-result";
 import { manualScanTrigger, sendTelegramTestAlert } from "@/lib/manual-scan.functions";
@@ -103,9 +109,7 @@ type ScanResult = {
 };
 
 // Per-finding decisions
-type Decision =
-  | { kind: "skip" }
-  | { kind: "apply"; optionId: string }; // for supabase
+type Decision = { kind: "skip" } | { kind: "apply"; optionId: string }; // for supabase
 type Decisions = Record<string, Decision>;
 
 type LogEntry = {
@@ -182,10 +186,15 @@ function StackShieldApp() {
     remaining: number;
     allowed: boolean;
   } | null>(null);
-  const refreshQuota = () => getQuota({}).then(setQuota).catch(() => setQuota(null));
-  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; plan: string; limit: number }>(
-    { open: false, plan: "free", limit: 1 },
-  );
+  const refreshQuota = () =>
+    getQuota({})
+      .then(setQuota)
+      .catch(() => setQuota(null));
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; plan: string; limit: number }>({
+    open: false,
+    plan: "free",
+    limit: 1,
+  });
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean;
     details: FixConfirmDetails | null;
@@ -321,10 +330,9 @@ function StackShieldApp() {
     <div className="flex min-h-screen flex-col text-foreground">
       <TopBar step={step} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 pb-16 pt-10 sm:px-8">
-        {(step === "scan" ||
-          step === "confirm" ||
-          step === "apply" ||
-          step === "receipt") && <AiDisclaimerBanner />}
+        {(step === "scan" || step === "confirm" || step === "apply" || step === "receipt") && (
+          <AiDisclaimerBanner />
+        )}
         <AnimatePresence mode="wait">
           {step === "connect" && (
             <Motion key="connect">
@@ -511,7 +519,8 @@ function TopBar({ step }: { step: Step }) {
 }
 
 // (legacy markers removed)
-const _stnl = "agent_id: stnl_a4f9"; void _stnl;
+const _stnl = "agent_id: stnl_a4f9";
+void _stnl;
 
 /* ------------------------------------------------------------------ */
 /*  1. Connect                                                         */
@@ -540,12 +549,14 @@ function ConnectView({
           Step 01 · Connect
         </div>
         <h1 className="text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
-          Link your stack.<br />
+          Link your stack.
+          <br />
           <span className="text-gradient">StackShield reads, you approve, we fix.</span>
         </h1>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-          Credentials are sent to our backend only to run the scan and are stored encrypted until you disconnect.
-          Scan results are saved for 30 days to detect security drift. Delete your account to remove all data.
+          Credentials are sent to our backend only to run the scan and are stored encrypted until
+          you disconnect. Scan results are saved for 30 days to detect security drift. Delete your
+          account to remove all data.
         </p>
       </div>
 
@@ -583,9 +594,7 @@ function ConnectView({
         <div className="flex items-center gap-3">
           <div
             className={`grid h-10 w-10 place-items-center rounded-xl ${
-              count > 0
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground"
+              count > 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
             }`}
           >
             {count > 0 ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
@@ -608,9 +617,7 @@ function ConnectView({
           className="group relative inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_32px_-12px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
         >
           <Zap className="h-4 w-4" />
-          {count === 0
-            ? "Awaiting credentials"
-            : `Scan ${count} surface${count > 1 ? "s" : ""}`}
+          {count === 0 ? "Awaiting credentials" : `Scan ${count} surface${count > 1 ? "s" : ""}`}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </button>
       </motion.div>
@@ -711,7 +718,13 @@ const inputClass =
  * Scoped provider sign-in (OAuth). The grant is short-lived, auto-refreshed
  * server-side, and revocable from here.
  */
-function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "vercel"; blurb: string }) {
+function SecureSignIn({
+  provider,
+  blurb,
+}: {
+  provider: "supabase" | "github" | "vercel";
+  blurb: string;
+}) {
   const list = useServerFn(getProviderConnections);
   const start = useServerFn(startProviderOAuth);
   const disconnect = useServerFn(disconnectProvider);
@@ -747,7 +760,9 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
         // The Auth API may return 403 for an already-invalid token. Local cleanup
         // must not depend on that network logout succeeding.
         void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
-        setError("Your StackShield session is no longer valid. Sign out and sign in again from the account menu.");
+        setError(
+          "Your StackShield session is no longer valid. Sign out and sign in again from the account menu.",
+        );
         setState({ status: "error" });
         return;
       }
@@ -794,7 +809,8 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
           <Lock className="h-3.5 w-3.5" /> Secure sign-in is not configured
         </div>
         <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-          This provider is not ready on the server yet. Please contact the StackShield administrator.
+          This provider is not ready on the server yet. Please contact the StackShield
+          administrator.
         </p>
       </div>
     );
@@ -813,8 +829,8 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
         <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
           <p className="font-semibold">Wrong account?</p>
           <p className="mt-1">
-            If you authorized the wrong account, go to your provider settings and
-            revoke the app access, then connect again:
+            If you authorized the wrong account, go to your provider settings and revoke the app
+            access, then connect again:
           </p>
           <a
             href={revokeUrl}
@@ -822,7 +838,8 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
             rel="noreferrer"
             className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:text-amber-100"
           >
-            Revoke app on {provider === "github" ? "GitHub" : provider === "supabase" ? "Supabase" : "Vercel"}
+            Revoke app on{" "}
+            {provider === "github" ? "GitHub" : provider === "supabase" ? "Supabase" : "Vercel"}
             <ExternalLink className="h-3 w-3" />
           </a>
         </div>
@@ -878,7 +895,11 @@ function SecureSignIn({ provider, blurb }: { provider: "supabase" | "github" | "
           }}
           className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-[11.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
         >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ShieldCheck className="h-3.5 w-3.5" />
+          )}
           Connect with secure sign-in
         </button>
       )}
@@ -950,9 +971,14 @@ function SupabaseCard({
 
   if (value) {
     return (
-      <CardShell connector={c} connected onClear={onClear} onDisconnect={async () => {
-        await disconnectFn({ data: { provider: "supabase" } });
-      }}>
+      <CardShell
+        connector={c}
+        connected
+        onClear={onClear}
+        onDisconnect={async () => {
+          await disconnectFn({ data: { provider: "supabase" } });
+        }}
+      >
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" />{" "}
           {value.accessToken ? "Access token saved" : "Secure sign-in connected"} for project{" "}
@@ -961,7 +987,6 @@ function SupabaseCard({
       </CardShell>
     );
   }
-
 
   // Still checking OAuth status — show skeleton (prevents flash of legacy form)
   if (oauthConnected === null) {
@@ -1009,8 +1034,16 @@ function SupabaseCard({
           {dcDisconnected && revokeUrl && (
             <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
               <p className="font-semibold">Wrong account?</p>
-              <p className="mt-1">If you authorized the wrong account, go to Supabase settings and revoke the token, then connect again:</p>
-              <a href={revokeUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:text-amber-100">
+              <p className="mt-1">
+                If you authorized the wrong account, go to Supabase settings and revoke the token,
+                then connect again:
+              </p>
+              <a
+                href={revokeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:text-amber-100"
+              >
                 Revoke token on Supabase <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -1051,7 +1084,9 @@ function SupabaseCard({
                 onClick={async () => {
                   // Persist the selection to DB so it survives page reload
                   if (selectedProject) {
-                    await saveProjectRefFn({ data: { provider: "supabase", projectRef: selectedProject } });
+                    await saveProjectRefFn({
+                      data: { provider: "supabase", projectRef: selectedProject },
+                    });
                   }
                   onSave({ projectRef: selectedProject });
                 }}
@@ -1142,9 +1177,14 @@ function GithubCard({
 
   if (value) {
     return (
-      <CardShell connector={c} connected onClear={onClear} onDisconnect={async () => {
-        await disconnectFn({ data: { provider: "github" } });
-      }}>
+      <CardShell
+        connector={c}
+        connected
+        onClear={onClear}
+        onDisconnect={async () => {
+          await disconnectFn({ data: { provider: "github" } });
+        }}
+      >
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Ready to scan{" "}
           <span className="font-mono">{value.repo}</span>
@@ -1155,7 +1195,9 @@ function GithubCard({
             const next = !autoMerge;
             setAutoMerge(next);
             try {
-              const res: any = await setAutoMergeFn({ data: { provider: "github", enabled: next } });
+              const res: any = await setAutoMergeFn({
+                data: { provider: "github", enabled: next },
+              });
               setAutoMerge(!!res?.enabled);
             } catch {
               setAutoMerge(!next);
@@ -1169,7 +1211,9 @@ function GithubCard({
           }`}
         >
           <span className="text-[11px] leading-snug">
-            <span className="block font-semibold text-foreground/90">Auto-merge low-risk fixes</span>
+            <span className="block font-semibold text-foreground/90">
+              Auto-merge low-risk fixes
+            </span>
             <span className="mt-0.5 block text-[10px] text-muted-foreground">
               {autoMerge
                 ? "On — new low-risk fix PRs merge automatically. Needs-review fixes always wait for you."
@@ -1241,12 +1285,22 @@ function GithubCard({
               <ol className="mt-1.5 list-decimal space-y-1.5 pl-4">
                 <li>
                   Revoke the app access for <strong>StackShield</strong> in your GitHub settings:{" "}
-                  <a href="https://github.com/settings/connections/applications" target="_blank" rel="noreferrer" className="font-semibold underline hover:text-amber-100">
+                  <a
+                    href="https://github.com/settings/connections/applications"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold underline hover:text-amber-100"
+                  >
                     GitHub → Settings → Applications
                   </a>
                 </li>
-                <li>Find <strong>StackShield</strong> and click <strong>Disconnect</strong></li>
-                <li>Come back here and press "Connect with secure sign-in" again — you can now choose a different account</li>
+                <li>
+                  Find <strong>StackShield</strong> and click <strong>Disconnect</strong>
+                </li>
+                <li>
+                  Come back here and press "Connect with secure sign-in" again — you can now choose
+                  a different account
+                </li>
               </ol>
             </div>
           )}
@@ -1259,7 +1313,8 @@ function GithubCard({
             </div>
           ) : repos.length === 0 ? (
             <p className="mt-3 text-[11px] text-destructive">
-              No repositories found. Make sure the GitHub App is installed on the repo you want to scan.
+              No repositories found. Make sure the GitHub App is installed on the repo you want to
+              scan.
             </p>
           ) : (
             <div className="mt-3 space-y-3">
@@ -1288,7 +1343,9 @@ function GithubCard({
                 onClick={async () => {
                   // Persist the selection to DB so it survives page reload
                   if (selectedRepo) {
-                    await saveProjectRefFn({ data: { provider: "github", projectRef: selectedRepo } });
+                    await saveProjectRefFn({
+                      data: { provider: "github", projectRef: selectedRepo },
+                    });
                   }
                   onSave({ repo: selectedRepo });
                 }}
@@ -1313,11 +1370,18 @@ function GithubCard({
           <ol className="mt-1.5 list-decimal space-y-1.5 pl-4">
             <li>
               Revoke the app access for <strong>StackShield</strong> in your GitHub settings:{" "}
-              <a href="https://github.com/settings/connections/applications" target="_blank" rel="noreferrer" className="font-semibold underline hover:text-amber-100">
+              <a
+                href="https://github.com/settings/connections/applications"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold underline hover:text-amber-100"
+              >
                 GitHub → Settings → Applications
               </a>
             </li>
-            <li>Find <strong>StackShield</strong> and click <strong>Disconnect</strong></li>
+            <li>
+              Find <strong>StackShield</strong> and click <strong>Disconnect</strong>
+            </li>
             <li>Come back here and press "Connect with secure sign-in" again</li>
           </ol>
         </div>
@@ -1366,7 +1430,8 @@ function ScanScheduleCard() {
     const load = async () => {
       try {
         // Restore from localStorage first (for when no providers are connected yet)
-        const local = typeof window !== "undefined" ? localStorage.getItem("stackshield_scan_schedule") : null;
+        const local =
+          typeof window !== "undefined" ? localStorage.getItem("stackshield_scan_schedule") : null;
         if (local) setSchedule(local === "off" ? null : local);
 
         const rows = await listFn();
@@ -1392,7 +1457,9 @@ function ScanScheduleCard() {
     setSaveMsg(null);
     setSaving(true);
     // Always persist to localStorage as a fallback
-    try { localStorage.setItem("stackshield_scan_schedule", newSchedule ?? "off"); } catch {}
+    try {
+      localStorage.setItem("stackshield_scan_schedule", newSchedule ?? "off");
+    } catch {}
     try {
       await saveScheduleFn({ data: { schedule: newSchedule, time: scanTime } });
       setSaveMsg("saved");
@@ -1409,7 +1476,9 @@ function ScanScheduleCard() {
     setScanTime(utc);
     setSaveMsg(null);
     setSaving(true);
-    try { localStorage.setItem("stackshield_scan_time", utc); } catch {}
+    try {
+      localStorage.setItem("stackshield_scan_time", utc);
+    } catch {}
     try {
       await saveScheduleFn({ data: { schedule: "daily", time: utc } });
       setSaveMsg("saved");
@@ -1421,13 +1490,14 @@ function ScanScheduleCard() {
     setSaving(false);
   };
 
-  const nextScanText = schedule === "daily"
-    ? `Tomorrow at ${fromUtcTime(scanTime)} (your time)`
-    : schedule === "weekly"
-    ? "Tomorrow at this time"
-    : schedule === "weekly"
-      ? "Next week at this time"
-      : null;
+  const nextScanText =
+    schedule === "daily"
+      ? `Tomorrow at ${fromUtcTime(scanTime)} (your time)`
+      : schedule === "weekly"
+        ? "Tomorrow at this time"
+        : schedule === "weekly"
+          ? "Next week at this time"
+          : null;
 
   return (
     <div className="rounded-2xl border border-border/60 bg-surface/40 p-4">
@@ -1469,7 +1539,9 @@ function ScanScheduleCard() {
                     : "bg-muted/40 text-muted-foreground/50 ring-1 ring-border/40"
                 }`}
               >
-                <span className={`h-1 w-1 rounded-full ${isConnected ? "bg-primary" : "bg-muted-foreground/40"}`} />
+                <span
+                  className={`h-1 w-1 rounded-full ${isConnected ? "bg-primary" : "bg-muted-foreground/40"}`}
+                />
                 {p === "supabase" ? "Supa" : p === "github" ? "GH" : "Vercel"}
               </span>
             );
@@ -1495,12 +1567,8 @@ function ScanScheduleCard() {
           >
             <span className="flex flex-col items-center gap-0.5">
               <span>{opt === "off" ? "Off" : opt === "daily" ? "Daily" : "Weekly"}</span>
-              {opt === "daily" && (
-                <span className="text-[8px] opacity-60">every 24h</span>
-              )}
-              {opt === "weekly" && (
-                <span className="text-[8px] opacity-60">every 7d</span>
-              )}
+              {opt === "daily" && <span className="text-[8px] opacity-60">every 24h</span>}
+              {opt === "weekly" && <span className="text-[8px] opacity-60">every 7d</span>}
             </span>
           </button>
         ))}
@@ -1517,7 +1585,9 @@ function ScanScheduleCard() {
             onChange={(e) => handleTimeChange(e.target.value)}
             className="rounded-md border border-border/60 bg-background/60 px-2 py-1 text-[11px] text-foreground"
           />
-          <span className="text-[10px] text-muted-foreground/50">your local time, stored in UTC</span>
+          <span className="text-[10px] text-muted-foreground/50">
+            your local time, stored in UTC
+          </span>
         </div>
       )}
 
@@ -1528,7 +1598,9 @@ function ScanScheduleCard() {
           <p className="text-[10px] text-primary/80">
             Next scan: {nextScanText}
             {connectedCount === 0 && (
-              <span className="ml-1 text-muted-foreground/60">· connect a provider to activate</span>
+              <span className="ml-1 text-muted-foreground/60">
+                · connect a provider to activate
+              </span>
             )}
           </p>
         </div>
@@ -1545,14 +1617,20 @@ function ScanScheduleCard() {
           onClick={async () => {
             const targets = rows.filter((r: any) => r.connected && r.projectRef);
             if (targets.length === 0) return;
-            setRunState({ busy: true, ok: true, message: `Scanning ${targets.length} project(s)…` });
+            setRunState({
+              busy: true,
+              ok: true,
+              message: `Scanning ${targets.length} project(s)…`,
+            });
             let scanned = 0;
             let newTotal = 0;
             let telegram = false;
             const errors: string[] = [];
             for (const t of targets) {
               try {
-                const res: any = await runNowFn({ data: { provider: t.provider, projectRef: t.projectRef } });
+                const res: any = await runNowFn({
+                  data: { provider: t.provider, projectRef: t.projectRef },
+                });
                 scanned++;
                 if ((res?.newFindings?.length ?? 0) > 0) newTotal += res.newFindings.length;
                 if (res?.telegramSent) telegram = true;
@@ -1598,7 +1676,8 @@ function ScanScheduleCard() {
           </p>
         )}
         <p className="mt-1.5 text-[9px] text-muted-foreground/50">
-          Runs the same scan as the daily/weekly worker — handy for testing drift alerts without waiting for the cron.
+          Runs the same scan as the daily/weekly worker — handy for testing drift alerts without
+          waiting for the cron.
         </p>
       </div>
     </div>
@@ -1628,9 +1707,8 @@ function ChecklistCard() {
         <div className="min-w-0">
           <p className="text-sm font-medium">Production Readiness Checklist</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            A step-by-step checklist you can work through to harden your app beyond
-            what an automated scan can reach — auth, secrets, database rules,
-            deployment and monitoring.
+            A step-by-step checklist you can work through to harden your app beyond what an
+            automated scan can reach — auth, secrets, database rules, deployment and monitoring.
           </p>
         </div>
       </div>
@@ -1652,10 +1730,7 @@ function ChecklistCard() {
           <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Lock className="h-3.5 w-3.5" /> Starter &amp; Pro only
           </span>
-          <a
-            href="/pricing"
-            className="text-[11px] font-semibold text-primary hover:underline"
-          >
+          <a href="/pricing" className="text-[11px] font-semibold text-primary hover:underline">
             View plans
           </a>
         </div>
@@ -1698,7 +1773,9 @@ function TelegramCard() {
     const check = async () => {
       try {
         const { supabase } = await import("@/integrations/supabase/client");
-        const { data: { user } } = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
         if (user) {
           setUserId(user.id);
           setChatLinked(await hasLinkedChat(user.id));
@@ -1734,7 +1811,7 @@ function TelegramCard() {
       <div className="flex items-start gap-3">
         <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-400">
           <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.28-.02-.12.02-2.02 1.28-5.7 3.76-.54.37-1.03.55-1.47.54-.48-.01-1.41-.27-2.1-.5-.85-.29-1.52-.44-1.46-.93.03-.25.38-.51 1.04-.78 4.1-1.78 6.83-2.96 8.13-3.53 3.71-1.62 4.49-1.9 5-1.91.11 0 .36.03.53.16.14.11.18.26.2.45-.01.06.01.24 0 .37z"/>
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.28-.02-.12.02-2.02 1.28-5.7 3.76-.54.37-1.03.55-1.47.54-.48-.01-1.41-.27-2.1-.5-.85-.29-1.52-.44-1.46-.93.03-.25.38-.51 1.04-.78 4.1-1.78 6.83-2.96 8.13-3.53 3.71-1.62 4.49-1.9 5-1.91.11 0 .36.03.53.16.14.11.18.26.2.45-.01.06.01.24 0 .37z" />
           </svg>
         </div>
         <div className="min-w-0">
@@ -1808,7 +1885,9 @@ function TelegramCard() {
           <div className="mt-3 space-y-2.5 rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-3">
             <p className="text-[11px] font-semibold text-sky-300">Connect your Telegram</p>
             <div className="flex gap-2">
-              <span className="grid h-4 w-4 flex-shrink-0 place-items-center rounded-full bg-sky-500 text-[9px] font-bold text-white">1</span>
+              <span className="grid h-4 w-4 flex-shrink-0 place-items-center rounded-full bg-sky-500 text-[9px] font-bold text-white">
+                1
+              </span>
               <p className="text-[10.5px] leading-relaxed text-muted-foreground">
                 Open the StackShield bot — your private code is already attached:
               </p>
@@ -1823,7 +1902,8 @@ function TelegramCard() {
             </a>
             <div className="rounded-lg border border-sky-500/20 bg-background/50 p-2.5">
               <p className="text-[10px] leading-relaxed text-muted-foreground">
-                If Telegram sends only <span className="font-semibold text-foreground">/start</span>, paste this complete command into the bot chat:
+                If Telegram sends only <span className="font-semibold text-foreground">/start</span>
+                , paste this complete command into the bot chat:
               </p>
               <div className="mt-2 flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate rounded-md border border-border/60 bg-background/70 px-2 py-1.5 text-[10px] font-mono text-sky-200">
@@ -1843,10 +1923,12 @@ function TelegramCard() {
               </div>
             </div>
             <div className="flex gap-2">
-              <span className="grid h-4 w-4 flex-shrink-0 place-items-center rounded-full bg-sky-500 text-[9px] font-bold text-white">2</span>
+              <span className="grid h-4 w-4 flex-shrink-0 place-items-center rounded-full bg-sky-500 text-[9px] font-bold text-white">
+                2
+              </span>
               <p className="text-[10.5px] leading-relaxed text-muted-foreground">
-                In the chat, tap <span className="font-semibold text-foreground">Start</span> — that's it. This card
-                updates itself once you do.
+                In the chat, tap <span className="font-semibold text-foreground">Start</span> —
+                that's it. This card updates itself once you do.
               </p>
             </div>
             <div className="flex items-center gap-1.5 text-[10px] text-sky-300/90">
@@ -1944,9 +2026,14 @@ function VercelCard({
 
   if (value) {
     return (
-      <CardShell connector={c} connected onClear={onClear} onDisconnect={async () => {
-        await disconnectFn({ data: { provider: "vercel" } });
-      }}>
+      <CardShell
+        connector={c}
+        connected
+        onClear={onClear}
+        onDisconnect={async () => {
+          await disconnectFn({ data: { provider: "vercel" } });
+        }}
+      >
         <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs text-primary">
           <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Project{" "}
           <span className="font-mono">{value.projectId}</span> queued
@@ -2030,7 +2117,9 @@ function VercelCard({
                 disabled={!selectedProject}
                 onClick={async () => {
                   if (selectedProject) {
-                    await saveProjectRefFn({ data: { provider: "vercel", projectRef: selectedProject } });
+                    await saveProjectRefFn({
+                      data: { provider: "vercel", projectRef: selectedProject },
+                    });
                   }
                   onSave({ projectId: selectedProject });
                 }}
@@ -2084,14 +2173,26 @@ function ScanView({
     startedRef.current = true;
 
     const result: ScanResult = { errors: {} };
-    pushLog({ kind: "info", source: "system", text: `Agent online · scanning ${sources.length} surface(s)…` });
+    pushLog({
+      kind: "info",
+      source: "system",
+      text: `Agent online · scanning ${sources.length} surface(s)…`,
+    });
 
     Promise.allSettled([
       creds.supabase
         ? (async () => {
-            pushLog({ kind: "agent", source: "supabase", text: "Connecting to Postgres over TLS…" });
+            pushLog({
+              kind: "agent",
+              source: "supabase",
+              text: "Connecting to Postgres over TLS…",
+            });
             const r = await scanSupabaseFn({ data: creds.supabase! });
-            pushLog({ kind: "agent", source: "supabase", text: `Inspected ${r.scannedTables} table(s) in public schema.` });
+            pushLog({
+              kind: "agent",
+              source: "supabase",
+              text: `Inspected ${r.scannedTables} table(s) in public schema.`,
+            });
             if (r.findings.length === 0) {
               pushLog({ kind: "fix", source: "supabase", text: "No RLS issues found. Nice." });
             } else {
@@ -2101,10 +2202,20 @@ function ScanView({
             }
             result.supabase = r;
             // Persist scan results + detect drift (new findings vs last scan)
-            saveScanResultFn({ data: { provider: "supabase", projectRef: creds.supabase!.projectRef, findings: r.findings } })
+            saveScanResultFn({
+              data: {
+                provider: "supabase",
+                projectRef: creds.supabase!.projectRef,
+                findings: r.findings,
+              },
+            })
               .then((res: any) => {
                 if (res?.newFindingsCount > 0) {
-                  pushLog({ kind: "alert", source: "supabase", text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.` });
+                  pushLog({
+                    kind: "alert",
+                    source: "supabase",
+                    text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.`,
+                  });
                 }
               })
               .catch((e: any) => console.error("[scan] save failed supabase:", e));
@@ -2112,22 +2223,40 @@ function ScanView({
         : Promise.resolve(),
       creds.github
         ? (async () => {
-            pushLog({ kind: "agent", source: "github", text: `Cloning tree of ${creds.github!.repo}…` });
+            pushLog({
+              kind: "agent",
+              source: "github",
+              text: `Cloning tree of ${creds.github!.repo}…`,
+            });
             const r = await scanGithubFn({ data: creds.github! });
-            pushLog({ kind: "agent", source: "github", text: `Scanned ${r.scannedFiles} text file(s) on ${r.defaultBranch}.` });
+            pushLog({
+              kind: "agent",
+              source: "github",
+              text: `Scanned ${r.scannedFiles} text file(s) on ${r.defaultBranch}.`,
+            });
             if (r.findings.length === 0) {
               pushLog({ kind: "fix", source: "github", text: "No leaked credentials detected." });
             } else {
               for (const f of r.findings) {
-                pushLog({ kind: "alert", source: "github", text: `${f.id} ${f.pattern} in ${f.path}:${f.line} (${f.match})` });
+                pushLog({
+                  kind: "alert",
+                  source: "github",
+                  text: `${f.id} ${f.pattern} in ${f.path}:${f.line} (${f.match})`,
+                });
               }
             }
             result.github = r;
             // Persist scan results + detect drift (new findings vs last scan)
-            saveScanResultFn({ data: { provider: "github", projectRef: creds.github!.repo, findings: r.findings } })
+            saveScanResultFn({
+              data: { provider: "github", projectRef: creds.github!.repo, findings: r.findings },
+            })
               .then((res: any) => {
                 if (res?.newFindingsCount > 0) {
-                  pushLog({ kind: "alert", source: "github", text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.` });
+                  pushLog({
+                    kind: "alert",
+                    source: "github",
+                    text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.`,
+                  });
                 }
               })
               .catch((e: any) => console.error("[scan] save failed github:", e));
@@ -2135,9 +2264,17 @@ function ScanView({
         : Promise.resolve(),
       creds.vercel
         ? (async () => {
-            pushLog({ kind: "agent", source: "vercel", text: `Listing env vars for ${creds.vercel!.projectId}…` });
+            pushLog({
+              kind: "agent",
+              source: "vercel",
+              text: `Listing env vars for ${creds.vercel!.projectId}…`,
+            });
             const r = await scanVercelFn({ data: creds.vercel! });
-            pushLog({ kind: "agent", source: "vercel", text: `Inspected ${r.scannedEnvs} env var(s).` });
+            pushLog({
+              kind: "agent",
+              source: "vercel",
+              text: `Inspected ${r.scannedEnvs} env var(s).`,
+            });
             if (r.findings.length === 0) {
               pushLog({ kind: "fix", source: "vercel", text: "No risky env vars found." });
             } else {
@@ -2147,10 +2284,20 @@ function ScanView({
             }
             result.vercel = r;
             // Persist scan results + detect drift (new findings vs last scan)
-            saveScanResultFn({ data: { provider: "vercel", projectRef: creds.vercel!.projectId, findings: r.findings } })
+            saveScanResultFn({
+              data: {
+                provider: "vercel",
+                projectRef: creds.vercel!.projectId,
+                findings: r.findings,
+              },
+            })
               .then((res: any) => {
                 if (res?.newFindingsCount > 0) {
-                  pushLog({ kind: "alert", source: "vercel", text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.` });
+                  pushLog({
+                    kind: "alert",
+                    source: "vercel",
+                    text: `${res.newFindingsCount} new finding(s) since last scan — flagged as drift.`,
+                  });
                 }
               })
               .catch((e: any) => console.error("[scan] save failed vercel:", e));
@@ -2166,7 +2313,11 @@ function ScanView({
           pushLog({ kind: "error", source: src, text: msg });
         }
       });
-      pushLog({ kind: "info", source: "system", text: "Scan complete — awaiting your approval to apply fixes." });
+      pushLog({
+        kind: "info",
+        source: "system",
+        text: "Scan complete — awaiting your approval to apply fixes.",
+      });
       setTimeout(() => onDone(result), 900);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2311,9 +2462,7 @@ function StatPill({
   return (
     <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${colors}`}>
       <Icon className="h-3.5 w-3.5" />
-      <span className="text-[10px] font-medium uppercase tracking-wider opacity-80">
-        {label}
-      </span>
+      <span className="text-[10px] font-medium uppercase tracking-wider opacity-80">{label}</span>
       <span className="font-mono text-sm font-semibold tabular-nums">{value}</span>
     </div>
   );
@@ -2378,8 +2527,8 @@ function ConfirmView({
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Nothing is changed until you click <strong>Apply approved fixes</strong>. Pick a
-            strategy per finding — StackShield will run the corresponding action against
-            Supabase, GitHub, or Vercel. You can also choose to skip any row.
+            strategy per finding — StackShield will run the corresponding action against Supabase,
+            GitHub, or Vercel. You can also choose to skip any row.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -2443,7 +2592,6 @@ function ConfirmView({
         </div>
       )}
 
-
       {errorEntries.length > 0 && (
         <div className="mb-6 space-y-2">
           {errorEntries.map(([k, v]) => (
@@ -2476,9 +2624,7 @@ function ConfirmView({
                   <div>
                     <div className="flex items-center gap-2">
                       <SeverityBadge sev={f.severity} />
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {f.id}
-                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">{f.id}</span>
                       <span className="font-mono text-xs font-semibold">
                         {f.schema}.{f.table}
                       </span>
@@ -2634,7 +2780,9 @@ function ConfirmView({
       {totalFindings === 0 && errorEntries.length === 0 && (
         <div className="rounded-2xl border border-primary/30 bg-primary/5 p-8 text-center">
           <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
-          <p className="mt-3 text-sm font-semibold">No issues detected on the surfaces you scanned.</p>
+          <p className="mt-3 text-sm font-semibold">
+            No issues detected on the surfaces you scanned.
+          </p>
           <button
             onClick={onCancel}
             className="mt-4 rounded-lg border border-border/60 bg-background/60 px-4 py-2 text-xs font-semibold"
@@ -2688,6 +2836,33 @@ function SeverityBadge({ sev }: { sev: "critical" | "high" | "medium" | "low" })
 /*  4. Apply                                                           */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/*  4a. Apply runner helpers                                           */
+
+/** Hard deadline for one fix call. A stalled server fn (DB, middleware,
+ * provider API) becomes a visible retryable failure instead of an eternal
+ * "Committing…" line — the loop continues with the remaining findings. */
+const APPLY_DEADLINE_MS = 60_000;
+const AUTO_MERGE_DEADLINE_MS = 30_000;
+
+async function runWithDeadline<T>(
+  p: Promise<T>,
+  deadlineMs: number,
+  onTimeout: () => Error,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(onTimeout()), deadlineMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function ApplyView({
   creds,
   scanResult,
@@ -2715,8 +2890,8 @@ function ApplyView({
     if (startedRef.current) return;
     startedRef.current = true;
 
+    const out: ApplyResult[] = [];
     (async () => {
-      const out: ApplyResult[] = [];
       pushLog({ kind: "info", source: "system", text: "Applying approved fixes…" });
 
       // Supabase fixes
@@ -2737,7 +2912,11 @@ function ApplyView({
         const opt = f.fixOptions.find((o) => o.id === d.optionId);
         if (!opt || !creds.supabase) continue;
         if (d.optionId === "advisory") {
-          pushLog({ kind: "info", source: "supabase", text: `${f.id} ${f.schema}.${f.table} → manual review required (no automated fix)` });
+          pushLog({
+            kind: "info",
+            source: "supabase",
+            text: `${f.id} ${f.schema}.${f.table} → manual review required (no automated fix)`,
+          });
           out.push({
             findingId: f.id,
             source: "supabase",
@@ -2754,11 +2933,31 @@ function ApplyView({
           source: "supabase",
           text: `Applying ${opt.label} to ${f.schema}.${f.table}…`,
         });
-        const res = await applyFix({
-          data: { accessToken: creds.supabase.accessToken, projectRef: creds.supabase.projectRef, sql: opt.sql },
-        });
+        let res: Awaited<ReturnType<typeof applyFix>>;
+        try {
+          res = await runWithDeadline(
+            applyFix({
+              data: {
+                accessToken: creds.supabase.accessToken,
+                projectRef: creds.supabase.projectRef,
+                sql: opt.sql,
+              },
+            }),
+            APPLY_DEADLINE_MS,
+            () =>
+              new Error(
+                "Timed out waiting for Supabase. Re-run the scan and approve this fix again.",
+              ),
+          );
+        } catch (e: any) {
+          res = { ok: false as const, error: e?.message ?? "Fix failed" };
+        }
         if (res.ok) {
-          pushLog({ kind: "fix", source: "supabase", text: `${f.id} ${f.schema}.${f.table} → ${opt.label}` });
+          pushLog({
+            kind: "fix",
+            source: "supabase",
+            text: `${f.id} ${f.schema}.${f.table} → ${opt.label}`,
+          });
           out.push({
             findingId: f.id,
             source: "supabase",
@@ -2799,7 +2998,11 @@ function ApplyView({
         }
         if (d.optionId === "advisory") {
           const optAdv = f.fixOptions.find((o) => o.id === "advisory");
-          pushLog({ kind: "info", source: "github", text: `${f.id} ${f.path} → manual review required (no automated fix)` });
+          pushLog({
+            kind: "info",
+            source: "github",
+            text: `${f.id} ${f.path} → manual review required (no automated fix)`,
+          });
           out.push({
             findingId: f.id,
             source: "github",
@@ -2816,15 +3019,28 @@ function ApplyView({
           source: "github",
           text: `Committing ${d.optionId} for ${f.path}:${f.line}…`,
         });
-        const res = await applyGh({
-          data: {
-            token: creds.github.token,
-            repo: creds.github.repo,
-            path: f.path,
-            line: f.line,
-            action: d.optionId as "redact_line" | "delete_file" | "enable_branch_protection" | "advisory",
-          },
-        });
+        let res: Awaited<ReturnType<typeof applyGh>>;
+        try {
+          res = await runWithDeadline(
+            applyGh({
+              data: {
+                token: creds.github.token,
+                repo: creds.github.repo,
+                path: f.path,
+                line: f.line,
+                action: d.optionId as
+                  "redact_line" | "delete_file" | "enable_branch_protection" | "advisory",
+              },
+            }),
+            APPLY_DEADLINE_MS,
+            () =>
+              new Error(
+                "Timed out waiting for GitHub. Re-run the scan and approve this fix again.",
+              ),
+          );
+        } catch (e: any) {
+          res = { ok: false as const, error: e?.message ?? "Fix failed" };
+        }
         if (res.ok) {
           const risk: "low-risk" | "needs-review" =
             d.optionId === "redact_line" &&
@@ -2838,12 +3054,20 @@ function ApplyView({
           let autoMerged = false;
           if (risk === "low-risk" && (res as any).prNumber && creds.github) {
             try {
-              const rows: any = await listConnectionsFn();
+              const rows: any = await runWithDeadline(
+                listConnectionsFn(),
+                AUTO_MERGE_DEADLINE_MS,
+                () => new Error("connection lookup timed out"),
+              );
               const gh = rows.find((r: any) => r.provider === "github");
               if (gh?.autoMergeLowRisk) {
-                const m: any = await mergePrFn({
-                  data: { repo: creds.github.repo, prNumber: (res as any).prNumber },
-                });
+                const m: any = await runWithDeadline(
+                  mergePrFn({
+                    data: { repo: creds.github.repo, prNumber: (res as any).prNumber },
+                  }),
+                  AUTO_MERGE_DEADLINE_MS,
+                  () => new Error("auto-merge timed out"),
+                );
                 autoMerged = !!m.ok;
                 if (!m.ok) {
                   pushLog({
@@ -2867,7 +3091,11 @@ function ApplyView({
                 : d.optionId === "enable_branch_protection"
                   ? "branch protection enabled"
                   : "acknowledged";
-          pushLog({ kind: "fix", source: "github", text: `${f.id} ${f.path} → ${after}${autoMerged ? ` (#${(res as any).prNumber})` : ""}` });
+          pushLog({
+            kind: "fix",
+            source: "github",
+            text: `${f.id} ${f.path} → ${after}${autoMerged ? ` (#${(res as any).prNumber})` : ""}`,
+          });
           const prBit = (res as any).prUrl ? ` · ${(res as any).prUrl}` : "";
           out.push({
             findingId: f.id,
@@ -2915,7 +3143,11 @@ function ApplyView({
         }
         if (d.optionId === "advisory") {
           const optAdv = f.fixOptions.find((o) => o.id === "advisory");
-          pushLog({ kind: "info", source: "vercel", text: `${f.id} ${f.envKey} → manual review required (no automated fix)` });
+          pushLog({
+            kind: "info",
+            source: "vercel",
+            text: `${f.id} ${f.envKey} → manual review required (no automated fix)`,
+          });
           out.push({
             findingId: f.id,
             source: "vercel",
@@ -2932,17 +3164,29 @@ function ApplyView({
           source: "vercel",
           text: `Applying ${d.optionId} to ${f.envKey}…`,
         });
-        const res = await applyVc({
-          data: {
-            projectId: creds.vercel.projectId,
-            envId: f.envId,
-            currentTargets: f.targets,
-            action: d.optionId as "delete_env" | "remove_preview_target" | "delete_preview_deployment" | "advisory",
-          },
-        });
+        let res: Awaited<ReturnType<typeof applyVc>>;
+        try {
+          res = await runWithDeadline(
+            applyVc({
+              data: {
+                projectId: creds.vercel.projectId,
+                envId: f.envId,
+                currentTargets: f.targets,
+                action: d.optionId as
+                  "delete_env" | "remove_preview_target" | "delete_preview_deployment" | "advisory",
+              },
+            }),
+            APPLY_DEADLINE_MS,
+            () =>
+              new Error(
+                "Timed out waiting for Vercel. Re-run the scan and approve this fix again.",
+              ),
+          );
+        } catch (e: any) {
+          res = { ok: false as const, error: e?.message ?? "Fix failed" };
+        }
         if (res.ok) {
-          const after =
-            d.optionId === "delete_env" ? "env var deleted" : "preview target removed";
+          const after = d.optionId === "delete_env" ? "env var deleted" : "preview target removed";
           pushLog({ kind: "fix", source: "vercel", text: `${f.id} ${f.envKey} → ${after}` });
           out.push({
             findingId: f.id,
@@ -2967,9 +3211,23 @@ function ApplyView({
         }
       }
 
-      pushLog({ kind: "info", source: "system", text: "All actions complete. Generating receipt…" });
+      pushLog({
+        kind: "info",
+        source: "system",
+        text: "All actions complete. Generating receipt…",
+      });
       setTimeout(() => onDone(out), 800);
-    })();
+    })().catch((e: any) => {
+      // Last-resort guard: an unexpected throw (stalled middleware, dropped
+      // network) must surface instead of freezing the UI at "Committing…".
+      pushLog({ kind: "error", source: "system", text: `Apply run stopped: ${e?.message ?? e}` });
+      pushLog({
+        kind: "info",
+        source: "system",
+        text: "Completed fixes are already saved. Refresh and re-run to retry the remaining findings.",
+      });
+      setTimeout(() => onDone(out), 1200);
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -2983,10 +3241,11 @@ function ApplyView({
           <Loader2 className="h-3 w-3 animate-spin" />
           Step 04 · Applying
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Executing transactions</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Executing transactions
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Each Supabase fix runs inside a Postgres transaction — all or nothing per
-          finding.
+          Each Supabase fix runs inside a Postgres transaction — all or nothing per finding.
         </p>
       </div>
       <Terminal_ scrollRef={scrollRef} logs={logs} />
@@ -3091,12 +3350,26 @@ function ReceiptView({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard icon={ShieldCheck} value={String(applied.length)} label="Fixes Applied" tone="primary" />
+        <SummaryCard
+          icon={ShieldCheck}
+          value={String(applied.length)}
+          label="Fixes Applied"
+          tone="primary"
+        />
         <SummaryCard icon={XCircle} value={String(failed.length)} label="Failed" tone="warning" />
-        <SummaryCard icon={KeyRound} value={String(skipped.length)} label="Skipped / Manual" tone="accent" />
-        <SummaryCard icon={FileCode} value={String(results.length)} label="Total Findings" tone="primary" />
+        <SummaryCard
+          icon={KeyRound}
+          value={String(skipped.length)}
+          label="Skipped / Manual"
+          tone="accent"
+        />
+        <SummaryCard
+          icon={FileCode}
+          value={String(results.length)}
+          label="Total Findings"
+          tone="primary"
+        />
       </div>
-
 
       <div className="mt-8 overflow-hidden rounded-2xl border border-border/60 bg-surface/40 backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
@@ -3126,103 +3399,108 @@ function ReceiptView({
               )}
               {results.map((r, i) => (
                 <Fragment key={r.findingId + i}>
-                <motion.tr
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.04 }}
-                  className="border-b border-border/40 last:border-0 hover:bg-background/30"
-                >
-                  <td className="px-5 py-4 font-mono text-[11.5px] text-muted-foreground">
-                    {r.findingId}
-                  </td>
-                  <td className="px-5 py-4 text-[12.5px] font-medium capitalize">{r.source}</td>
-                  <td className="px-5 py-4 font-mono text-[12px] text-foreground/90">
-                    {mask(r.target)}
-                  </td>
-                  <td className="px-5 py-4">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[oklch(0.68_0.25_18/0.12)] px-2 py-0.5 text-[10.5px] font-semibold text-[oklch(0.78_0.22_22)] ring-1 ring-[oklch(0.68_0.25_18/0.35)]">
-                      {mask(r.before)}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4">
-                    <StatusPill status={r.status} label={mask(r.after)} />
-                  </td>
-                  <td className="px-5 py-4 text-[12.5px] text-muted-foreground">
-                    {mask(r.detail)}
-                  </td>
-                </motion.tr>
-                {r.prUrl && r.prNumber && githubRepo && (
-                  <tr key={r.findingId + "-pr"} className="border-b border-border/40 last:border-0">
-                    <td colSpan={6} className="px-5 py-3">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <a
-                          href={r.prUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline"
-                        >
-                          <ExternalLink className="h-3 w-3" /> View PR #{r.prNumber}
-                        </a>
-                        {r.risk && (
-                          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            r.risk === "low-risk"
-                              ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
-                              : "bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30"
-                          }`}>
-                            {r.risk === "low-risk" ? "✓ low-risk" : "⚠ needs-review"}
-                          </span>
-                        )}
-                        {!diffs[r.prNumber] && !diffLoading[r.prNumber] && (
-                          <button
-                            onClick={() => loadDiff(r.prNumber!, githubRepo!)}
-                            className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
-                          >
-                            Show diff
-                          </button>
-                        )}
-                        {diffLoading[r.prNumber] && (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                            <Loader2 className="h-3 w-3 animate-spin" /> Loading diff…
-                          </span>
-                        )}
-                        {r.autoMerged && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                            <CheckCircle2 className="h-3 w-3" /> Merged automatically
-                          </span>
-                        )}
-                        {!r.autoMerged && mergeStatus[r.prNumber] !== "done" && (
-                          <button
-                            disabled={mergeStatus[r.prNumber] === "loading"}
-                            onClick={() => doMerge(r.prNumber!, githubRepo!)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 ring-1 ring-emerald-500/30 transition-colors hover:bg-emerald-500/25 disabled:opacity-50"
-                          >
-                            {mergeStatus[r.prNumber] === "loading" ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <Zap className="h-3 w-3" />
-                            )}
-                            Merge PR
-                          </button>
-                        )}
-                        {!r.autoMerged && mergeStatus[r.prNumber] === "done" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                            <CheckCircle2 className="h-3 w-3" /> Merged
-                          </span>
-                        )}
-                        {mergeStatus[r.prNumber] === "error" && (
-                          <span className="text-[11px] text-destructive">
-                            {mergeErrors[r.prNumber] ?? "Merge failed"}
-                          </span>
-                        )}
-                      </div>
-                      {diffs[r.prNumber] && (
-                        <pre className="mt-2 max-h-[200px] overflow-auto rounded-lg border border-border/40 bg-background/60 p-3 font-mono text-[10.5px] leading-relaxed text-muted-foreground">
-                          {diffs[r.prNumber]}
-                        </pre>
-                      )}
+                  <motion.tr
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.04 }}
+                    className="border-b border-border/40 last:border-0 hover:bg-background/30"
+                  >
+                    <td className="px-5 py-4 font-mono text-[11.5px] text-muted-foreground">
+                      {r.findingId}
                     </td>
-                  </tr>
-                )}
+                    <td className="px-5 py-4 text-[12.5px] font-medium capitalize">{r.source}</td>
+                    <td className="px-5 py-4 font-mono text-[12px] text-foreground/90">
+                      {mask(r.target)}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[oklch(0.68_0.25_18/0.12)] px-2 py-0.5 text-[10.5px] font-semibold text-[oklch(0.78_0.22_22)] ring-1 ring-[oklch(0.68_0.25_18/0.35)]">
+                        {mask(r.before)}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <StatusPill status={r.status} label={mask(r.after)} />
+                    </td>
+                    <td className="px-5 py-4 text-[12.5px] text-muted-foreground">
+                      {mask(r.detail)}
+                    </td>
+                  </motion.tr>
+                  {r.prUrl && r.prNumber && githubRepo && (
+                    <tr
+                      key={r.findingId + "-pr"}
+                      className="border-b border-border/40 last:border-0"
+                    >
+                      <td colSpan={6} className="px-5 py-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <a
+                            href={r.prUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline"
+                          >
+                            <ExternalLink className="h-3 w-3" /> View PR #{r.prNumber}
+                          </a>
+                          {r.risk && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                r.risk === "low-risk"
+                                  ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
+                                  : "bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30"
+                              }`}
+                            >
+                              {r.risk === "low-risk" ? "✓ low-risk" : "⚠ needs-review"}
+                            </span>
+                          )}
+                          {!diffs[r.prNumber] && !diffLoading[r.prNumber] && (
+                            <button
+                              onClick={() => loadDiff(r.prNumber!, githubRepo!)}
+                              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                            >
+                              Show diff
+                            </button>
+                          )}
+                          {diffLoading[r.prNumber] && (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                              <Loader2 className="h-3 w-3 animate-spin" /> Loading diff…
+                            </span>
+                          )}
+                          {r.autoMerged && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                              <CheckCircle2 className="h-3 w-3" /> Merged automatically
+                            </span>
+                          )}
+                          {!r.autoMerged && mergeStatus[r.prNumber] !== "done" && (
+                            <button
+                              disabled={mergeStatus[r.prNumber] === "loading"}
+                              onClick={() => doMerge(r.prNumber!, githubRepo!)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 ring-1 ring-emerald-500/30 transition-colors hover:bg-emerald-500/25 disabled:opacity-50"
+                            >
+                              {mergeStatus[r.prNumber] === "loading" ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Zap className="h-3 w-3" />
+                              )}
+                              Merge PR
+                            </button>
+                          )}
+                          {!r.autoMerged && mergeStatus[r.prNumber] === "done" && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                              <CheckCircle2 className="h-3 w-3" /> Merged
+                            </span>
+                          )}
+                          {mergeStatus[r.prNumber] === "error" && (
+                            <span className="text-[11px] text-destructive">
+                              {mergeErrors[r.prNumber] ?? "Merge failed"}
+                            </span>
+                          )}
+                        </div>
+                        {diffs[r.prNumber] && (
+                          <pre className="mt-2 max-h-[200px] overflow-auto rounded-lg border border-border/40 bg-background/60 p-3 font-mono text-[10.5px] leading-relaxed text-muted-foreground">
+                            {diffs[r.prNumber]}
+                          </pre>
+                        )}
+                      </td>
+                    </tr>
+                  )}
                 </Fragment>
               ))}
             </tbody>
@@ -3235,7 +3513,9 @@ function ReceiptView({
         <div className="mt-8 rounded-2xl border border-border/60 bg-surface/40 backdrop-blur-xl">
           <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3.5">
             <AlertTriangle className="h-4 w-4 text-amber-400" />
-            <h2 className="text-sm font-semibold tracking-tight">How to revert if something broke</h2>
+            <h2 className="text-sm font-semibold tracking-tight">
+              How to revert if something broke
+            </h2>
           </div>
           <div className="space-y-4 p-5">
             {applied.some((r) => r.source === "github") && (
@@ -3278,8 +3558,9 @@ function ReceiptView({
               />
             )}
             <p className="text-[12px] leading-relaxed text-muted-foreground">
-              <strong className="text-foreground">Can't fix it yourself?</strong> Re-run the scan with unlimited free scans, review the finding again, and
-              choose a different approach — or skip the fix and handle it manually.
+              <strong className="text-foreground">Can't fix it yourself?</strong> Re-run the scan
+              with unlimited free scans, review the finding again, and choose a different approach —
+              or skip the fix and handle it manually.
             </p>
           </div>
         </div>

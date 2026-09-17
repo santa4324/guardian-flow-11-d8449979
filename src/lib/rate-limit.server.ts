@@ -27,6 +27,30 @@ async function admin() {
   return supabaseAdmin;
 }
 
+/** Bound for one limiter DB round-trip. The Worker runtime has no default
+ * fetch timeout, so a stalled Postgres call parks the request (and the
+ * user's apply loop) indefinitely. On timeout we throw — every caller's
+ * catch block already fails open, so the limiter stays a safety net, not a
+ * gate. */
+const DB_DEADLINE_MS = 5_000;
+
+async function withDbDeadline<T>(op: string, run: () => T | PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(run()),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          console.warn(`[rate-limit] ${op} exceeded ${DB_DEADLINE_MS}ms — failing open`);
+          reject(new Error(`rate-limit db timeout: ${op}`));
+        }, DB_DEADLINE_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Fixed-window rate limit. Returns ok:false once `limit` calls have been made
  * inside the current `windowSeconds` window.
@@ -40,12 +64,14 @@ export async function checkRateLimit(
   try {
     const db = await admin();
     const now = Date.now();
-    const { data: row, error: readError } = await db
-      .from("rate_limits")
-      .select("window_start,count")
-      .eq("user_id", userId)
-      .eq("bucket", bucket)
-      .maybeSingle();
+    const { data: row, error: readError } = await withDbDeadline("user limit read", () =>
+      db
+        .from("rate_limits")
+        .select("window_start,count")
+        .eq("user_id", userId)
+        .eq("bucket", bucket)
+        .maybeSingle(),
+    );
     if (readError) throw new Error(readError.message);
 
     const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
@@ -57,15 +83,17 @@ export async function checkRateLimit(
       return { ok: false, retryAfterSeconds: retry, limit };
     }
 
-    const { error: writeError } = await db.from("rate_limits").upsert(
-      {
-        user_id: userId,
-        bucket,
-        count: count + 1,
-        window_start: new Date(expired ? now : windowStart).toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,bucket" },
+    const { error: writeError } = await withDbDeadline("user limit write", () =>
+      db.from("rate_limits").upsert(
+        {
+          user_id: userId,
+          bucket,
+          count: count + 1,
+          window_start: new Date(expired ? now : windowStart).toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,bucket" },
+      ),
     );
     // If we cannot record the call we cannot enforce the limit — fail closed.
     if (writeError) throw new Error(writeError.message);
@@ -83,17 +111,17 @@ export async function checkRateLimit(
 export async function checkLockout(
   userId: string,
   bucket: string,
-): Promise<
-  { locked: false } | { locked: true; retryAfterSeconds: number; error?: string }
-> {
+): Promise<{ locked: false } | { locked: true; retryAfterSeconds: number; error?: string }> {
   try {
     const db = await admin();
-    const { data: row, error } = await db
-      .from("rate_limits")
-      .select("locked_until")
-      .eq("user_id", userId)
-      .eq("bucket", bucket)
-      .maybeSingle();
+    const { data: row, error } = await withDbDeadline("lockout read", () =>
+      db
+        .from("rate_limits")
+        .select("locked_until")
+        .eq("user_id", userId)
+        .eq("bucket", bucket)
+        .maybeSingle(),
+    );
     if (error) throw new Error(error.message);
     const until = row?.locked_until ? new Date(row.locked_until).getTime() : 0;
     if (until > Date.now()) {
@@ -200,12 +228,14 @@ export async function checkIpRateLimit(
   try {
     const db = await admin();
     const now = Date.now();
-    const { data: row, error: readError } = await db
-      .from("rate_limits")
-      .select("window_start,count")
-      .eq("user_id", `ip:${ip}`)
-      .eq("bucket", bucket)
-      .maybeSingle();
+    const { data: row, error: readError } = await withDbDeadline("ip limit read", () =>
+      db
+        .from("rate_limits")
+        .select("window_start,count")
+        .eq("user_id", `ip:${ip}`)
+        .eq("bucket", bucket)
+        .maybeSingle(),
+    );
     if (readError) throw new Error(readError.message);
 
     const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
@@ -217,15 +247,17 @@ export async function checkIpRateLimit(
       return { ok: false, retryAfterSeconds: retry, limit };
     }
 
-    const { error: writeError } = await db.from("rate_limits").upsert(
-      {
-        user_id: `ip:${ip}`,
-        bucket,
-        count: count + 1,
-        window_start: new Date(expired ? now : windowStart).toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,bucket" },
+    const { error: writeError } = await withDbDeadline("ip limit write", () =>
+      db.from("rate_limits").upsert(
+        {
+          user_id: `ip:${ip}`,
+          bucket,
+          count: count + 1,
+          window_start: new Date(expired ? now : windowStart).toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,bucket" },
+      ),
     );
     if (writeError) throw new Error(writeError.message);
 
@@ -240,6 +272,19 @@ export async function checkIpRateLimit(
 /** Per-IP rate limit constants */
 export const IP_SCAN_LIMIT = 10;
 export const IP_SCAN_WINDOW_SECONDS = 60 * 60; // 10 scans per hour per IP
+export const IP_FIX_LIMIT = 60;
+export const IP_FIX_WINDOW_SECONDS = 60 * 60; // 60 fix-applies per hour per IP
+
+/**
+ * Middleware for fix-apply endpoints. Separate from scans on purpose: a fix
+ * is one cheap provider API call, and a single scan-then-apply session can
+ * easily exceed the whole scan bucket. Sharing a bucket with scans caused
+ * users to burn their scan budget by applying fixes ("Too many requests in
+ * 51 minutes" mid-apply-session).
+ */
+export function createIpFixRateLimitMiddleware() {
+  return createIpRateLimitMiddleware("ip:fix", IP_FIX_LIMIT, IP_FIX_WINDOW_SECONDS);
+}
 export const IP_API_LIMIT = 30;
 export const IP_API_WINDOW_SECONDS = 60; // 30 requests per minute per IP (general API)
 export const IP_CONTACT_LIMIT = 3;

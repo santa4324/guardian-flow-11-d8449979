@@ -2,7 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { withOpLog, logInfo } from "./observability";
 import { fetchWithTimeout, TIMEOUT_MS } from "./fetch-timeout";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { createIpRateLimitMiddleware, IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS } from "./rate-limit.server";
+import {
+  createIpRateLimitMiddleware,
+  createIpFixRateLimitMiddleware,
+  IP_SCAN_LIMIT,
+  IP_SCAN_WINDOW_SECONDS,
+} from "./rate-limit.server";
 import { z } from "zod";
 
 export type VercelFixOption = {
@@ -359,7 +364,7 @@ const ApplyInput = z.object({
 export const applyVercelFix = createServerFn({ method: "POST" })
   .middleware([
     requireSupabaseAuth,
-    createIpRateLimitMiddleware("ip:scan", IP_SCAN_LIMIT, IP_SCAN_WINDOW_SECONDS),
+    createIpFixRateLimitMiddleware(), // separate bucket: fixes must not drain scan slots
   ])
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
