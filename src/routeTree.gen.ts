@@ -38,10 +38,10 @@ import { Route as ApiPublicCronScanRouteImport } from './routes/api/public/cron/
 import { Route as ApiPublicLoadtestScanRouteImport } from './routes/api/public/loadtest/scan'
 import { Route as ApiPublicOauthCallbackRouteImport } from './routes/api/public/oauth/callback'
 import { Route as ApiPublicWebhooksPolarRouteImport } from './routes/api/public/webhooks/polar'
-import { Route as ApiPublicWebhooksTelegramRouteImport } from './routes/api/public/webhooks/telegram'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
+import { Route as ApiPublicWebhooksTelegramSecretRouteImport } from './routes/api/public/webhooks/telegram/$secret'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -190,12 +190,6 @@ const ApiPublicWebhooksPolarRoute = ApiPublicWebhooksPolarRouteImport.update({
   path: '/api/public/webhooks/polar',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicWebhooksTelegramRoute =
-  ApiPublicWebhooksTelegramRouteImport.update({
-    id: '/api/public/webhooks/telegram',
-    path: '/api/public/webhooks/telegram',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -210,6 +204,12 @@ const LovableEmailQueueProcessRoute =
   LovableEmailQueueProcessRouteImport.update({
     id: '/lovable/email/queue/process',
     path: '/lovable/email/queue/process',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWebhooksTelegramSecretRoute =
+  ApiPublicWebhooksTelegramSecretRouteImport.update({
+    id: '/api/public/webhooks/telegram/$secret',
+    path: '/api/public/webhooks/telegram/$secret',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -242,10 +242,10 @@ export interface FileRoutesByFullPath {
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
-  '/api/public/webhooks/telegram': typeof ApiPublicWebhooksTelegramRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/api/public/webhooks/telegram/$secret': typeof ApiPublicWebhooksTelegramSecretRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -276,10 +276,10 @@ export interface FileRoutesByTo {
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
-  '/api/public/webhooks/telegram': typeof ApiPublicWebhooksTelegramRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/api/public/webhooks/telegram/$secret': typeof ApiPublicWebhooksTelegramSecretRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -312,10 +312,10 @@ export interface FileRoutesById {
   '/api/public/loadtest/scan': typeof ApiPublicLoadtestScanRoute
   '/api/public/oauth/callback': typeof ApiPublicOauthCallbackRoute
   '/api/public/webhooks/polar': typeof ApiPublicWebhooksPolarRoute
-  '/api/public/webhooks/telegram': typeof ApiPublicWebhooksTelegramRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/api/public/webhooks/telegram/$secret': typeof ApiPublicWebhooksTelegramSecretRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -348,10 +348,10 @@ export interface FileRouteTypes {
     | '/api/public/loadtest/scan'
     | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
-    | '/api/public/webhooks/telegram'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
+    | '/api/public/webhooks/telegram/$secret'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -382,10 +382,10 @@ export interface FileRouteTypes {
     | '/api/public/loadtest/scan'
     | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
-    | '/api/public/webhooks/telegram'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
+    | '/api/public/webhooks/telegram/$secret'
   id:
     | '__root__'
     | '/'
@@ -417,10 +417,10 @@ export interface FileRouteTypes {
     | '/api/public/loadtest/scan'
     | '/api/public/oauth/callback'
     | '/api/public/webhooks/polar'
-    | '/api/public/webhooks/telegram'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
+    | '/api/public/webhooks/telegram/$secret'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -447,10 +447,10 @@ export interface RootRouteChildren {
   ApiPublicLoadtestScanRoute: typeof ApiPublicLoadtestScanRoute
   ApiPublicOauthCallbackRoute: typeof ApiPublicOauthCallbackRoute
   ApiPublicWebhooksPolarRoute: typeof ApiPublicWebhooksPolarRoute
-  ApiPublicWebhooksTelegramRoute: typeof ApiPublicWebhooksTelegramRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
+  ApiPublicWebhooksTelegramSecretRoute: typeof ApiPublicWebhooksTelegramSecretRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -658,13 +658,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksPolarRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/webhooks/telegram': {
-      id: '/api/public/webhooks/telegram'
-      path: '/api/public/webhooks/telegram'
-      fullPath: '/api/public/webhooks/telegram'
-      preLoaderRoute: typeof ApiPublicWebhooksTelegramRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -684,6 +677,13 @@ declare module '@tanstack/react-router' {
       path: '/lovable/email/queue/process'
       fullPath: '/lovable/email/queue/process'
       preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/telegram/$secret': {
+      id: '/api/public/webhooks/telegram/$secret'
+      path: '/api/public/webhooks/telegram/$secret'
+      fullPath: '/api/public/webhooks/telegram/$secret'
+      preLoaderRoute: typeof ApiPublicWebhooksTelegramSecretRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -734,10 +734,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLoadtestScanRoute: ApiPublicLoadtestScanRoute,
   ApiPublicOauthCallbackRoute: ApiPublicOauthCallbackRoute,
   ApiPublicWebhooksPolarRoute: ApiPublicWebhooksPolarRoute,
-  ApiPublicWebhooksTelegramRoute: ApiPublicWebhooksTelegramRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
+  ApiPublicWebhooksTelegramSecretRoute: ApiPublicWebhooksTelegramSecretRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

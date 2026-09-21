@@ -429,7 +429,11 @@ async function refreshSupabase(refreshToken: string): Promise<TokenSet> {
     // failed refreshes are diagnosable from logs.
     logWarn(
       { event: "oauth.refresh.failed", endpoint: "refreshSupabase" },
-      { status: r.status, oauthError: j.error ?? null, oauthErrorDescription: j.error_description ?? null },
+      {
+        status: r.status,
+        oauthError: j.error ?? null,
+        oauthErrorDescription: j.error_description ?? null,
+      },
     );
     throw new Error("Your Supabase connection expired. Please reconnect.");
   }
@@ -468,10 +472,7 @@ export async function getValidAccessToken(
   }
 
   const rt = decryptToken(data.refresh_token_enc as string);
-  const refreshed =
-    provider === "supabase"
-      ? await refreshSupabase(rt)
-      : await refreshGitHub(rt);
+  const refreshed = provider === "supabase" ? await refreshSupabase(rt) : await refreshGitHub(rt);
   await db
     .from("provider_oauth_connections")
     .update({
@@ -575,12 +576,20 @@ export async function revokeAndDelete(userId: string, provider: OAuthProvider): 
                 break;
               }
               logWarn(
-                { event: "oauth.github_token_revoke_failed", endpoint: "disconnectProvider", userId },
+                {
+                  event: "oauth.github_token_revoke_failed",
+                  endpoint: "disconnectProvider",
+                  userId,
+                },
                 { status: revokeRes.status, endpoint: path },
               );
             } catch (e) {
               logWarn(
-                { event: "oauth.github_token_revoke_failed", endpoint: "disconnectProvider", userId },
+                {
+                  event: "oauth.github_token_revoke_failed",
+                  endpoint: "disconnectProvider",
+                  userId,
+                },
                 { error: (e as Error).message },
               );
             }
@@ -653,4 +662,30 @@ export async function getConnectionProjectRef(
     .eq("provider", provider)
     .maybeSingle();
   return (data?.project_ref as string | null) ?? null;
+}
+
+/**
+ * Ensure `projectRef` belongs to the caller's registered StackShield
+ * connection for `provider` (scan finding M4).
+ *
+ * Fix/merge actions are bounded by the caller's own provider token, but
+ * without this check they could target any repo/project the token can reach
+ * (e.g. an employer's org repo after a broad-scope PAT was pasted), which is
+ * outside StackShield's intended scope. Returns false when the project is
+ * not the one registered for the connection.
+ */
+export async function isRegisteredProject(
+  userId: string,
+  provider: OAuthProvider,
+  projectRef: string,
+): Promise<boolean> {
+  const db = await admin();
+  const { data } = await db
+    .from("provider_oauth_connections")
+    .select("project_ref")
+    .eq("user_id", userId)
+    .eq("provider", provider)
+    .maybeSingle();
+  const registered = (data?.project_ref as string | null) ?? null;
+  return !!registered && registered === projectRef;
 }

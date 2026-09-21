@@ -261,14 +261,93 @@ export const sendTelegramTestAlert = createServerFn({ method: "POST" })
         }),
       });
       if (!res.ok) {
-        logWarn({ event: "telegram.test_failed" }, { userId: context.userId, status: res.status, body: (await res.text()).slice(0, 200) });
+        logWarn(
+          { event: "telegram.test_failed" },
+          { userId: context.userId, status: res.status, body: (await res.text()).slice(0, 200) },
+        );
         return { ok: true as const, sent: false, reason: `Telegram API ${res.status}` };
       }
-      logInfo({ event: "telegram.test_sent", userId: context.userId }, { chatId: `${String(chatId).slice(0, 3)}***` });
+      logInfo(
+        { event: "telegram.test_sent", userId: context.userId },
+        { chatId: `${String(chatId).slice(0, 3)}***` },
+      );
       return { ok: true as const, sent: true, reason: undefined };
     } catch (e) {
-      logWarn({ event: "telegram.test_failed" }, { userId: context.userId, error: (e as Error).message });
+      logWarn(
+        { event: "telegram.test_failed" },
+        { userId: context.userId, error: (e as Error).message },
+      );
       return { ok: true as const, sent: false, reason: (e as Error).message };
     }
   });
 
+/**
+ * Mint a one-time Telegram link code for the signed-in user.
+ *
+ * SECURITY (fixes scan finding C1): linking previously trusted a raw user ID
+ * inside the unauthenticated Telegram webhook, so anyone who learned a
+ * victim's user ID could redirect the victim's alerts to their own chat.
+ * Codes are single-use, expire after 15 minutes, and can only be minted by
+ * the authenticated account — the webhook redeems them instead of trusting
+ * caller-supplied identifiers.
+ */
+export const createTelegramLinkCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Invalidate the user's previous unused codes (one live code at a time).
+    await (supabaseAdmin as any)
+      .from("telegram_link_codes")
+      .update({ expires_at: new Date().toISOString() })
+      .eq("user_id", context.userId)
+      .is("used_at", null);
+
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I lookalikes
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    let code = "";
+    for (const b of bytes) code += alphabet[b % alphabet.length];
+
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    const { error } = await (supabaseAdmin as any).from("telegram_link_codes").insert({
+      user_id: context.userId,
+      code,
+      expires_at: expiresAt,
+    });
+    if (error) {
+      logWarn({ event: "telegram.link_code.create_failed", userId: context.userId }, error as any);
+      return { ok: false as const, error: "Could not create a link code. Please try again." };
+    }
+    logInfo({ event: "telegram.link_code.created", userId: context.userId }, {});
+    return { ok: true as const, code, expiresAt };
+  });
+
+/**
+ * Redeem a one-time link code on behalf of an authenticated Telegram chat.
+ * Server-internal helper used by the Telegram webhook after a successful
+ * Telegram-side validation (secret path segment). Never expose via RPC.
+ */
+export async function consumeTelegramLinkCode(
+  code: string,
+  chatId: string,
+): Promise<{ ok: true; userId: string } | { ok: false; reason: "not_found" | "expired" | "used" }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row } = await (supabaseAdmin as any)
+    .from("telegram_link_codes")
+    .select("id, user_id, expires_at, used_at")
+    .eq("code", code.trim().toUpperCase())
+    .maybeSingle();
+  if (!row) return { ok: false, reason: "not_found" };
+  if ((row as any).used_at) return { ok: false, reason: "used" };
+  if (new Date((row as any).expires_at).getTime() < Date.now()) {
+    return { ok: false, reason: "expired" };
+  }
+  const { error } = await (supabaseAdmin as any)
+    .from("telegram_link_codes")
+    .update({ used_at: new Date().toISOString(), used_by_chat_id: chatId })
+    .eq("id", (row as any).id)
+    .is("used_at", null); // conditional update = race-safe single use
+  if (error) return { ok: false, reason: "not_found" };
+  return { ok: true, userId: (row as any).user_id };
+}

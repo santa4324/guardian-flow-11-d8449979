@@ -588,6 +588,14 @@ export const fetchPrDiff = createServerFn({ method: "GET" })
     const token = await resolveGithubToken(context.userId);
     if (!token) return { ok: false as const, error: "GitHub not connected." };
     const [owner, repo] = data.repo.split("/");
+    // SECURITY (finding M4): only registered connections may be read/merged.
+    const { isRegisteredProject } = await import("./provider-oauth.server");
+    if (!(await isRegisteredProject(context.userId, "github", data.repo))) {
+      return {
+        ok: false as const,
+        error: "This repository is not a connected StackShield project.",
+      };
+    }
     try {
       const diffRes = await ghRaw(`/repos/${owner}/${repo}/pulls/${data.prNumber}`, token, {
         headers: { Accept: "application/vnd.github.v3.diff" },
@@ -608,6 +616,14 @@ export const mergePr = createServerFn({ method: "POST" })
     const token = await resolveGithubToken(context.userId);
     if (!token) return { ok: false as const, error: "GitHub not connected." };
     const [owner, repo] = data.repo.split("/");
+    // SECURITY (finding M4): merging is restricted to registered connections.
+    const { isRegisteredProject } = await import("./provider-oauth.server");
+    if (!(await isRegisteredProject(context.userId, "github", data.repo))) {
+      return {
+        ok: false as const,
+        error: "This repository is not a connected StackShield project.",
+      };
+    }
     try {
       const res = await ghRaw(`/repos/${owner}/${repo}/pulls/${data.prNumber}/merge`, token, {
         method: "PUT",

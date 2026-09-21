@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logInfo, logError } from "@/lib/observability";
 import { getRuntimeEnv } from "@/lib/runtime-env";
+import { secretsMatch } from "@/lib/secure-compare.server";
 
 /**
  * Cron endpoint: triggers scheduled scans for all connections with active schedules.
@@ -18,12 +19,11 @@ export const Route = createFileRoute("/api/public/cron/scan")({
         const url = new URL(request.url);
         const secret = url.searchParams.get("secret");
 
-        // Verify the cron secret
+        // Verify the cron secret (finding M2): timing-safe comparison, and a
+        // generic 401 so unauthenticated callers cannot distinguish "not
+        // configured" from "wrong secret".
         const expectedSecret = await getRuntimeEnv("CRON_SECRET");
-        if (!expectedSecret) {
-          return new Response("CRON_SECRET not configured", { status: 500 });
-        }
-        if (secret !== expectedSecret) {
+        if (!expectedSecret || !secretsMatch(secret, expectedSecret)) {
           return new Response("Unauthorized", { status: 401 });
         }
 

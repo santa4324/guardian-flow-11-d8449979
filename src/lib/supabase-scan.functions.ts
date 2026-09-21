@@ -476,7 +476,8 @@ CREATE POLICY "public_read_${table}" ON ${t} FOR SELECT TO anon, authenticated U
 const ApplyInput = z.object({
   accessToken: z.string().min(20).optional(),
   projectRef: z.string().regex(/^[a-z0-9]{20}$/),
-  sql: z.string().min(1).max(10000),
+  findingId: z.string().min(1).max(120),
+  fixOptionId: z.string().min(1).max(120),
 });
 
 function friendlyPgError(raw: string): string {
@@ -510,17 +511,43 @@ export const applySupabaseFix = createServerFn({ method: "POST" })
   .inputValidator((input) => ApplyInput.parse(input))
   .handler(async ({ data, context }) => {
     const { runWithAiFix, aiFixDeniedMessage } = await import("./ai-fix-quota.functions");
-    const executableSql = data.sql
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/--[^\n\r]*/g, "")
-      .trim();
-    if (!executableSql) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // SECURITY (fixes scan finding H2): the executed SQL is resolved
+    // server-side from the caller's latest saved scan — the same pattern as
+    // applyMcpFix. Client-supplied SQL is never executed, so the "apply this
+    // fix" surface can no longer be driven to run arbitrary SQL.
+    const { data: saved } = await (supabaseAdmin as any)
+      .from("scan_results")
+      .select("findings")
+      .eq("user_id", context.userId)
+      .eq("provider", "supabase")
+      .eq("project_ref", data.projectRef)
+      .order("scanned_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const storedFinding = ((saved?.findings as any[]) ?? []).find(
+      (item: any) => item?.id === data.findingId,
+    );
+    if (!storedFinding) {
+      return {
+        ok: false as const,
+        error:
+          "That finding is no longer in your latest scan. Re-run the scan and approve the fix again.",
+      };
+    }
+    const option = (storedFinding.fixOptions ?? []).find(
+      (item: any) => item?.id === data.fixOptionId,
+    );
+    if (!option || typeof option.sql !== "string" || !option.sql.trim()) {
       return {
         ok: false as const,
         error: "This strategy is advisory and requires manual policy review; no SQL was applied.",
         reason: "manual_review",
       };
     }
+    const sql = option.sql;
+
     // The reservation is refunded automatically if runSql throws or times out.
     return runWithAiFix<ApplySupabaseFixResult>(context, "fix.supabase", {
       onDenied: (d) => ({
@@ -538,7 +565,7 @@ export const applySupabaseFix = createServerFn({ method: "POST" })
       isFailure: (r) => !r.ok,
       run: async (gate) => {
         const accessToken = await resolveSupabaseToken(context.userId, data.accessToken);
-        await runSql(accessToken, data.projectRef, data.sql);
+        await runSql(accessToken, data.projectRef, sql);
         return {
           ok: true as const,
           plan: gate.plan,

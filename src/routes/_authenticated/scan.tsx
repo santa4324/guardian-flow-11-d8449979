@@ -45,7 +45,11 @@ import {
 } from "@/lib/github-scan.functions";
 import { scanVercel, applyVercelFix, type VercelFinding } from "@/lib/vercel-scan.functions";
 import { saveScanResult } from "@/lib/save-scan-result";
-import { manualScanTrigger, sendTelegramTestAlert } from "@/lib/manual-scan.functions";
+import {
+  manualScanTrigger,
+  sendTelegramTestAlert,
+  createTelegramLinkCode,
+} from "@/lib/manual-scan.functions";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { registerConnectedProject } from "@/lib/projects.functions";
 import { getAiFixQuota } from "@/lib/ai-fix-quota.functions";
@@ -1753,6 +1757,29 @@ function TelegramCard() {
   const [testState, setTestState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [testError, setTestError] = useState<string | null>(null);
   const sendTestFn = useServerFn(sendTelegramTestAlert);
+  // SECURITY: one-time link code (finding C1). The webhook no longer trusts
+  // raw user IDs — linking requires a single-use code minted here.
+  const [linkCode, setLinkCode] = useState<string | null>(null);
+  const [codeState, setCodeState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const createCodeFn = useServerFn(createTelegramLinkCode);
+
+  const ensureLinkCode = async (): Promise<string | null> => {
+    if (linkCode) return linkCode;
+    setCodeState("loading");
+    try {
+      const r: any = await createCodeFn();
+      if (r?.ok && r?.code) {
+        setLinkCode(r.code as string);
+        setCodeState("ready");
+        return r.code as string;
+      }
+      setCodeState("error");
+      return null;
+    } catch {
+      setCodeState("error");
+      return null;
+    }
+  };
 
   const hasLinkedChat = async (uid: string): Promise<boolean> => {
     try {
@@ -1872,7 +1899,10 @@ function TelegramCard() {
           <div className="mt-3 space-y-2">
             <button
               type="button"
-              onClick={() => setFlowOpen(true)}
+              onClick={() => {
+                setFlowOpen(true);
+                void ensureLinkCode();
+              }}
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-600"
             >
               <Send className="h-3.5 w-3.5" /> Connect Telegram
@@ -1892,14 +1922,28 @@ function TelegramCard() {
                 Open the StackShield bot — your private code is already attached:
               </p>
             </div>
-            <a
-              href={`https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(userId)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-sky-600"
-            >
-              <Send className="h-3.5 w-3.5" /> Open Telegram
-            </a>
+            {linkCode ? (
+              <a
+                href={`https://t.me/${TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(linkCode)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-sky-600"
+              >
+                <Send className="h-3.5 w-3.5" /> Open Telegram
+              </a>
+            ) : codeState === "error" ? (
+              <button
+                type="button"
+                onClick={() => void ensureLinkCode()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-300 transition-colors hover:bg-sky-500/20"
+              >
+                Couldn't create a secure code — tap to retry
+              </button>
+            ) : (
+              <div className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500/10 px-3 py-2 text-[11px] font-medium text-sky-300">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Generating your secure code…
+              </div>
+            )}
             <div className="rounded-lg border border-sky-500/20 bg-background/50 p-2.5">
               <p className="text-[10px] leading-relaxed text-muted-foreground">
                 If Telegram sends only <span className="font-semibold text-foreground">/start</span>
@@ -1907,14 +1951,16 @@ function TelegramCard() {
               </p>
               <div className="mt-2 flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate rounded-md border border-border/60 bg-background/70 px-2 py-1.5 text-[10px] font-mono text-sky-200">
-                  /start {userId}
+                  /start {linkCode ?? "···"}
                 </code>
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard.writeText(`/start ${userId}`);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
+                    if (linkCode) {
+                      navigator.clipboard.writeText(`/start ${linkCode}`);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }
                   }}
                   className="rounded-md border border-border/60 px-2 py-1.5 text-[10px] font-medium transition-colors hover:bg-muted/50"
                 >
@@ -1940,13 +1986,15 @@ function TelegramCard() {
               </summary>
               <div className="mt-2 flex items-center gap-2">
                 <code className="flex-1 truncate rounded-lg border border-border/60 bg-background/60 px-2 py-1.5 text-[10.5px] font-mono">
-                  /start {userId}
+                  /start {linkCode ?? "···"}
                 </code>
                 <button
                   onClick={() => {
-                    navigator.clipboard.writeText(`/start ${userId}`);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
+                    if (linkCode) {
+                      navigator.clipboard.writeText(`/start ${linkCode}`);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }
                   }}
                   className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[10px] font-medium transition-colors hover:bg-muted/50"
                 >
@@ -2940,7 +2988,10 @@ function ApplyView({
               data: {
                 accessToken: creds.supabase.accessToken,
                 projectRef: creds.supabase.projectRef,
-                sql: opt.sql,
+                // Server resolves the SQL from the saved scan (finding H2) —
+                // the client never sends SQL.
+                findingId: f.id,
+                fixOptionId: d.optionId,
               },
             }),
             APPLY_DEADLINE_MS,

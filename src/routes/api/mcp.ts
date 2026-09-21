@@ -11,9 +11,15 @@ import { BUILD_COMMIT, RUNTIME_SERVICE } from "@/lib/runtime-info";
  *   - stackshield_get_findings(project_ref) — get latest scan results
  *
  * Authenticated via a StackShield API key in either the Authorization header
- * or the documented `api_key` query parameter. Supporting both forms keeps
+ * or the `api_key` query parameter. Supporting both forms keeps
  * this endpoint compatible with MCP clients that do not forward custom
  * headers reliably.
+ *
+ * SECURITY: the query-parameter form is DEPRECATED (scan finding M3) — keys
+ * in URLs leak into access logs, proxies, and Referer headers. Every query-
+ * authenticated request is logged for migration tracking; the Bearer header
+ * form is the supported path. The endpoint is IP-rate-limited to blunt
+ * online key guessing.
  *
  * Usage:
  *   curl -X POST https://stackshield.org/api/mcp \
@@ -26,6 +32,33 @@ export const Route = createFileRoute("/api/mcp")({
     handlers: {
       POST: async ({ request }) => {
         const traceId = crypto.randomUUID();
+
+        // SECURITY (finding M3): per-IP rate limit. Key verification hits the
+        // database, so without a limit this endpoint is an online guessing
+        // surface. Fails open only if the limiter itself is unavailable.
+        {
+          const { getRequest } = await import("@tanstack/react-start/server");
+          const { checkIpRateLimit, extractClientIp, IP_API_LIMIT, IP_API_WINDOW_SECONDS } =
+            await import("@/lib/rate-limit.server");
+          const ip = extractClientIp(getRequest());
+          const rl = await checkIpRateLimit(ip, "ip:mcp", IP_API_LIMIT, IP_API_WINDOW_SECONDS);
+          if (!rl.ok) {
+            return new Response(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                error: { code: -32000, message: "Too many requests. Please slow down." },
+                id: null,
+              }),
+              {
+                status: 429,
+                headers: {
+                  "Content-Type": "application/json",
+                  "Retry-After": String(rl.retryAfterSeconds),
+                },
+              },
+            );
+          }
+        }
         // Some MCP clients strip custom headers, so accept the documented
         // query form as a fallback. Never log the raw key.
         const url = new URL(request.url);
@@ -35,6 +68,16 @@ export const Route = createFileRoute("/api/mcp")({
         const queryKey = url.searchParams.get("api_key")?.trim();
         const rawKey = bearerKey || queryKey;
         const authSource = bearerKey ? "bearer" : queryKey ? "query" : "none";
+        if (!bearerKey && queryKey) {
+          // Deprecated transport (finding M3): log so we can track which
+          // clients still rely on query-string keys before removing support.
+          logWarn(
+            { event: "mcp.auth.query_key_deprecated", endpoint: "/api/mcp" },
+            {
+              note: "api_key in query string leaks into logs/proxies — migrate to Authorization: Bearer",
+            },
+          );
+        }
 
         if (!rawKey) {
           logWarn({
