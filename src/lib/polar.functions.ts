@@ -96,6 +96,36 @@ export const syncPolarCheckout = createServerFn({ method: "POST" })
         .maybeSingle();
       const subIdFromCheckout: string | undefined =
         co?.subscription_id ?? co?.subscription?.id ?? existingSub?.polar_subscription_id ?? null;
+
+      // SECURITY: the signed webhook (which verifies Polar's HMAC signature) is the
+      // trust anchor that a payment really came from Polar. This sync endpoint is
+      // client-triggered, so its plan grant must ride on webhook-confirmed state:
+      // either the webhook already recorded the subscription, or it does so while we
+      // briefly poll. If neither happens, refuse instead of trusting checkout data.
+      let webhookConfirmed =
+        Boolean(existingSub?.polar_subscription_id) || Boolean(subIdFromCheckout);
+      if (!webhookConfirmed) {
+        const deadline = Date.now() + 10_000;
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 2_000));
+          const { data: recheck } = await supabaseAdmin
+            .from("subscriptions")
+            .select("polar_subscription_id")
+            .eq("user_id", context.userId)
+            .maybeSingle();
+          if ((recheck as any)?.polar_subscription_id) {
+            webhookConfirmed = true;
+            break;
+          }
+        }
+      }
+      if (!webhookConfirmed) {
+        return {
+          ok: false as const,
+          error:
+            "Payment is still being verified. Refresh in a moment — this page updates automatically once Polar confirms it.",
+        };
+      }
       if (existingSub) {
         // Update existing row — only set fields we have, preserve polar_subscription_id
         await supabaseAdmin

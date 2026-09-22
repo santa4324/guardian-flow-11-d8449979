@@ -131,11 +131,28 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
             case "subscription.updated":
             case "subscription.active":
             case "subscription.uncanceled": {
-              const userId: string | undefined =
+              let userId: string | undefined =
                 data?.metadata?.user_id ?? data?.customer?.external_id ?? data?.custom_field_data?.user_id;
               if (!userId) {
                 logWarn({ event: "polar.webhook.no_user_id", type, dataId: data?.id });
                 return new Response("ok");
+              }
+              // SECURITY: bind the subscription to the account that actually paid.
+              // external_customer_id is set by our own checkout creation
+              // (polarCreateCheckout passes external_customer_id = userId) and the
+              // payload is HMAC-verified above, so it cannot be forged. If checkout
+              // metadata disagrees with the bound customer (e.g. a re-used checkout
+              // link), follow the customer binding — never the metadata.
+              const boundUserId: string | undefined = data?.customer?.external_id;
+              if (boundUserId && boundUserId !== userId) {
+                logWarn(
+                  { event: "polar.webhook.user_mismatch", type, dataId: data?.id },
+                  {
+                    claimedUserId: `${String(userId).slice(0, 4)}***`,
+                    boundUserId: `${String(boundUserId).slice(0, 4)}***`,
+                  },
+                );
+                userId = boundUserId;
               }
               const productId: string | undefined = data?.product_id ?? data?.product?.id;
               const status = String(data?.status ?? "active").toLowerCase();

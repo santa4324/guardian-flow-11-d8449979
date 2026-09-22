@@ -353,7 +353,9 @@ function HeroSection() {
             <img
               alt="StackShield autonomous agent dashboard"
               className="w-full h-auto object-cover"
-              src="/dashboard-mockup.png"
+              src="/dashboard-mockup.webp"
+              width={1600}
+              height={794}
             />
           </div>
         </div>
@@ -1242,6 +1244,8 @@ function FAQSection() {
               <button
                 className="flex gap-3 items-center w-full text-left"
                 onClick={() => setOpen(open === i ? null : i)}
+                aria-expanded={open === i}
+                aria-controls={`faq-answer-${i}`}
               >
                 <div className="flex flex-col flex-1 min-w-px items-start">
                   <p className="font-medium text-foreground text-sm leading-6">
@@ -1255,7 +1259,7 @@ function FAQSection() {
                 />
               </button>
               {open === i && (
-                <p className="text-muted-foreground text-sm leading-6 mt-3 w-full">
+                <p id={`faq-answer-${i}`} className="text-muted-foreground text-sm leading-6 mt-3 w-full">
                   {a}
                 </p>
               )}
