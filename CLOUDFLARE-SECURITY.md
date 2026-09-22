@@ -72,9 +72,16 @@ Action: Managed Challenge
 ```
 (http.request.uri.path contains "/scan" or http.request.uri.path contains "/api/")
 and http.request.method eq "POST"
+and not starts_with(http.request.uri.path, "/api/public/webhooks/")
 
 Action: Managed Challenge
 ```
+
+**⚠️ Do not challenge webhook paths.** The `not starts_with(...)` exclusion above is
+critical: Telegram delivers updates as server-to-server `POST /api/public/webhooks/telegram/<secret>`
+calls with no browser characteristics — a Managed Challenge (or Bot Fight Mode) returns
+403 to Telegram and silently breaks notifications. The same applies to the Polar webhook
+and cron endpoints.
 
 ### Rule 5: Reserved for future use
 Keep this empty for now — you might need it for specific threats later.
@@ -119,8 +126,8 @@ Already configured in code (signup + login pages). Steps:
 
 1. Go to **Cloudflare Dashboard → Turnstile**
 2. Create a new site for `stackshield.org`
-3. Copy the **Site Key** → add as `VITE_TURNSTILE_SITE_KEY` in Lovable Cloud env
-4. Copy the **Secret Key** → add as `TURNSTILE_SECRET_KEY` in Lovable Cloud env
+3. Copy the **Site Key** → add as `VITE_TURNSTILE_SITE_KEY` in the Cloudflare Pages env (guardian-flow-11-d8449979)
+4. Copy the **Secret Key** → add as `TURNSTILE_SECRET_KEY` in the Cloudflare Pages env (guardian-flow-11-d8449979)
 5. Set mode to **Managed** (auto-challenges suspicious traffic, invisible for humans)
 
 ---
