@@ -500,7 +500,7 @@ async function sendDriftAlert(
           .slice(0, 5) // Limit to 5 findings to keep message readable
           .map((f) => {
             const desc = f.message ?? f.rule ?? f.id ?? JSON.stringify(f).slice(0, 100);
-            return `  • ${desc}`;
+            return `  • ${esc(String(desc))}`;
           })
           .join("\n")
       : "  Everything is fine. ✅ No new security issues detected since the previous scan.";

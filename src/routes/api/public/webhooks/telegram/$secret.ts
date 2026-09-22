@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/public/webhooks/telegram/$secret")({
                 "To connect your account:\n" +
                 "1. Open the StackShield dashboard → Scan → Telegram alerts\n" +
                 "2. Click Connect Telegram to get your one-time code\n" +
-                "3. Send /start <code> here",
+                "3. Send /start &lt;code&gt; here",
             );
             return new Response("ok");
           }

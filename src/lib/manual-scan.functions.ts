@@ -97,7 +97,7 @@ export const manualScanTrigger = createServerFn({ method: "POST" })
             .join("\n");
           const findingList = newFindings
             .slice(0, 5)
-            .map((f) => `  • ${f.message ?? f.rule ?? f.id}`)
+            .map((f) => `  • ${esc(String(f.message ?? f.rule ?? f.id))}`)
             .join("\n");
 
           const message = [
