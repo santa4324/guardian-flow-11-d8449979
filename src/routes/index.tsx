@@ -1346,6 +1346,38 @@ function Footer() {
             </a>
           </div>
 
+          {/* Resources */}
+          <div className="flex flex-col gap-3 items-start min-w-[120px]">
+            <p className="font-semibold text-foreground text-sm">Resources</p>
+            <Link
+              to="/guides"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Security Guides
+            </Link>
+            <Link
+              to="/guides/$slug"
+              params={{ slug: "supabase-rls-not-working" }}
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Fix Supabase RLS
+            </Link>
+            <Link
+              to="/guides/$slug"
+              params={{ slug: "leaked-api-keys-vibe-coded-app" }}
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Leaked API Keys
+            </Link>
+            <Link
+              to="/guides/$slug"
+              params={{ slug: "vibe-coding-security-risks" }}
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Vibe Coding Risks
+            </Link>
+          </div>
+
           {/* Company */}
           <div className="flex flex-col gap-3 items-start min-w-[120px]">
             <p className="font-semibold text-foreground text-sm">Company</p>
@@ -1355,12 +1387,12 @@ function Footer() {
             >
               About
             </Link>
-            <a
-              href="#"
+            <Link
+              to="/guides"
               className="text-muted-foreground text-sm hover:text-foreground transition-colors"
             >
               Blog
-            </a>
+            </Link>
             <a
               href="#"
               className="text-muted-foreground text-sm hover:text-foreground transition-colors"
