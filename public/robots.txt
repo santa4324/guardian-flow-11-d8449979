@@ -1,4 +1,36 @@
+# ── Default rules for all crawlers ──
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /billing
+Disallow: /settings
+Disallow: /scan$
+Disallow: /reset-password
+Disallow: /forgot-password
+
+# ── AI crawlers (GEO): explicitly allowed to read all public pages ──
+# Being crawlable by these bots is what gets StackShield cited by
+# ChatGPT, Claude, Perplexity, Gemini, and Google AI Overviews.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: meta-externalagent
+Allow: /
+Allow: /scan-instant
+Disallow: /api/
+Disallow: /billing
+Disallow: /settings
+Disallow: /scan$
+Disallow: /reset-password
+Disallow: /forgot-password
 
 Sitemap: https://stackshield.org/sitemap.xml

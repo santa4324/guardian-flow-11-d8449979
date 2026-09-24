@@ -8,6 +8,8 @@ StackShield is a safety net for apps built with vibe-coding tools like Lovable, 
 
 - [Home](/): Product overview and how StackShield works.
 - [Pricing](/pricing): Free, Starter, and Pro plans.
+- [Instant Security Scan](/scan-instant): Free no-login scan of any public URL for leaked keys, missing security headers, and misconfigurations.
+- [Receipt Gallery](/receipt-gallery): Redacted real-world examples of findings and approved fixes.
 - [About](/about): Our mission and the team behind StackShield.
 - [Guides](/guides): Practical security guides for vibe-coded apps.
 - [Contact](/contact): Reach the StackShield team.

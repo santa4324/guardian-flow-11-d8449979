@@ -94,8 +94,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@StackShield" },
       { name: "twitter:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
       { name: "twitter:description", content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/bd411dcc-86d5-4757-bd07-a6abce198292/id-preview-efcb8b3e--3fdb9af3-207a-4774-9372-fbabcf812f86.lovable.app-1783589813940.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/bd411dcc-86d5-4757-bd07-a6abce198292/id-preview-efcb8b3e--3fdb9af3-207a-4774-9372-fbabcf812f86.lovable.app-1783589813940.png" },
+      { property: "og:image", content: "https://stackshield.org/og-image.png" },
+      { property: "og:image:width", content: "1216" },
+      { property: "og:image:height", content: "640" },
+      { property: "og:image:alt", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      { name: "twitter:image", content: "https://stackshield.org/og-image.png" },
     ],
     links: [
       {

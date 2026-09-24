@@ -39,3 +39,6 @@ dist-ssr
 
 # Strix scan outputs
 strix_runs/
+
+# Local secrets (GSC service account JSON etc.)
+.secrets/

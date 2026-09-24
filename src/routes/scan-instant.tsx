@@ -20,11 +20,49 @@ import {
 export const Route = createFileRoute("/scan-instant")({
   head: () => ({
     meta: [
-      { title: "Instant Security Scan — StackShield" },
+      { title: "Free Instant Security Scan — Check Any URL in Seconds | StackShield" },
       {
         name: "description",
         content:
+          "Paste any URL and get a free instant security scan — no login required. Check for leaked API keys, missing security headers, exposed env vars, and misconfigurations in seconds.",
+      },
+      { property: "og:title", content: "Free Instant Security Scan — StackShield" },
+      {
+        property: "og:description",
+        content:
           "Paste any URL and get a free instant security scan. Check for leaked keys, missing headers, and misconfigurations — no login required.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://stackshield.org/scan-instant" },
+      { property: "og:site_name", content: "StackShield" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Free Instant Security Scan — StackShield" },
+      {
+        name: "twitter:description",
+        content:
+          "Check any URL for leaked keys, missing security headers, and misconfigurations — free, no login required.",
+      },
+    ],
+    links: [{ rel: "canonical", href: "https://stackshield.org/scan-instant" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          name: "StackShield Instant Security Scan",
+          url: "https://stackshield.org/scan-instant",
+          applicationCategory: "SecurityApplication",
+          operatingSystem: "Web",
+          description:
+            "Free instant security scan for any URL. Checks for leaked API keys, missing security headers, and common misconfigurations — no login required.",
+          offers: {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "USD",
+          },
+          publisher: { "@type": "Organization", name: "StackShield" },
+        }),
       },
     ],
   }),
