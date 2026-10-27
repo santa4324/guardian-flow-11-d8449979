@@ -85,9 +85,9 @@ async function consumeRateLimit(
     const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
     const expired = !row || now - windowStart >= windowMs;
 
-    if (expired) {
-      // The primary key serialises window creation: the loser of the race gets
-      // 23505 and retries into the update path below.
+    if (!row) {
+      // No window yet. The primary key serialises creation: the loser of the
+      // race gets 23505 and retries into the branches below.
       const { error: insertError } = await withDbDeadline(labels.write, () =>
         db.from("rate_limits").insert({
           user_id: key,
@@ -99,6 +99,31 @@ async function consumeRateLimit(
       );
       if (!insertError) return { ok: true, remaining: limit - 1 };
       if ((insertError as any).code !== "23505") throw new Error(insertError.message);
+      continue;
+    }
+
+    if (expired) {
+      // The row outlives its window, so an expired window has to be reset in
+      // place. Inserting here always collides with the primary key, which left
+      // the limiter looping and then failing open — i.e. permanently unlimited.
+      const { data: reset, error: resetError } = await withDbDeadline(labels.write, () =>
+        db
+          .from("rate_limits")
+          .update({
+            count: 1,
+            window_start: new Date(now).toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("user_id", key)
+          .eq("bucket", bucket)
+          .eq("window_start", row.window_start)
+          .select("count"),
+      );
+      if (resetError) throw new Error(resetError.message);
+      if (Array.isArray(reset) && reset.length > 0) {
+        return { ok: true, remaining: Math.max(0, limit - 1) };
+      }
+      // Another request reset the window first — re-read and adopt its count.
       continue;
     }
 
@@ -126,8 +151,22 @@ async function consumeRateLimit(
     // Another request incremented first — re-read and try again.
   }
 
-  // Could not converge after retries; fail open like the other limiter paths.
-  return { ok: true, remaining: limit };
+  // Every CAS attempt lost its race. Fall back to a last-writer-wins upsert so
+  // the counter still advances: returning ok without recording anything here is
+  // what silently disabled the limiter entirely.
+  await withDbDeadline(labels.write, () =>
+    db.from("rate_limits").upsert(
+      {
+        user_id: key,
+        bucket,
+        count: 1,
+        window_start: new Date(now).toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,bucket" },
+    ),
+  );
+  return { ok: true, remaining: Math.max(0, limit - 1) };
 }
 
 /**
