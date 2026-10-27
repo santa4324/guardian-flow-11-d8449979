@@ -52,124 +52,6 @@ async function withDbDeadline<T>(op: string, run: () => T | PromiseLike<T>): Pro
 }
 
 /**
- * Atomically consume one unit of a fixed window.
- *
- * A read-then-write pair (SELECT count, then UPSERT count+1) loses updates:
- * concurrent callers all read the same count and all write the same increment,
- * so the window never advances and the limit is never actually enforced. This
- * uses a compare-and-swap on `count`, with window creation serialised by the
- * (user_id, bucket) primary key, retrying when another request wins the race.
- */
-async function consumeRateLimit(
-  key: string,
-  bucket: string,
-  limit: number,
-  windowSeconds: number,
-  labels: { read: string; write: string },
-): Promise<RateResult> {
-  const db = await admin();
-  const now = Date.now();
-  const windowMs = windowSeconds * 1000;
-
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const { data: row, error: readError } = await withDbDeadline(labels.read, () =>
-      db
-        .from("rate_limits")
-        .select("window_start,count")
-        .eq("user_id", key)
-        .eq("bucket", bucket)
-        .maybeSingle(),
-    );
-    if (readError) throw new Error(readError.message);
-
-    const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
-    const expired = !row || now - windowStart >= windowMs;
-
-    if (!row) {
-      // No window yet. The primary key serialises creation: the loser of the
-      // race gets 23505 and retries into the branches below.
-      const { error: insertError } = await withDbDeadline(labels.write, () =>
-        db.from("rate_limits").insert({
-          user_id: key,
-          bucket,
-          count: 1,
-          window_start: new Date(now).toISOString(),
-          updated_at: new Date().toISOString(),
-        }),
-      );
-      if (!insertError) return { ok: true, remaining: limit - 1 };
-      if ((insertError as any).code !== "23505") throw new Error(insertError.message);
-      continue;
-    }
-
-    if (expired) {
-      // The row outlives its window, so an expired window has to be reset in
-      // place. Inserting here always collides with the primary key, which left
-      // the limiter looping and then failing open — i.e. permanently unlimited.
-      const { data: reset, error: resetError } = await withDbDeadline(labels.write, () =>
-        db
-          .from("rate_limits")
-          .update({
-            count: 1,
-            window_start: new Date(now).toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("user_id", key)
-          .eq("bucket", bucket)
-          .eq("window_start", row.window_start)
-          .select("count"),
-      );
-      if (resetError) throw new Error(resetError.message);
-      if (Array.isArray(reset) && reset.length > 0) {
-        return { ok: true, remaining: Math.max(0, limit - 1) };
-      }
-      // Another request reset the window first — re-read and adopt its count.
-      continue;
-    }
-
-    const currentCount = row?.count ?? 0;
-    if (currentCount >= limit) {
-      const retry = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
-      return { ok: false, retryAfterSeconds: retry, limit };
-    }
-
-    const next = currentCount + 1;
-    const { data: updated, error: writeError } = await withDbDeadline(labels.write, () =>
-      db
-        .from("rate_limits")
-        .update({ count: next, updated_at: new Date().toISOString() })
-        .eq("user_id", key)
-        .eq("bucket", bucket)
-        .eq("count", currentCount)
-        .eq("window_start", row?.window_start)
-        .select("count"),
-    );
-    if (writeError) throw new Error(writeError.message);
-    if (Array.isArray(updated) && updated.length > 0) {
-      return { ok: true, remaining: Math.max(0, limit - next) };
-    }
-    // Another request incremented first — re-read and try again.
-  }
-
-  // Every CAS attempt lost its race. Fall back to a last-writer-wins upsert so
-  // the counter still advances: returning ok without recording anything here is
-  // what silently disabled the limiter entirely.
-  await withDbDeadline(labels.write, () =>
-    db.from("rate_limits").upsert(
-      {
-        user_id: key,
-        bucket,
-        count: 1,
-        window_start: new Date(now).toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,bucket" },
-    ),
-  );
-  return { ok: true, remaining: Math.max(0, limit - 1) };
-}
-
-/**
  * Fixed-window rate limit. Returns ok:false once `limit` calls have been made
  * inside the current `windowSeconds` window.
  */
@@ -180,10 +62,43 @@ export async function checkRateLimit(
   windowSeconds: number,
 ): Promise<RateResult> {
   try {
-    return await consumeRateLimit(userId, bucket, limit, windowSeconds, {
-      read: "user limit read",
-      write: "user limit write",
-    });
+    const db = await admin();
+    const now = Date.now();
+    const { data: row, error: readError } = await withDbDeadline("user limit read", () =>
+      db
+        .from("rate_limits")
+        .select("window_start,count")
+        .eq("user_id", userId)
+        .eq("bucket", bucket)
+        .maybeSingle(),
+    );
+    if (readError) throw new Error(readError.message);
+
+    const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
+    const expired = !row || now - windowStart >= windowSeconds * 1000;
+    const count = expired ? 0 : (row?.count ?? 0);
+
+    if (count >= limit) {
+      const retry = Math.max(1, Math.ceil((windowStart + windowSeconds * 1000 - now) / 1000));
+      return { ok: false, retryAfterSeconds: retry, limit };
+    }
+
+    const { error: writeError } = await withDbDeadline("user limit write", () =>
+      db.from("rate_limits").upsert(
+        {
+          user_id: userId,
+          bucket,
+          count: count + 1,
+          window_start: new Date(expired ? now : windowStart).toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,bucket" },
+      ),
+    );
+    // If we cannot record the call we cannot enforce the limit — fail closed.
+    if (writeError) throw new Error(writeError.message);
+
+    return { ok: true, remaining: limit - (count + 1) };
   } catch (e) {
     // Fail open: if the rate limiter is unavailable, let the request through
     // rather than blocking all users. The limiter is a safety net, not a gate.
@@ -311,10 +226,42 @@ export async function checkIpRateLimit(
   windowSeconds: number,
 ): Promise<RateResult> {
   try {
-    return await consumeRateLimit(`ip:${ip}`, bucket, limit, windowSeconds, {
-      read: "ip limit read",
-      write: "ip limit write",
-    });
+    const db = await admin();
+    const now = Date.now();
+    const { data: row, error: readError } = await withDbDeadline("ip limit read", () =>
+      db
+        .from("rate_limits")
+        .select("window_start,count")
+        .eq("user_id", `ip:${ip}`)
+        .eq("bucket", bucket)
+        .maybeSingle(),
+    );
+    if (readError) throw new Error(readError.message);
+
+    const windowStart = row?.window_start ? new Date(row.window_start).getTime() : 0;
+    const expired = !row || now - windowStart >= windowSeconds * 1000;
+    const count = expired ? 0 : (row?.count ?? 0);
+
+    if (count >= limit) {
+      const retry = Math.max(1, Math.ceil((windowStart + windowSeconds * 1000 - now) / 1000));
+      return { ok: false, retryAfterSeconds: retry, limit };
+    }
+
+    const { error: writeError } = await withDbDeadline("ip limit write", () =>
+      db.from("rate_limits").upsert(
+        {
+          user_id: `ip:${ip}`,
+          bucket,
+          count: count + 1,
+          window_start: new Date(expired ? now : windowStart).toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,bucket" },
+      ),
+    );
+    if (writeError) throw new Error(writeError.message);
+
+    return { ok: true, remaining: limit - (count + 1) };
   } catch (e) {
     // Fail open: if the IP rate limiter is unavailable, let the request through.
     console.error("[rate-limit] IP check failed, allowing request through", e);
