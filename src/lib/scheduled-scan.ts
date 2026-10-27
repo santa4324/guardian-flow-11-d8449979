@@ -274,8 +274,14 @@ export async function runScheduledScans(options?: {
 
   logInfo({ event: "scheduled_scan.summary" }, { scanned, driftDetected, errors: errors.length });
 
-  // Purge scan results older than 30 days (data retention policy)
-  await purgeOldScanResults(supabaseAdmin);
+  // Purge scan results older than 30 days (data retention policy). Best-effort:
+  // a retention failure must not discard this run's summary after every scan
+  // already succeeded.
+  try {
+    await purgeOldScanResults(supabaseAdmin);
+  } catch (purgeErr) {
+    logWarn({ event: "scheduled_scan.purge_failed" }, { error: (purgeErr as Error).message });
+  }
 
   return { scanned, driftDetected, errors, details, dbProjectRef };
 }
@@ -352,6 +358,50 @@ async function isScanDue(
 }
 
 /**
+ * POST to Telegram with a hard timeout and one retry on network errors / 5xx.
+ * A single transient failure used to mean a permanently missed alert.
+ */
+async function postTelegramMessage(
+  token: string,
+  chatId: unknown,
+  message: string,
+  attempts = 2,
+): Promise<void> {
+  let lastErr: unknown;
+
+  for (let i = 0; i < attempts; i++) {
+    let response: Response;
+    try {
+      response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: message,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (fetchErr) {
+      // Network error or timeout — retryable.
+      lastErr = fetchErr;
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, 250));
+      continue;
+    }
+
+    if (response.ok) return;
+
+    const body = (await response.text()).slice(0, 200);
+    lastErr = new Error(`Telegram returned ${response.status}: ${body}`);
+    // 4xx means a bad chat id or a blocked bot — retrying cannot help.
+    if (response.status < 500) break;
+    if (i < attempts - 1) await new Promise((r) => setTimeout(r, 250));
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+}
+
+/**
  * Record that a scheduled scan just ran for a connection. Best-effort: a
  * failed update only means the next cron tick may re-run the scan.
  */
@@ -362,17 +412,27 @@ async function markScheduledScanRan(
   projectRef: string,
   now: Date,
 ): Promise<void> {
-  const { error } = await (supabaseAdmin as any)
-    .from("provider_oauth_connections")
-    .update({ last_scheduled_scan_at: now.toISOString() })
-    .eq("user_id", userId)
-    .eq("provider", provider)
-    .eq("project_ref", projectRef);
+  const write = () =>
+    (supabaseAdmin as any)
+      .from("provider_oauth_connections")
+      .update({ last_scheduled_scan_at: now.toISOString() })
+      .eq("user_id", userId)
+      .eq("provider", provider)
+      .eq("project_ref", projectRef);
+
+  let { error } = await write();
+  if (error) {
+    // A lost watermark makes the next cron tick re-run this scan, producing
+    // duplicate scan_results rows and duplicate alerts — so retry once.
+    await new Promise((r) => setTimeout(r, 250));
+    ({ error } = await write());
+  }
+
   if (error) {
     // Column may not exist yet (migration pending) — not fatal.
     logWarn(
       { event: "scheduled_scan.watermark_failed", userId },
-      { error: error.message, provider, projectRef },
+      { error: error.message, provider, projectRef, retried: true },
     );
   }
 }
@@ -424,21 +484,7 @@ async function sendFailureAlert(
     .join("\n");
 
   try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
-    });
-    if (!response.ok) {
-      throw new Error(
-        `Telegram returned ${response.status}: ${(await response.text()).slice(0, 200)}`,
-      );
-    }
+    await postTelegramMessage(token, chatId, message);
     logInfo(
       { event: "failure_alert.sent", userId, provider, projectRef },
       { chatId: `${String(chatId).slice(0, 3)}***` },
@@ -526,21 +572,7 @@ async function sendDriftAlert(
     .join("\n");
 
   try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
-    });
-    if (!response.ok) {
-      throw new Error(
-        `Telegram returned ${response.status}: ${(await response.text()).slice(0, 200)}`,
-      );
-    }
+    await postTelegramMessage(token, chatId, message);
     logInfo(
       { event: "drift_alert.sent", userId, provider, projectRef },
       { findingsCount: newFindings.length, chatId },

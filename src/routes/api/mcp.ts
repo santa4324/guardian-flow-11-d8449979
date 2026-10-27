@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { logInfo, logWarn } from "@/lib/observability";
+import { logInfo, logWarn, logError } from "@/lib/observability";
 import { BUILD_COMMIT, RUNTIME_SERVICE } from "@/lib/runtime-info";
 
 /**
@@ -33,85 +33,113 @@ export const Route = createFileRoute("/api/mcp")({
       POST: async ({ request }) => {
         const traceId = crypto.randomUUID();
 
-        // SECURITY (finding M3): per-IP rate limit. Key verification hits the
-        // database, so without a limit this endpoint is an online guessing
-        // surface. Fails open only if the limiter itself is unavailable.
-        {
-          const { getRequest } = await import("@tanstack/react-start/server");
-          const { checkIpRateLimit, extractClientIp, IP_API_LIMIT, IP_API_WINDOW_SECONDS } =
-            await import("@/lib/rate-limit.server");
-          const ip = extractClientIp(getRequest());
-          const rl = await checkIpRateLimit(ip, "ip:mcp", IP_API_LIMIT, IP_API_WINDOW_SECONDS);
-          if (!rl.ok) {
-            return new Response(
-              JSON.stringify({
-                jsonrpc: "2.0",
-                error: { code: -32000, message: "Too many requests. Please slow down." },
-                id: null,
-              }),
-              {
-                status: 429,
-                headers: {
-                  "Content-Type": "application/json",
-                  "Retry-After": String(rl.retryAfterSeconds),
+        // Declared outside the auth guard so the request handler below keeps
+        // access after the try block closes.
+        let userId = "";
+        let identity: any = null;
+
+        // Auth and rate limiting run before the main request try block below,
+        // so they need their own guard: a throw here (DB outage, failed dynamic
+        // import) used to escape uncaught and crash every MCP request.
+        try {
+          // SECURITY (finding M3): per-IP rate limit. Key verification hits the
+          // database, so without a limit this endpoint is an online guessing
+          // surface. Fails open only if the limiter itself is unavailable.
+          {
+            const { getRequest } = await import("@tanstack/react-start/server");
+            const { checkIpRateLimit, extractClientIp, IP_API_LIMIT, IP_API_WINDOW_SECONDS } =
+              await import("@/lib/rate-limit.server");
+            const ip = extractClientIp(getRequest());
+            const rl = await checkIpRateLimit(ip, "ip:mcp", IP_API_LIMIT, IP_API_WINDOW_SECONDS);
+            if (!rl.ok) {
+              return new Response(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  error: { code: -32000, message: "Too many requests. Please slow down." },
+                  id: null,
+                }),
+                {
+                  status: 429,
+                  headers: {
+                    "Content-Type": "application/json",
+                    "Retry-After": String(rl.retryAfterSeconds),
+                  },
                 },
+              );
+            }
+          }
+          // Some MCP clients strip custom headers, so accept the documented
+          // query form as a fallback. Never log the raw key.
+          const url = new URL(request.url);
+          const authHeader =
+            request.headers.get("Authorization") ?? request.headers.get("authorization");
+          const bearerKey = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+          const queryKey = url.searchParams.get("api_key")?.trim();
+          const rawKey = bearerKey || queryKey;
+          const authSource = bearerKey ? "bearer" : queryKey ? "query" : "none";
+          if (!bearerKey && queryKey) {
+            // Deprecated transport (finding M3): log so we can track which
+            // clients still rely on query-string keys before removing support.
+            logWarn(
+              { event: "mcp.auth.query_key_deprecated", endpoint: "/api/mcp" },
+              {
+                note: "api_key in query string leaks into logs/proxies — migrate to Authorization: Bearer",
               },
             );
           }
-        }
-        // Some MCP clients strip custom headers, so accept the documented
-        // query form as a fallback. Never log the raw key.
-        const url = new URL(request.url);
-        const authHeader =
-          request.headers.get("Authorization") ?? request.headers.get("authorization");
-        const bearerKey = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-        const queryKey = url.searchParams.get("api_key")?.trim();
-        const rawKey = bearerKey || queryKey;
-        const authSource = bearerKey ? "bearer" : queryKey ? "query" : "none";
-        if (!bearerKey && queryKey) {
-          // Deprecated transport (finding M3): log so we can track which
-          // clients still rely on query-string keys before removing support.
-          logWarn(
-            { event: "mcp.auth.query_key_deprecated", endpoint: "/api/mcp" },
+
+          if (!rawKey) {
+            logWarn({
+              event: "mcp.auth.failed",
+              authSource,
+              reason: "missing_api_key",
+              keyLength: 0,
+            });
+            return unauthorizedResponse("Missing API key");
+          }
+
+          const { verifyApiKeyIdentity } = await import("@/lib/mcp-api-key.functions");
+          identity = await verifyApiKeyIdentity(rawKey);
+          userId = identity?.userId ?? "";
+          if (!identity) {
+            logWarn({
+              event: "mcp.auth.failed",
+              authSource,
+              reason: "key_not_found_or_expired",
+              keyLength: rawKey.length,
+              keyFormat: rawKey.startsWith("ss_") ? "stackshield" : "unknown",
+            });
+            return unauthorizedResponse("Invalid API key");
+          }
+
+          logInfo(
             {
-              note: "api_key in query string leaks into logs/proxies — migrate to Authorization: Bearer",
+              event: "mcp.request.authenticated",
+              endpoint: "/api/mcp",
+              requestId: traceId,
+              userId,
+            },
+            {
+              keyPrefix: identity.keyPrefix,
+              keyId: identity.keyId,
+              deploymentCommit: BUILD_COMMIT,
+              runtimeService: RUNTIME_SERVICE,
             },
           );
+        } catch (authErr) {
+          logError(
+            { event: "mcp.request.pre_auth_failed", endpoint: "/api/mcp", requestId: traceId },
+            authErr,
+          );
+          return new Response(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              error: { code: -32603, message: "Internal error" },
+              id: null,
+            }),
+            { status: 500, headers: { "Content-Type": "application/json" } },
+          );
         }
-
-        if (!rawKey) {
-          logWarn({
-            event: "mcp.auth.failed",
-            authSource,
-            reason: "missing_api_key",
-            keyLength: 0,
-          });
-          return unauthorizedResponse("Missing API key");
-        }
-
-        const { verifyApiKeyIdentity } = await import("@/lib/mcp-api-key.functions");
-        const identity = await verifyApiKeyIdentity(rawKey);
-        const userId = identity?.userId ?? "";
-        if (!identity) {
-          logWarn({
-            event: "mcp.auth.failed",
-            authSource,
-            reason: "key_not_found_or_expired",
-            keyLength: rawKey.length,
-            keyFormat: rawKey.startsWith("ss_") ? "stackshield" : "unknown",
-          });
-          return unauthorizedResponse("Invalid API key");
-        }
-
-        logInfo(
-          { event: "mcp.request.authenticated", endpoint: "/api/mcp", requestId: traceId, userId },
-          {
-            keyPrefix: identity.keyPrefix,
-            keyId: identity.keyId,
-            deploymentCommit: BUILD_COMMIT,
-            runtimeService: RUNTIME_SERVICE,
-          },
-        );
 
         let body: any;
         try {
@@ -340,13 +368,24 @@ async function handleScan(userId: string, args: any, id: number) {
   const markedFindings = markNewFindings(findings, newFindings);
   const summary = severitySummary(findings);
 
-  await (supabaseAdmin as any).from("scan_results").insert({
-    user_id: userId,
-    provider,
-    project_ref,
-    findings: markedFindings,
-    severity_summary: summary,
-  });
+  // Persisting the history row is best-effort: the caller already has the
+  // findings, so a transient write failure must not turn a successful scan
+  // into an "Internal error" response.
+  try {
+    const { error: persistError } = await (supabaseAdmin as any).from("scan_results").insert({
+      user_id: userId,
+      provider,
+      project_ref,
+      findings: markedFindings,
+      severity_summary: summary,
+    });
+    if (persistError) throw new Error(persistError.message);
+  } catch (persistErr) {
+    logWarn(
+      { event: "mcp.scan.persist_failed", userId, provider, project_ref },
+      { error: (persistErr as Error).message },
+    );
+  }
 
   logInfo(
     { event: "mcp.scan", userId, provider, project_ref },

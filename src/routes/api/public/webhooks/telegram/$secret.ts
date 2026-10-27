@@ -153,8 +153,14 @@ export const Route = createFileRoute("/api/public/webhooks/telegram/$secret")({
               "✅ Disconnected. You'll no longer receive drift alerts.\n\n" +
                 "Send /start <code> with a fresh dashboard code to reconnect anytime.",
             );
-          } catch {
-            // Best effort
+          } catch (disconnectErr) {
+            // Never swallow silently: the caller must not be left believing they
+            // were disconnected while their chat_id is still linked.
+            logWarn({ event: "telegram.webhook.disconnect_failed" }, disconnectErr as any);
+            await sendTelegramMessage(
+              chatId,
+              "⚠️ Couldn't disconnect your account. Please try again in a moment.",
+            );
           }
           return new Response("ok");
         }
@@ -171,7 +177,7 @@ async function sendTelegramMessage(chatId: number, text: string): Promise<void> 
   if (!token) return;
 
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -179,7 +185,13 @@ async function sendTelegramMessage(chatId: number, text: string): Promise<void> 
         text,
         parse_mode: "HTML",
       }),
+      // Without a timeout, an unresponsive Telegram hangs the webhook handler
+      // until the platform kills the request.
+      signal: AbortSignal.timeout(10_000),
     });
+    if (!response.ok) {
+      console.warn("[telegram] sendMessage returned HTTP", response.status);
+    }
   } catch (e) {
     console.warn("[telegram] Failed to send message:", e);
   }

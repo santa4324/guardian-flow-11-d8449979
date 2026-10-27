@@ -18,10 +18,16 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
         // production webhooks with the production secret.
         const secrets: string[] = [];
         if (process.env.POLAR_WEBHOOK_SECRET) secrets.push(process.env.POLAR_WEBHOOK_SECRET);
-        if (process.env.POLAR_WEBHOOK_SECRET_SANDBOX) secrets.push(process.env.POLAR_WEBHOOK_SECRET_SANDBOX);
+        if (process.env.POLAR_WEBHOOK_SECRET_SANDBOX)
+          secrets.push(process.env.POLAR_WEBHOOK_SECRET_SANDBOX);
         if (secrets.length === 0) {
-          logError({ event: "polar.webhook.missing_secret" }, new Error("POLAR_WEBHOOK_SECRET not configured"));
-          sendTelegramAlert(`🚨 <b>Webhook not configured</b>\nPOLAR_WEBHOOK_SECRET is not set`);
+          logError(
+            { event: "polar.webhook.missing_secret" },
+            new Error("POLAR_WEBHOOK_SECRET not configured"),
+          );
+          await sendTelegramAlert(
+            `🚨 <b>Webhook not configured</b>\nPOLAR_WEBHOOK_SECRET is not set`,
+          );
           return new Response("Server not configured", { status: 500 });
         }
 
@@ -68,8 +74,13 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
           }
         }
         if (!verified) {
-          logError({ event: "polar.webhook.sig_invalid" }, new Error(`No secret matched (tried ${secrets.length} secret(s))`));
-          sendTelegramAlert(`🚨 <b>Webhook auth failed</b>\nInvalid signature — ${secrets.length} secret(s) tried`);
+          logError(
+            { event: "polar.webhook.sig_invalid" },
+            new Error(`No secret matched (tried ${secrets.length} secret(s))`),
+          );
+          await sendTelegramAlert(
+            `🚨 <b>Webhook auth failed</b>\nInvalid signature — ${secrets.length} secret(s) tried`,
+          );
           return new Response("Invalid signature", { status: 401 });
         }
 
@@ -113,10 +124,13 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
           "a927e7c5-5ab8-41a7-bd3d-624b812e7593": "pro",
         };
         // Env vars override defaults (for when products are recreated)
-        if (process.env.POLAR_PRODUCT_STARTER) productPlanMap[process.env.POLAR_PRODUCT_STARTER] = "starter";
+        if (process.env.POLAR_PRODUCT_STARTER)
+          productPlanMap[process.env.POLAR_PRODUCT_STARTER] = "starter";
         if (process.env.POLAR_PRODUCT_PRO) productPlanMap[process.env.POLAR_PRODUCT_PRO] = "pro";
-        if (process.env.POLAR_PRODUCT_STARTER_SANDBOX) productPlanMap[process.env.POLAR_PRODUCT_STARTER_SANDBOX] = "starter";
-        if (process.env.POLAR_PRODUCT_PRO_SANDBOX) productPlanMap[process.env.POLAR_PRODUCT_PRO_SANDBOX] = "pro";
+        if (process.env.POLAR_PRODUCT_STARTER_SANDBOX)
+          productPlanMap[process.env.POLAR_PRODUCT_STARTER_SANDBOX] = "starter";
+        if (process.env.POLAR_PRODUCT_PRO_SANDBOX)
+          productPlanMap[process.env.POLAR_PRODUCT_PRO_SANDBOX] = "pro";
 
         const planFromProduct = (productId?: string | null): "free" | "starter" | "pro" => {
           if (!productId) return "free";
@@ -132,7 +146,9 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
             case "subscription.active":
             case "subscription.uncanceled": {
               let userId: string | undefined =
-                data?.metadata?.user_id ?? data?.customer?.external_id ?? data?.custom_field_data?.user_id;
+                data?.metadata?.user_id ??
+                data?.customer?.external_id ??
+                data?.custom_field_data?.user_id;
               if (!userId) {
                 logWarn({ event: "polar.webhook.no_user_id", type, dataId: data?.id });
                 return new Response("ok");
@@ -190,7 +206,9 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
               if (!userId) return new Response("ok");
 
               const revoked = type === "subscription.revoked";
-              const plan = revoked ? "free" : planFromProduct(data?.product_id ?? data?.product?.id);
+              const plan = revoked
+                ? "free"
+                : planFromProduct(data?.product_id ?? data?.product?.id);
               await supabaseAdmin.from("subscriptions").upsert({
                 user_id: userId,
                 plan,
@@ -220,15 +238,31 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
           }
         } catch (err) {
           logError({ event: "polar.webhook.handler_error", type }, err);
-          // Send alert on processing errors
-          sendTelegramAlert(`🚨 <b>Webhook error</b>\nEvent: ${type}\nError: ${String(err)}`);
-          // Still 200 so Polar doesn't hammer us; we've logged for debugging.
+          await sendTelegramAlert(`🚨 <b>Webhook error</b>\nEvent: ${type}\nError: ${String(err)}`);
+          // Release the idempotency claim so Polar's retry can actually reprocess
+          // this event. Leaving it in place made the retry hit the 23505 branch
+          // above and ack as a "duplicate", permanently losing the state change.
+          try {
+            await supabaseAdmin
+              .from("webhook_events")
+              .delete()
+              .eq("provider", "polar")
+              .eq("event_id", webhookId);
+          } catch (releaseErr) {
+            logWarn(
+              { event: "polar.webhook.idempotency_release_failed", webhookId, type },
+              { error: (releaseErr as Error).message },
+            );
+          }
+          // Non-2xx so Polar retries with backoff. A 200 here told Polar the
+          // event was delivered, so transient DB failures dropped it silently.
+          return new Response("Processing failed", { status: 500 });
         }
 
         // Send Telegram alert for subscription events
         try {
           const alertMsg = formatSubscriptionAlert(type, data);
-          if (alertMsg) sendTelegramAlert(alertMsg);
+          if (alertMsg) await sendTelegramAlert(alertMsg);
         } catch {
           // Never let alert failure break the handler
         }
