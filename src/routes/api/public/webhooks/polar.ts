@@ -154,30 +154,33 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
             case "subscription.updated":
             case "subscription.active":
             case "subscription.uncanceled": {
-              let userId: string | undefined =
-                data?.metadata?.user_id ??
-                data?.customer?.external_id ??
-                data?.custom_field_data?.user_id;
+              // SECURITY: bind the subscription to the account that started this
+              // purchase. Checkout metadata is written by our own server at checkout
+              // creation (polarCreateCheckout sets metadata.user_id to the
+              // authenticated user) and the payload is HMAC-verified above, so it is
+              // authoritative.
+              //
+              // Do NOT prefer customer.external_id: Polar deduplicates customers by
+              // email and reuses the existing record, so a returning email can carry
+              // an external_id from an older/other account. Following it grants the
+              // plan to the wrong user — or, if that id no longer exists, makes the
+              // subscriptions upsert fail its FK and the paying account stays free.
+              const metadataUserId: string | undefined =
+                data?.metadata?.user_id ?? data?.custom_field_data?.user_id;
+              const boundUserId: string | undefined = data?.customer?.external_id;
+              const userId: string | undefined = metadataUserId ?? boundUserId;
               if (!userId) {
                 logWarn({ event: "polar.webhook.no_user_id", type, dataId: data?.id });
                 return new Response("ok");
               }
-              // SECURITY: bind the subscription to the account that actually paid.
-              // external_customer_id is set by our own checkout creation
-              // (polarCreateCheckout passes external_customer_id = userId) and the
-              // payload is HMAC-verified above, so it cannot be forged. If checkout
-              // metadata disagrees with the bound customer (e.g. a re-used checkout
-              // link), follow the customer binding — never the metadata.
-              const boundUserId: string | undefined = data?.customer?.external_id;
-              if (boundUserId && boundUserId !== userId) {
+              if (metadataUserId && boundUserId && metadataUserId !== boundUserId) {
                 logWarn(
                   { event: "polar.webhook.user_mismatch", type, dataId: data?.id },
                   {
-                    claimedUserId: `${String(userId).slice(0, 4)}***`,
-                    boundUserId: `${String(boundUserId).slice(0, 4)}***`,
+                    grantedUserId: `${String(metadataUserId).slice(0, 4)}***`,
+                    staleCustomerExternalId: `${String(boundUserId).slice(0, 4)}***`,
                   },
                 );
-                userId = boundUserId;
               }
               const productId: string | undefined = data?.product_id ?? data?.product?.id;
               const status = String(data?.status ?? "active").toLowerCase();
