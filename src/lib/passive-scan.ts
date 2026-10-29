@@ -271,6 +271,22 @@ export function extractEndpoints(text: string): string[] {
 const SUPABASE_URL_RE = /https:\/\/([a-z0-9-]+)\.supabase\.co/gi;
 const FIREBASE_URL_RE = /https:\/\/([a-z0-9-]+)(?:-default-rtdb)?\.firebase(?:io|app)\.com/gi;
 
+/**
+ * Preview/editor hosts that are public only after the app is published. Naming
+ * them lets the failure message tell a beginner what to do instead of "make it
+ * publicly accessible", which is not actionable on a hosted builder.
+ */
+export function isPreviewHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host.startsWith("id-preview--") ||
+    host === "lovableproject.com" ||
+    host.endsWith(".lovableproject.com") ||
+    host === "replit.dev" ||
+    host.endsWith(".replit.dev")
+  );
+}
+
 /** Text a visitor would actually see, with markup and scripts removed. */
 function visibleText(html: string): string {
   return html
@@ -438,12 +454,15 @@ export async function runPassiveScan(
 
   if (crossDomain || loginWall) {
     const finalPath = new URL(page.finalUrl).pathname;
+    const previewHint = isPreviewHost(submittedHost)
+      ? " This looks like an unpublished preview link: publish the app, then scan the published URL or your custom domain."
+      : "";
     return {
       ok: true,
       url: page.finalUrl,
       level: "notPerformed",
       levelLabel: LEVEL_LABELS.notPerformed,
-      message: `The URL you submitted ${crossDomain ? `redirected to ${finalHost}` : `led to a login page at ${finalHost}${finalPath === "/" ? "" : finalPath}`}, so your page could not be scanned. If your site requires a login or has deployment protection enabled, make it publicly accessible or verify ownership to scan it.`,
+      message: `The URL you submitted ${crossDomain ? `redirected to ${finalHost}` : `led to a login page at ${finalHost}${finalPath === "/" ? "" : finalPath}`}, so your page could not be scanned. If your site requires a login or has deployment protection enabled, make it publicly accessible or verify ownership to scan it.${previewHint}`,
       summaryLine: "",
       summary: { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
       findings: [],

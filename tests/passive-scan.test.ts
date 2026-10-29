@@ -725,6 +725,71 @@ test("a long marketing page that mentions signing in is still scanned", async ()
   assert.notEqual(res.level, "notPerformed");
 });
 
+test("app-builder subdomains are scanned like any other public site", async () => {
+  const hosts = [
+    "my-app.lovable.app",
+    "abc123.lovableproject.com",
+    "mysite.bolt.host",
+    "mysite.replit.app",
+    "mysite.replit.dev",
+    "mysite.base44.app",
+    "my-app.vercel.app",
+    "my-app.netlify.app",
+    "my-app.pages.dev",
+  ];
+
+  for (const host of hosts) {
+    const routes: Record<string, Fixture> = {
+      [`https://${host}/`]: {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        body: `<!doctype html><html><body>${host}</body></html>`,
+      },
+      [`https://${host}/.env`]: {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        body: HTML_SHELL,
+      },
+      [`https://${host}/.git/HEAD`]: { status: 404, body: "" },
+      [`http://${host}/`]: { status: 301, headers: { location: `https://${host}/` } },
+    };
+
+    const { res } = await scan(routes, `https://${host}/`);
+    assert.ok(res.ok, host);
+    assert.notEqual(res.level, "notPerformed", `${host} was refused`);
+    assert.equal(res.level, "none", `${host}: ${JSON.stringify(res.findings)}`);
+    assert.ok(res.levelLabel.startsWith("No issues found in passive checks"), host);
+
+    const headerFindings = res.findings.filter((f) => f.category === "header");
+    assert.ok(headerFindings.length >= 4, `${host} reported no header checks`);
+    for (const f of headerFindings) {
+      assert.equal(f.severity, "info", `${host} ${f.ruleId} was not platform-managed`);
+    }
+  }
+});
+
+test("an unpublished Lovable preview link gets an actionable message", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://id-preview--abc123.lovable.app/": {
+      status: 302,
+      headers: { location: "https://lovable.dev/login" },
+    },
+    "https://lovable.dev/login": {
+      status: 200,
+      headers: { "content-type": "text/html" },
+      body: "<!doctype html><html><body><p>Sign in to Lovable</p></body></html>",
+    },
+  };
+
+  const { res } = await scan(routes, "https://id-preview--abc123.lovable.app/");
+  assert.ok(res.ok);
+  assert.equal(res.level, "notPerformed");
+  assert.match(res.message ?? "", /preview link/i);
+  assert.match(res.message ?? "", /publish/i);
+  assert.match(res.message ?? "", /custom domain/i);
+  assert.equal(res.badge, null);
+});
+
 test("same-domain redirects (http -> https, www -> apex) are scanned normally", async () => {
   const routes: Record<string, Fixture> = {
     "https://www.shop.example/": {

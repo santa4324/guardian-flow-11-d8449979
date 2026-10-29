@@ -352,9 +352,21 @@ export function findSecretFindings(html: string): DraftFinding[] {
 /*  Security headers                                                          */
 /* -------------------------------------------------------------------------- */
 
-/** Hosts where the platform, not the customer, controls response headers. */
+/**
+ * Hosts where the platform, not the customer, controls response headers.
+ *
+ * App-builder subdomains belong here too: most people shipping with these tools
+ * never attach a custom domain, so their only site is `<name>.lovable.app` (or
+ * the Bolt/Replit/Base44 equivalents) and reporting a missing HSTS as a
+ * *high-severity* problem on a host they cannot configure would be noise.
+ */
 export const PLATFORM_HOST_SUFFIXES = [
   ".lovable.app",
+  ".lovableproject.com",
+  ".bolt.host",
+  ".replit.app",
+  ".replit.dev",
+  ".base44.app",
   ".vercel.app",
   ".netlify.app",
   ".pages.dev",
