@@ -283,7 +283,9 @@ export function isPreviewHost(hostname: string): boolean {
     host === "lovableproject.com" ||
     host.endsWith(".lovableproject.com") ||
     host === "replit.dev" ||
-    host.endsWith(".replit.dev")
+    host.endsWith(".replit.dev") ||
+    host === "base44.app" ||
+    host.endsWith(".base44.app")
   );
 }
 
