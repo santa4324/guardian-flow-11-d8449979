@@ -46,39 +46,49 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
           return new Response("Missing signature headers", { status: 400 });
         }
 
-        // Standard Webhooks: signature is over `${id}.${timestamp}.${payload}`, HMAC'd
-        // with the base64-decoded secret. The `standardwebhooks` package strips the
-        // `whsec_` prefix and decodes the remainder itself. Try each configured secret
-        // until one verifies so the endpoint can accept both sandbox and production
-        // deliveries.
+        // Polar changed its signing scheme on 2026-09-08 (see Polar docs,
+        // "Handle & monitor webhook deliveries"):
+        //   - secret generated on/after that instant → Standard Webhooks, HMAC key is
+        //     the base64-decoded secret body;
+        //   - secret generated before it → legacy Polar HMAC, HMAC key is the UTF-8
+        //     bytes of the *full* `whsec_...` string.
+        // The signature header gives no hint which scheme was used, so try both per
+        // secret — exactly what Polar's own SDKs do. Skipping the legacy key made every
+        // delivery from an older endpoint fail with 401 no matter which secret was set.
         const { Webhook } = await import("standardwebhooks");
         let verified = false;
         const failures: string[] = [];
         for (const secret of secrets) {
-          const candidate = secret.replace(/^whsec_/, "");
-          try {
-            const wh = new Webhook(candidate);
-            wh.verify(raw, {
-              "webhook-id": webhookId,
-              "webhook-timestamp": webhookTimestamp,
-              "webhook-signature": webhookSignature,
-            });
-            verified = true;
-            break;
-          } catch (err) {
-            // Keep the *reason* (never the secret) so a 401 can be diagnosed from
-            // logs: "incorrect characters" means a malformed secret, "No matching
-            // signature found" means the secret belongs to a different endpoint.
-            failures.push((err as Error)?.message ?? "unknown");
+          const attempts: Array<() => InstanceType<typeof Webhook>> = [
+            () => new Webhook(secret.replace(/^whsec_/, "")), // Standard Webhooks
+            () => new Webhook(secret, { format: "raw" }), // legacy Polar HMAC
+          ];
+          for (const makeWebhook of attempts) {
+            try {
+              makeWebhook().verify(raw, {
+                "webhook-id": webhookId,
+                "webhook-timestamp": webhookTimestamp,
+                "webhook-signature": webhookSignature,
+              });
+              verified = true;
+              break;
+            } catch (err) {
+              // Keep the *reason* (never the secret) so a 401 can be diagnosed from
+              // logs: "incorrect characters" means a malformed secret, "No matching
+              // signature found" means neither key derivation matched this delivery.
+              failures.push((err as Error)?.message ?? "unknown");
+            }
           }
+          if (verified) break;
         }
         if (!verified) {
+          const reasons = [...new Set(failures)];
           logError(
-            { event: "polar.webhook.sig_invalid", triedCount: secrets.length, failures },
+            { event: "polar.webhook.sig_invalid", triedCount: secrets.length, reasons },
             new Error(`No secret matched (tried ${secrets.length} secret(s))`),
           );
           await sendTelegramAlert(
-            `🚨 <b>Webhook auth failed</b>\nInvalid signature — ${secrets.length} secret(s) tried\nReasons: ${failures.join(" | ")}`,
+            `🚨 <b>Webhook auth failed</b>\nInvalid signature — ${secrets.length} secret(s) × 2 signing schemes tried\nReasons: ${[...new Set(failures)].join(" | ")}`,
           );
           return new Response("Invalid signature", { status: 401 });
         }
