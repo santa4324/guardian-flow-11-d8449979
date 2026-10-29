@@ -275,14 +275,17 @@ const SECRET_SIGNATURES: Array<{
     severity: "low",
     confidence: "low",
   },
-  // Name-anchored assignments: a real key in a real assignment, but we cannot
-  // confirm the value is live, so it never becomes critical on its own.
+  // A named api-key field proves a client-side key exists, not that it is a
+  // secret. Publishable keys live in exactly this shape (PostHog `phc_`, Mapbox
+  // `pk_`, partner keys), so this is informational: an assignment we cannot
+  // verify must never turn into "Issues found" for a site that shipped a public
+  // key on purpose. Real secrets are caught above by their provider format.
   {
-    name: "Hardcoded API Key",
+    name: "Client-side API key",
     ruleId: "secret.api_key_assignment",
-    re: /(?:api[_-]?key|apikey)\s*[:=]\s*["'][A-Za-z0-9_-]{20,}["']/gi,
-    severity: "high",
-    confidence: "medium",
+    re: /(?:api[_-]?key|apikey)\s*[:=]\s*["']([A-Za-z0-9_-]{20,})["']/gi,
+    severity: "info",
+    confidence: "high",
   },
   {
     name: "Hardcoded Password",
@@ -313,10 +316,17 @@ export function findSecretFindings(html: string): DraftFinding[] {
 
   // 2) Known provider formats.
   for (const sig of SECRET_SIGNATURES) {
+    const isAssignment = sig.ruleId === "secret.api_key_assignment";
     const re = new RegExp(sig.re.source, sig.re.flags);
     for (const m of html.matchAll(re)) {
       const index = m.index ?? 0;
       if (insideSpans(index, m[0].length, ignored)) continue;
+
+      // Do not add a second, weaker claim about a value a stronger rule already
+      // reported (or about a JWT that was classified).
+      const value = isAssignment ? m[1] : undefined;
+      if (value && (seen.has(`sig:${value}`) || seen.has(`jwt:${value}`))) continue;
+
       const key = `sig:${m[0]}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -325,8 +335,12 @@ export function findSecretFindings(html: string): DraftFinding[] {
         confidence: sig.confidence,
         category: "secret",
         ruleId: sig.ruleId,
-        message: `${sig.name} found in page source`,
-        detail: `Matched the ${sig.name} format (value ${redactSecret(m[0])}).`,
+        message: isAssignment
+          ? "Client-side API key in a public file — confirm it is publishable"
+          : `${sig.name} found in page source`,
+        detail: isAssignment
+          ? `An apiKey field holds ${redactSecret(value ?? m[0])}. If this is a publishable key this is expected; confirm it is not a secret key.`
+          : `Matched the ${sig.name} format (value ${redactSecret(m[0])}).`,
       });
     }
   }

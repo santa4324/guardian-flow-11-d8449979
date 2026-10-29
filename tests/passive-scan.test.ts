@@ -1001,6 +1001,86 @@ test("endpoints keep clearly delimited URLs and drop truncated guesses", async (
 /*  Regression — planted-secrets fixture                                      */
 /* -------------------------------------------------------------------------- */
 
+test("publishable client keys are informational, not findings", async () => {
+  const posthog = `phc_${"A".repeat(32)}`;
+  const mapbox = `pk_${"B".repeat(40)}`;
+  const body = [
+    `const analytics = { apiKey: "${posthog}" };`,
+    `const maps = { apiKey: "${mapbox}" };`,
+  ].join("\n");
+
+  const { res } = await scan(
+    withScripts(["/assets/app.js"], { "https://shop.example/assets/app.js": { body } }),
+  );
+  assert.ok(res.ok);
+
+  const keys = res.findings.filter((f) => f.ruleId === "secret.api_key_assignment");
+  assert.equal(keys.length, 2, JSON.stringify(res.findings.map((f) => f.ruleId)));
+  for (const f of keys) {
+    assert.equal(f.severity, "info");
+    assert.match(f.message, /publishable/i);
+  }
+  assert.equal(res.level, "none");
+  assert.ok(!allFindingsText(res).includes(posthog));
+  assert.ok(!allFindingsText(res).includes(mapbox));
+});
+
+test("a real provider key in an apiKey assignment stays critical and is reported once", async () => {
+  const body = `const stripe = { apiKey: "${FAKE_STRIPE}" };`;
+  const { res } = await scan(
+    withScripts(["/assets/app.js"], { "https://shop.example/assets/app.js": { body } }),
+  );
+  assert.ok(res.ok);
+
+  const stripe = res.findings.filter((f) => f.ruleId === "secret.stripe_live_key");
+  assert.equal(stripe.length, 1);
+  assert.equal(stripe[0].severity, "critical");
+  assert.ok(
+    !res.findings.some((f) => f.ruleId === "secret.api_key_assignment"),
+    "the weaker assignment claim duplicated a verified finding",
+  );
+  assert.equal(res.level, "issues");
+});
+
+test("a typical Lovable app yields info only and never a plain no-issues headline", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://app.lovable.app/": {
+      headers: { "content-type": "text/html", server: "cloudflare" },
+      body: `<!doctype html><html><head><script src="/assets/index-abc.js"></script></head>
+        <body><div id="root">app</div></body></html>`,
+    },
+    "https://app.lovable.app/assets/index-abc.js": {
+      body: [
+        `const url = "https://abcdefghijklmnopqrst.supabase.co";`,
+        `const supabaseKey = "${ANON_JWT}";`,
+        `const posthog = { apiKey: "phc_${"A".repeat(32)}" };`,
+      ].join("\n"),
+    },
+    "https://app.lovable.app/.env": {
+      status: 200,
+      headers: { "content-type": "text/html" },
+      body: HTML_SHELL,
+    },
+    "https://app.lovable.app/.git/HEAD": { status: 404, body: "" },
+    "http://app.lovable.app/": { status: 301, headers: { location: "https://app.lovable.app/" } },
+  };
+
+  const { res } = await scan(routes, "https://app.lovable.app/");
+  assert.ok(res.ok);
+
+  assert.equal(res.level, "none");
+  assert.equal(res.levelLabel, "No issues found in passive checks. Database rules not verified.");
+  assert.equal(res.badge, null);
+  assert.ok(
+    res.findings.every((f) => f.severity === "info"),
+    JSON.stringify(res.findings.map((f) => `${f.severity}:${f.ruleId}`)),
+  );
+
+  const headers = res.findings.filter((f) => f.category === "header");
+  assert.ok(headers.length > 0);
+  for (const f of headers) assert.match(f.detail, /platform/);
+});
+
 test("regression: planted secrets in a bundle still produce the expected result", async () => {
   const bundle = [
     `const stripe = "${FAKE_STRIPE}";`,
