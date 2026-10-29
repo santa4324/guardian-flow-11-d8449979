@@ -31,6 +31,12 @@ import {
 /*  Limits                                                                    */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Temporary comment to trigger deployment after Polar env vars were configured in Cloudflare.
+ * Secrets (POLAR_PRODUCT_STARTER, POLAR_PRODUCT_PRO, POLAR_ENV) are now set in the Cloudflare dashboard,
+ * and this comment change will force a new build to snapshot them at runtime.
+ */
+
 export const MAX_SCRIPTS = 15;
 export const MAX_SCRIPT_BYTES = 2 * 1024 * 1024; // 2 MB per bundle
 export const MAX_TOTAL_SCRIPT_BYTES = 10 * 1024 * 1024; // 10 MB of bundles
