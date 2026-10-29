@@ -4,22 +4,30 @@ import { sendTelegramAlert, formatSubscriptionAlert } from "@/lib/telegram";
 
 // Polar sends Standard Webhooks headers (webhook-id, webhook-timestamp, webhook-signature).
 // We verify with POLAR_WEBHOOK_SECRET, then upsert subscription state in our DB.
+//
+// Ops note: Cloudflare Pages snapshots secrets at build time. After changing
+// POLAR_WEBHOOK_SECRET with `wrangler pages secret put` (or the dashboard), redeploy
+// before resending deliveries from Polar — otherwise the running build keeps using
+// the previous secret and every delivery still answers 401.
 export const Route = createFileRoute("/api/public/webhooks/polar")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const raw = await request.text();
-        // Checkout is forced to Polar production (see polar.server.ts::polarIsSandbox).
-        // Verify webhooks with the production signing secret to match; fall back to the
-        // sandbox secret only if the production one isn't configured.
-        // Collect all available secrets — try each until one verifies.
-        // POLAR_WEBHOOK_SECRET is the production secret; POLAR_WEBHOOK_SECRET_SANDBOX
-        // is the sandbox secret. Sandbox webhooks are signed with the sandbox secret,
-        // production webhooks with the production secret.
-        const secrets: string[] = [];
-        if (process.env.POLAR_WEBHOOK_SECRET) secrets.push(process.env.POLAR_WEBHOOK_SECRET);
-        if (process.env.POLAR_WEBHOOK_SECRET_SANDBOX)
-          secrets.push(process.env.POLAR_WEBHOOK_SECRET_SANDBOX);
+        // Try the production and sandbox signing secrets, since the same endpoint can
+        // receive deliveries from either Polar environment.
+        // Secrets pasted through `wrangler pages secret put` or the Cloudflare
+        // dashboard routinely arrive with a trailing newline (echo | wrangler) or
+        // wrapping quotes (copied from .env). Either one breaks base64 decoding,
+        // which surfaces as a 401 on *every* delivery with no useful log. Normalize
+        // before use — whitespace/quotes are never part of a Polar secret.
+        const secrets: string[] = [
+          process.env.POLAR_WEBHOOK_SECRET,
+          process.env.POLAR_WEBHOOK_SECRET_SANDBOX,
+        ]
+          .filter((s): s is string => typeof s === "string" && s.length > 0)
+          .map((s) => s.trim().replace(/^["']/, "").replace(/["']$/, "").trim())
+          .filter((s) => s.length > 0);
         if (secrets.length === 0) {
           logError(
             { event: "polar.webhook.missing_secret" },
@@ -38,48 +46,39 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
           return new Response("Missing signature headers", { status: 400 });
         }
 
-        // Standard Webhooks: signature is over `${id}.${timestamp}.${payload}` with the
-        // base64-decoded secret. The `standardwebhooks` package expects the plain secret
-        // to be base64-encoded before it decodes internally. Try each secret until one
-        // verifies — this lets the same endpoint accept both sandbox and production webhooks.
+        // Standard Webhooks: signature is over `${id}.${timestamp}.${payload}`, HMAC'd
+        // with the base64-decoded secret. The `standardwebhooks` package strips the
+        // `whsec_` prefix and decodes the remainder itself. Try each configured secret
+        // until one verifies so the endpoint can accept both sandbox and production
+        // deliveries.
         const { Webhook } = await import("standardwebhooks");
         let verified = false;
+        const failures: string[] = [];
         for (const secret of secrets) {
+          const candidate = secret.replace(/^whsec_/, "");
           try {
-            // The standardwebhooks library expects the raw secret value.
-            // Polar provides the secret as a plain string (no whsec_ prefix).
-            // Try the raw secret first, then try base64-decoded in case it was
-            // stored in whsec_ format.
-            const candidates = [secret];
-            if (secret.startsWith("whsec_")) {
-              candidates.push(secret.slice(6));
-            }
-            for (const candidate of candidates) {
-              try {
-                const wh = new Webhook(candidate);
-                wh.verify(raw, {
-                  "webhook-id": webhookId,
-                  "webhook-timestamp": webhookTimestamp,
-                  "webhook-signature": webhookSignature,
-                });
-                verified = true;
-                break;
-              } catch {
-                // Try next candidate
-              }
-            }
-            if (verified) break;
-          } catch {
-            // Wrong secret — try next one
+            const wh = new Webhook(candidate);
+            wh.verify(raw, {
+              "webhook-id": webhookId,
+              "webhook-timestamp": webhookTimestamp,
+              "webhook-signature": webhookSignature,
+            });
+            verified = true;
+            break;
+          } catch (err) {
+            // Keep the *reason* (never the secret) so a 401 can be diagnosed from
+            // logs: "incorrect characters" means a malformed secret, "No matching
+            // signature found" means the secret belongs to a different endpoint.
+            failures.push((err as Error)?.message ?? "unknown");
           }
         }
         if (!verified) {
           logError(
-            { event: "polar.webhook.sig_invalid" },
+            { event: "polar.webhook.sig_invalid", triedCount: secrets.length, failures },
             new Error(`No secret matched (tried ${secrets.length} secret(s))`),
           );
           await sendTelegramAlert(
-            `🚨 <b>Webhook auth failed</b>\nInvalid signature — ${secrets.length} secret(s) tried`,
+            `🚨 <b>Webhook auth failed</b>\nInvalid signature — ${secrets.length} secret(s) tried\nReasons: ${failures.join(" | ")}`,
           );
           return new Response("Invalid signature", { status: 401 });
         }
