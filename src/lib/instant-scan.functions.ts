@@ -2,23 +2,17 @@
  * Public instant scanner — limited, passive, read-only scan of any public URL.
  * No authentication required. Rate-limited by IP.
  *
- * Checks performed (see ./instant-scan-core.ts):
- * - Known-format secrets in the publicly served HTML, with JWTs classified by
- *   their decoded payload so platform tokens are not reported as leaks
- * - Missing security headers (downgraded on platform-managed hosts)
- * - Common misconfigurations
+ * The work happens in ./passive-scan.ts: it reads the public page, the scripts
+ * the page references, two well-known paths, and sends one CORS probe — all
+ * through the SSRF-safe fetcher in ./ssrf-guard.ts. It never probes databases,
+ * never uses a discovered key or token, and never sends exploit payloads.
  *
- * The fetch goes through ./ssrf-guard.ts: http/https on ports 80/443 only,
- * DNS answers validated against private/internal ranges on every redirect,
- * max 3 redirects, 2 MB cap, no cookies or credentials.
- *
- * The scanner stays passive: it reads the public page and nothing else. It does
- * not probe databases, try discovered keys, or send exploit payloads.
+ * Results are coverage-aware: no letter grade, an explicit "Checked" /
+ * "Not checked" list, and a result level in words.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { createIpRateLimitMiddleware } from "./rate-limit.server";
-import { analyzePage } from "./instant-scan-core";
-import { fetchPublicPage, SsrfError } from "./ssrf-guard";
+import { runPassiveScan } from "./passive-scan";
 import { z } from "zod";
 
 export const instantScan = createServerFn({ method: "POST" })
@@ -29,38 +23,10 @@ export const instantScan = createServerFn({ method: "POST" })
     z.object({ url: z.string().url("Please enter a valid URL") }).parse(input),
   )
   .handler(async ({ data }) => {
-    const url = data.url.trim();
-
-    let page;
     try {
-      page = await fetchPublicPage(url);
+      return await runPassiveScan(data.url.trim());
     } catch (e: unknown) {
-      if (e instanceof SsrfError) {
-        return { ok: false as const, error: e.message };
-      }
       const message = e instanceof Error ? e.message : "unknown error";
-      return { ok: false as const, error: `Could not fetch ${url}: ${message}` };
+      return { ok: false as const, error: `Could not scan ${data.url.trim()}: ${message}` };
     }
-
-    if (page.status >= 400) {
-      return {
-        ok: false as const,
-        error: `The target returned HTTP ${page.status}. Only publicly reachable pages can be scanned.`,
-      };
-    }
-
-    const { grade, findings, summary } = analyzePage({
-      url: page.finalUrl,
-      html: page.html,
-      headers: page.headers,
-    });
-
-    return {
-      ok: true as const,
-      url: page.finalUrl,
-      grade,
-      findings,
-      summary,
-      scannedAt: new Date().toISOString(),
-    };
   });

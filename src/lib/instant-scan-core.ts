@@ -25,9 +25,13 @@ export type Finding = {
   id: string;
   severity: Severity;
   confidence: Confidence;
-  category: "secret" | "header" | "config";
+  category: "secret" | "header" | "config" | "exposure";
   message: string;
   detail: string;
+  /** Stable rule identifier, e.g. `secret.stripe_live_key`. */
+  ruleId?: string;
+  /** URL of the file the finding came from (page or bundle). */
+  fileUrl?: string;
 };
 
 type DraftFinding = Omit<Finding, "id">;
@@ -157,6 +161,7 @@ export function classifyJwtToken(token: string): DraftFinding | null {
       severity: "critical",
       confidence: "high",
       category: "secret",
+      ruleId: "secret.jwt_service_role",
       message: `Supabase ${role} key found in page source`,
       detail: `Decoded token claims role "${role}" (value ${shown}). Rotate this key immediately.`,
     };
@@ -167,6 +172,7 @@ export function classifyJwtToken(token: string): DraftFinding | null {
       severity: "info",
       confidence: "high",
       category: "secret",
+      ruleId: "secret.jwt_public",
       message: `Public ${role} token in page source`,
       detail: `This key is public by design (value ${shown}); verify RLS is enabled on every table it can reach.`,
     };
@@ -181,6 +187,7 @@ export function classifyJwtToken(token: string): DraftFinding | null {
     severity: "low",
     confidence: "low",
     category: "secret",
+    ruleId: "secret.jwt_unverified",
     message: "Unclassified token in page source — needs manual review",
     detail: `Could not map this token to a known credential type (value ${shown}).`,
   };
@@ -192,53 +199,94 @@ export function classifyJwtToken(token: string): DraftFinding | null {
 
 const SECRET_SIGNATURES: Array<{
   name: string;
+  ruleId: string;
   re: RegExp;
   severity: Severity;
   confidence: Confidence;
 }> = [
   {
     name: "Stripe Live Secret Key",
+    ruleId: "secret.stripe_live_key",
     re: /sk_live_[0-9a-zA-Z]{16,}/g,
     severity: "critical",
     confidence: "high",
   },
   {
     name: "Stripe Restricted Live Key",
+    ruleId: "secret.stripe_restricted_key",
     re: /rk_live_[0-9a-zA-Z]{16,}/g,
     severity: "critical",
     confidence: "high",
   },
-  { name: "AWS Access Key ID", re: /AKIA[0-9A-Z]{16}/g, severity: "critical", confidence: "high" },
+  {
+    name: "AWS Access Key ID",
+    ruleId: "secret.aws_access_key",
+    re: /(?:AKIA|ASIA)[0-9A-Z]{16}/g,
+    severity: "critical",
+    confidence: "high",
+  },
   {
     name: "Private Key Block",
+    ruleId: "secret.private_key",
     re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/g,
     severity: "critical",
     confidence: "high",
   },
   {
     name: "GitHub Token",
-    re: /gh[pousr]_[A-Za-z0-9]{36,}/g,
+    ruleId: "secret.github_token",
+    re: /(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,})/g,
     severity: "critical",
     confidence: "high",
   },
   {
     name: "Supabase Personal Access Token",
+    ruleId: "secret.supabase_pat",
     re: /sbp_[A-Za-z0-9]{40,}/g,
     severity: "critical",
     confidence: "high",
   },
+  {
+    name: "Anthropic API Key",
+    ruleId: "secret.anthropic_key",
+    re: /sk-ant-[A-Za-z0-9_-]{20,}/g,
+    severity: "critical",
+    confidence: "high",
+  },
+  {
+    name: "OpenAI API Key",
+    ruleId: "secret.openai_key",
+    re: /\bsk-(?:proj-)?[A-Za-z0-9]{32,}/g,
+    severity: "critical",
+    confidence: "high",
+  },
+  {
+    name: "database connection string with a password",
+    ruleId: "secret.database_url",
+    re: /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^\s"'`:<>]+:[^\s"'`@<>]+@[^\s"'`<>]+/g,
+    severity: "critical",
+    confidence: "high",
+  },
   // Google API keys are commonly shipped in front-end bundles on purpose.
-  { name: "Google API Key", re: /AIza[0-9A-Za-z_-]{35}/g, severity: "low", confidence: "low" },
+  {
+    name: "Google API Key",
+    ruleId: "secret.google_api_key",
+    re: /AIza[0-9A-Za-z_-]{35}/g,
+    severity: "low",
+    confidence: "low",
+  },
   // Name-anchored assignments: a real key in a real assignment, but we cannot
   // confirm the value is live, so it never becomes critical on its own.
   {
     name: "Hardcoded API Key",
+    ruleId: "secret.api_key_assignment",
     re: /(?:api[_-]?key|apikey)\s*[:=]\s*["'][A-Za-z0-9_-]{20,}["']/gi,
     severity: "high",
     confidence: "medium",
   },
   {
     name: "Hardcoded Password",
+    ruleId: "secret.password_assignment",
     re: /(?:password|passwd|pwd)\s*[:=]\s*["'][^"'\s]{8,}["']/gi,
     severity: "medium",
     confidence: "low",
@@ -276,6 +324,7 @@ export function findSecretFindings(html: string): DraftFinding[] {
         severity: sig.severity,
         confidence: sig.confidence,
         category: "secret",
+        ruleId: sig.ruleId,
         message: `${sig.name} found in page source`,
         detail: `Matched the ${sig.name} format (value ${redactSecret(m[0])}).`,
       });
@@ -333,6 +382,7 @@ export function checkSecurityHeaders(
             severity: "info",
             confidence: "medium",
             category: "header",
+            ruleId: `header.missing.${header}`,
             message: `Missing ${name} header (platform-managed host)`,
             detail: PLATFORM_HEADER_DETAIL,
           }
@@ -340,6 +390,7 @@ export function checkSecurityHeaders(
             severity,
             confidence: "high",
             category: "header",
+            ruleId: `header.missing.${header}`,
             message: `Missing ${name} header`,
             detail: `The ${name} header should be set to protect against common attacks.`,
           },
@@ -352,6 +403,7 @@ export function checkSecurityHeaders(
       severity: "medium",
       confidence: "medium",
       category: "config",
+      ruleId: "config.cors_wildcard",
       message: "Open CORS policy (Access-Control-Allow-Origin: *)",
       detail: "Any website can read API responses from this origin. Restrict it to your domain.",
     });
@@ -363,6 +415,7 @@ export function checkSecurityHeaders(
       severity: "low",
       confidence: "high",
       category: "config",
+      ruleId: "config.server_version",
       message: `Server header exposes a version: ${server}`,
       detail: "Remove or obfuscate the version from the Server header to avoid fingerprinting.",
     });
@@ -374,6 +427,7 @@ export function checkSecurityHeaders(
       severity: platform ? "info" : "low",
       confidence: "medium",
       category: "config",
+      ruleId: "config.powered_by",
       message: `X-Powered-By header exposes: ${poweredBy}`,
       detail: platform
         ? PLATFORM_HEADER_DETAIL

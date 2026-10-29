@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { instantScan } from "@/lib/instant-scan.functions";
-import type { PageScanResult } from "@/lib/instant-scan-core";
+import type { PassiveScanResult } from "@/lib/passive-scan";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import {
   ShieldCheck,
@@ -70,11 +70,7 @@ export const Route = createFileRoute("/scan-instant")({
   component: InstantScanPage,
 });
 
-type ScanResult = PageScanResult & {
-  ok: true;
-  url: string;
-  scannedAt: string;
-};
+type ScanResult = PassiveScanResult;
 
 function InstantScanPage() {
   const [url, setUrl] = useState("");
@@ -116,19 +112,14 @@ function InstantScanPage() {
     }
   };
 
-  const gradeColor = (g: string) => {
-    switch (g) {
-      case "A":
-        return "text-emerald-400";
-      case "B+":
-      case "B":
-        return "text-sky-400";
-      case "C":
-        return "text-amber-400";
-      case "D":
-        return "text-orange-400";
-      default:
+  const levelColor = (level: string) => {
+    switch (level) {
+      case "issues":
         return "text-red-400";
+      case "review":
+        return "text-amber-400";
+      default:
+        return "text-emerald-400";
     }
   };
 
@@ -212,19 +203,24 @@ function InstantScanPage() {
         {/* Results */}
         {result && (
           <div className="mt-10 w-full max-w-3xl space-y-6">
-            {/* Grade card */}
-            <div className="flex items-center gap-6 rounded-2xl border border-border/60 bg-surface/40 p-6">
-              <div
-                className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 text-3xl font-bold ${gradeColor(result.grade)} border-current/20`}
-              >
-                {result.grade}
+            {/* Coverage-aware result */}
+            <div className="rounded-2xl border border-border/60 bg-surface/40 p-6">
+              <div className="min-w-0">
+                <p className={`text-sm font-semibold ${levelColor(result.level)}`}>
+                  {result.levelLabel}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{result.summaryLine}</p>
+                <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
+                  {result.url}
+                </p>
+                {result.badge && (
+                  <p className="mt-3 inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-400 ring-1 ring-emerald-500/30">
+                    {result.badge.text}
+                  </p>
+                )}
               </div>
               <div className="flex-1">
-                <p className="text-sm font-medium text-foreground">
-                  Security Grade for{" "}
-                  <span className="font-mono text-muted-foreground">{result.url}</span>
-                </p>
-                <div className="mt-2 flex flex-wrap gap-3">
+                <div className="mt-3 flex flex-wrap gap-3">
                   {result.summary.critical > 0 && (
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("critical")}`}
@@ -262,7 +258,7 @@ function InstantScanPage() {
                   )}
                   {result.findings.length === 0 && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                      <CheckCircle2 className="h-3 w-3" /> No issues found
+                      <CheckCircle2 className="h-3 w-3" /> No findings in the checks that ran
                     </span>
                   )}
                 </div>
@@ -303,6 +299,11 @@ function InstantScanPage() {
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">{f.detail}</p>
+                        {f.fileUrl && (
+                          <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+                            {f.fileUrl}
+                          </p>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -310,19 +311,79 @@ function InstantScanPage() {
               </div>
             )}
 
+            {/* Coverage */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-border/60 bg-surface/40">
+                <div className="border-b border-border/60 px-5 py-3">
+                  <p className="text-sm font-medium">Checked</p>
+                </div>
+                <ul className="divide-y divide-border/40">
+                  {result.checked.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-2 px-5 py-2.5 text-xs text-muted-foreground"
+                    >
+                      <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-2xl border border-border/60 bg-surface/40">
+                <div className="border-b border-border/60 px-5 py-3">
+                  <p className="text-sm font-medium">Not checked</p>
+                </div>
+                <ul className="divide-y divide-border/40">
+                  {result.notChecked.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-2 px-5 py-2.5 text-xs text-muted-foreground"
+                    >
+                      <Eye className="mt-0.5 h-3 w-3 shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* Endpoints referenced (from public files, never requested) */}
+            {result.endpoints.length > 0 && (
+              <div className="rounded-2xl border border-border/60 bg-surface/40">
+                <div className="border-b border-border/60 px-5 py-3">
+                  <p className="text-sm font-medium">Endpoints referenced</p>
+                </div>
+                <ul className="divide-y divide-border/40">
+                  {result.endpoints.map((endpoint) => (
+                    <li
+                      key={endpoint}
+                      className="truncate px-5 py-2.5 font-mono text-[11px] text-muted-foreground"
+                    >
+                      {endpoint}
+                    </li>
+                  ))}
+                </ul>
+                <p className="px-5 py-2 text-[11px] text-muted-foreground">
+                  Listed from public files. Nothing was requested from them.
+                </p>
+              </div>
+            )}
+
             {/* CTA */}
+            {/* TODO(domain-verification): wire the ownership verification flow before offering deep scans. */}
             <div className="rounded-2xl border border-border/60 bg-surface/40 p-6 text-center">
               <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
-              <p className="mt-2 text-sm font-medium">Want deeper scans?</p>
+              <p className="mt-2 text-sm font-medium">
+                Verify you own this site to check what a passive scan cannot see.
+              </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Connect Supabase, GitHub, and Vercel for full RLS audits, secret sweeps, and
-                AI-powered auto-fixes.
+                Database access rules, login logic, and server-side code need owner permission.
               </p>
               <Link
                 to="/signup"
                 className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
               >
-                <Zap className="h-3 w-3" /> Create free account
+                <Zap className="h-3 w-3" /> Verify ownership
               </Link>
             </div>
           </div>

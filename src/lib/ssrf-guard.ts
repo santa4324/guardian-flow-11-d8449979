@@ -224,13 +224,18 @@ export type PassiveFetchOptions = {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   maxBytes?: number;
+  /** Extra request headers (e.g. a fake `Origin` for the CORS probe). */
+  headers?: Record<string, string>;
 };
 
 export type PassiveFetchResult = {
   html: string;
   headers: Record<string, string>;
+  setCookie: string[];
   finalUrl: string;
   status: number;
+  /** Outbound requests actually made, including redirect hops. */
+  requests: number;
 };
 
 /**
@@ -247,6 +252,7 @@ export async function fetchPublicPage(
   const deadline = Date.now() + timeoutMs;
 
   let current = rawUrl;
+  let requests = 0;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const url = await validateTargetUrl(current, options.resolver);
@@ -257,6 +263,7 @@ export async function fetchPublicPage(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), remaining);
     let res: Response;
+    requests += 1;
     try {
       res = await fetchImpl(url.toString(), {
         method: "GET",
@@ -265,6 +272,7 @@ export async function fetchPublicPage(
         headers: {
           accept: "text/html,application/xhtml+xml",
           "user-agent": "StackShieldScanner/1.0 (+https://stackshield.org/scan-instant)",
+          ...options.headers,
         },
         signal: controller.signal,
       });
@@ -297,8 +305,10 @@ export async function fetchPublicPage(
     return {
       html: await readCappedText(res, maxBytes),
       headers,
+      setCookie: typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [],
       finalUrl: url.toString(),
       status: res.status,
+      requests,
     };
   }
 
