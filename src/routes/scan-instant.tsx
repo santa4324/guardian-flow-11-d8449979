@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { instantScan } from "@/lib/instant-scan.functions";
+import type { PageScanResult } from "@/lib/instant-scan-core";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import {
   ShieldCheck,
@@ -69,9 +70,15 @@ export const Route = createFileRoute("/scan-instant")({
   component: InstantScanPage,
 });
 
+type ScanResult = PageScanResult & {
+  ok: true;
+  url: string;
+  scannedAt: string;
+};
+
 function InstantScanPage() {
   const [url, setUrl] = useState("");
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const scan = useServerFn(instantScan);
@@ -88,8 +95,8 @@ function InstantScanPage() {
       } else {
         setError(r.error);
       }
-    } catch (e: any) {
-      setError(e?.message ?? "Scan failed");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Scan failed");
     }
     setLoading(false);
   };
@@ -102,8 +109,10 @@ function InstantScanPage() {
         return "bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30";
       case "medium":
         return "bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30";
-      default:
+      case "low":
         return "bg-blue-500/15 text-blue-400 ring-1 ring-blue-500/30";
+      default:
+        return "bg-slate-500/15 text-slate-300 ring-1 ring-slate-500/30";
     }
   };
 
@@ -157,8 +166,8 @@ function InstantScanPage() {
             Instant Security Scan
           </h1>
           <p className="max-w-lg text-sm text-muted-foreground">
-            Paste any URL and we'll check for leaked secrets, missing security
-            headers, and common misconfigurations — instantly.
+            Paste any URL and we'll check for leaked secrets, missing security headers, and common
+            misconfigurations — instantly.
           </p>
 
           {/* Input */}
@@ -179,11 +188,7 @@ function InstantScanPage() {
               disabled={loading || !url.trim()}
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-all hover:translate-y-[-1px] disabled:opacity-50"
             >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Zap className="h-4 w-4" />
-              )}
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
               Scan
             </button>
           </div>
@@ -221,23 +226,38 @@ function InstantScanPage() {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-3">
                   {result.summary.critical > 0 && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("critical")}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("critical")}`}
+                    >
                       {result.summary.critical} critical
                     </span>
                   )}
                   {result.summary.high > 0 && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("high")}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("high")}`}
+                    >
                       {result.summary.high} high
                     </span>
                   )}
                   {result.summary.medium > 0 && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("medium")}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("medium")}`}
+                    >
                       {result.summary.medium} medium
                     </span>
                   )}
                   {result.summary.low > 0 && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("low")}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("low")}`}
+                    >
                       {result.summary.low} low
+                    </span>
+                  )}
+                  {result.summary.info > 0 && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("info")}`}
+                    >
+                      {result.summary.info} info
                     </span>
                   )}
                   {result.findings.length === 0 && (
@@ -253,12 +273,10 @@ function InstantScanPage() {
             {result.findings.length > 0 && (
               <div className="rounded-2xl border border-border/60 bg-surface/40">
                 <div className="border-b border-border/60 px-5 py-3">
-                  <p className="text-sm font-medium">
-                    Findings · {result.findings.length}
-                  </p>
+                  <p className="text-sm font-medium">Findings · {result.findings.length}</p>
                 </div>
                 <div className="divide-y divide-border/40">
-                  {result.findings.map((f: any) => (
+                  {result.findings.map((f) => (
                     <div key={f.id} className="flex items-start gap-3 px-5 py-3">
                       <div className="mt-0.5">
                         {f.severity === "critical" ? (
@@ -272,11 +290,16 @@ function InstantScanPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-medium text-foreground">{f.message}</p>
-                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${severityColor(f.severity)}`}>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${severityColor(f.severity)}`}
+                          >
                             {f.severity}
                           </span>
                           <span className="rounded-full bg-surface/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                             {f.category}
+                          </span>
+                          <span className="rounded-full bg-surface/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            {f.confidence} confidence
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">{f.detail}</p>
@@ -292,8 +315,8 @@ function InstantScanPage() {
               <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
               <p className="mt-2 text-sm font-medium">Want deeper scans?</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Connect Supabase, GitHub, and Vercel for full RLS audits, secret sweeps,
-                and AI-powered auto-fixes.
+                Connect Supabase, GitHub, and Vercel for full RLS audits, secret sweeps, and
+                AI-powered auto-fixes.
               </p>
               <Link
                 to="/signup"
