@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runPassiveScan } from "../src/lib/passive-scan.ts";
+import { checkSecurityHeaders } from "../src/lib/instant-scan-core.ts";
 
 // Synthetic fixtures only: no real host, no real credential is contacted or used.
 
@@ -474,6 +475,8 @@ test("CORS is probed once with a fake origin and only reflected origins are flag
   const probes = reflectedScan.calls.filter((c) => c.origin === "https://example.invalid");
   assert.equal(probes.length, 1);
 
+  // A wildcard alone is informational (see the dedicated test below); it is no
+  // longer reported as a reflected origin.
   const wildcard = baseRoutes();
   wildcard["https://shop.example/"] = {
     ...wildcard["https://shop.example/"],
@@ -485,7 +488,10 @@ test("CORS is probed once with a fake origin and only reflected origins are flag
   };
   const wildcardScan = await scan(wildcard);
   assert.ok(wildcardScan.res.ok);
-  assert.ok(wildcardScan.res.findings.some((f) => f.ruleId === "cors.reflected_origin"));
+  assert.ok(
+    !wildcardScan.res.findings.some((f) => f.ruleId?.startsWith("cors.reflected_origin")),
+    "a wildcard is not a reflected origin",
+  );
 
   const clean = await scan(baseRoutes());
   assert.ok(clean.res.ok);
@@ -579,6 +585,451 @@ test("every finding carries severity, confidence, rule id and a source file", as
     assert.ok(typeof f.ruleId === "string" && f.ruleId.length > 0);
     assert.ok(typeof f.fileUrl === "string" && f.fileUrl.startsWith("https://"));
     if (f.confidence === "low") assert.notEqual(f.severity, "critical");
+  }
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Fix 1 — redirects and login walls                                         */
+/* -------------------------------------------------------------------------- */
+
+test("a cross-domain redirect results in Scan not performed", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://shop.example/": {
+      status: 302,
+      headers: { location: "https://account.elsewhere.example/signin" },
+    },
+    "https://account.elsewhere.example/signin": {
+      status: 200,
+      headers: CLEAN_HEADERS,
+      body: "<!doctype html><html><body>protected preview</body></html>",
+    },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.equal(res.level, "notPerformed");
+  assert.equal(res.levelLabel, "Scan not performed");
+  assert.match(res.message ?? "", /account\.elsewhere\.example/);
+  assert.match(res.message ?? "", /verify ownership/i);
+  assert.equal(res.findings.length, 0);
+  assert.equal(res.badge, null);
+  assert.deepEqual(res.checked, []);
+  assert.deepEqual(res.endpoints, []);
+});
+
+test("a login form on the final URL results in Scan not performed", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://shop.example/": { status: 301, headers: { location: "/login" } },
+    "https://shop.example/login": {
+      status: 200,
+      headers: CLEAN_HEADERS,
+      body: `<!doctype html><html><body><form><input type="email" name="email">
+        <input type="password" name="password"><button>Sign in</button></form></body></html>`,
+    },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.equal(res.level, "notPerformed");
+  assert.equal(res.levelLabel, "Scan not performed");
+  assert.equal(res.findings.length, 0);
+  assert.equal(res.badge, null);
+  assert.deepEqual(res.checked, []);
+});
+
+test("a password form on a non-login path is treated as a login wall", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://shop.example/": {
+      status: 200,
+      headers: CLEAN_HEADERS,
+      body: `<!doctype html><html><head><title>Welcome</title></head><body>
+        <h1>Welcome back</h1>
+        <form><input type="email" name="email"><input type="password" name="password">
+        <button>Continue</button></form></body></html>`,
+    },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.equal(res.level, "notPerformed");
+  assert.match(res.message ?? "", /login page/i);
+  assert.deepEqual(res.checked, []);
+});
+
+test("a thin sign-in wall without a password field is detected from its text", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://shop.example/": {
+      status: 200,
+      headers: CLEAN_HEADERS,
+      body: `<!doctype html><html><head><title>Sign in</title></head><body>
+        <script>window.__protect = 1;</script>
+        <div class="card"><p>Sign in to continue</p>
+        <a href="https://accounts.shop.example/start">Continue with Google</a></div>
+        </body></html>`,
+    },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.equal(res.level, "notPerformed");
+});
+
+test("a password field inside the app shell is not mistaken for a login wall", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://shop.example/": {
+      status: 200,
+      headers: CLEAN_HEADERS,
+      body: `<!doctype html><html><head><title>Shop</title></head><body>
+        <nav><a href="/">Home</a><a href="/cart">Cart</a><a href="/help">Help</a>
+        <a href="/account">Account</a></nav>
+        <main id="root"><h1>Shop</h1>
+        <form><input type="email" name="email"><input type="password" name="password"></form>
+        </main></body></html>`,
+    },
+    "https://shop.example/.env": {
+      status: 200,
+      headers: { "content-type": "text/html" },
+      body: HTML_SHELL,
+    },
+    "https://shop.example/.git/HEAD": { status: 404, body: "" },
+    "http://shop.example/": { status: 301, headers: { location: "https://shop.example/" } },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.notEqual(res.level, "notPerformed");
+  assert.ok(res.checked.some((c) => /HTML/i.test(c)));
+});
+
+test("a long marketing page that mentions signing in is still scanned", async () => {
+  const paragraph =
+    "<p>Build faster with a hosted backend, automatic previews, and team workspaces. ".repeat(12) +
+    "Sign in when you are ready to deploy.</p>";
+  const routes: Record<string, Fixture> = {
+    "https://shop.example/": {
+      status: 200,
+      headers: CLEAN_HEADERS,
+      body: `<!doctype html><html><head><title>Product</title></head><body>${paragraph}</body></html>`,
+    },
+    "https://shop.example/.env": {
+      status: 200,
+      headers: { "content-type": "text/html" },
+      body: HTML_SHELL,
+    },
+    "https://shop.example/.git/HEAD": { status: 404, body: "" },
+    "http://shop.example/": { status: 301, headers: { location: "https://shop.example/" } },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.notEqual(res.level, "notPerformed");
+});
+
+test("same-domain redirects (http -> https, www -> apex) are scanned normally", async () => {
+  const routes: Record<string, Fixture> = {
+    "https://www.shop.example/": {
+      status: 301,
+      headers: { location: "https://shop.example/" },
+    },
+    ...baseRoutes(),
+  };
+
+  const { res } = await scan(routes, "https://www.shop.example/");
+  assert.ok(res.ok);
+  assert.notEqual(res.level, "notPerformed");
+  assert.equal(res.url, "https://shop.example/");
+  assert.ok(res.checked.some((c) => /HTML/i.test(c)));
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Fix 2 — CORS severity                                                     */
+/* -------------------------------------------------------------------------- */
+
+test("wildcard ACAO alone is informational with the explanatory wording", async () => {
+  const routes = baseRoutes();
+  routes["https://shop.example/"] = {
+    ...routes["https://shop.example/"],
+    headers: { ...CLEAN_HEADERS, "access-control-allow-origin": "*" },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  const cors = res.findings.find((f) => f.ruleId === "config.cors_wildcard");
+  assert.ok(cors, JSON.stringify(res.findings.map((f) => f.ruleId)));
+  assert.equal(cors.severity, "info");
+  assert.match(cors.detail, /Any origin can read this response/);
+  assert.match(cors.detail, /only a concern if the endpoint returns private data/);
+  assert.ok(
+    !res.findings.some((f) => f.severity === "medium" && f.ruleId?.includes("cors")),
+    "a wildcard alone must not be medium",
+  );
+});
+
+test("a reflected origin plus credentials is medium", async () => {
+  const routes = baseRoutes();
+  routes["https://shop.example/"] = {
+    ...routes["https://shop.example/"],
+    headers: {
+      ...CLEAN_HEADERS,
+      "access-control-allow-origin": "https://example.invalid",
+      "access-control-allow-credentials": "true",
+    },
+  };
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  const cors = res.findings.find(
+    (f) => f.ruleId === "cors.reflected_origin_credentials" || f.ruleId === "cors.reflected_origin",
+  );
+  assert.ok(cors, JSON.stringify(res.findings.map((f) => f.ruleId)));
+  assert.equal(cors.severity, "medium");
+  assert.ok(!res.findings.some((f) => f.severity === "high" && f.ruleId?.includes("cors")));
+});
+
+test("no CORS finding is shown when the probe could not run", async () => {
+  const calls: Call[] = [];
+  const inner = fixtureFetch(baseRoutes(), calls);
+  const failing = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const headers = new Headers((init?.headers as HeadersInit | undefined) ?? {});
+    if (headers.get("origin")) throw new TypeError("network down");
+    return inner(input, init);
+  }) as unknown as typeof fetch;
+
+  const res = await runPassiveScan("https://shop.example/", {
+    fetchImpl: failing,
+    resolver: async () => ["93.184.216.34"],
+    now: new Date("2026-10-29T00:00:00Z"),
+  });
+  assert.ok(res.ok);
+  assert.ok(
+    !res.findings.some((f) => f.ruleId?.startsWith("cors.reflected_origin")),
+    "probe finding without a probe",
+  );
+  assert.ok(
+    res.notChecked.some((c) => /CORS/i.test(c)),
+    JSON.stringify(res.notChecked),
+  );
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Fix 3 — header wording per host                                           */
+/* -------------------------------------------------------------------------- */
+
+test("missing-header wording and severity differ per host", () => {
+  const hsts = (host: string) =>
+    checkSecurityHeaders({}, host).find(
+      (f) => f.ruleId === "header.missing.strict-transport-security",
+    );
+
+  const lovable = hsts("app.lovable.app");
+  assert.ok(lovable);
+  assert.equal(lovable.severity, "info");
+  assert.match(lovable.detail, /set by the platform/);
+  assert.match(lovable.detail, /without a custom domain/);
+
+  const vercel = hsts("my-app.vercel.app");
+  assert.ok(vercel);
+  assert.equal(vercel.severity, "info");
+  assert.match(vercel.detail, /vercel\.json/);
+
+  const netlify = hsts("my-app.netlify.app");
+  assert.ok(netlify);
+  assert.equal(netlify.severity, "info");
+  assert.match(netlify.detail, /netlify\.toml/);
+  assert.match(netlify.detail, /_headers/);
+
+  const other = hsts("shop.example");
+  assert.ok(other);
+  assert.equal(other.severity, "high");
+  assert.match(other.detail, /should be set/);
+
+  assert.ok(!JSON.stringify(checkSecurityHeaders({}, "shop.example")).includes("X-XSS-Protection"));
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Fix 4 — Supabase headline and badge                                       */
+/* -------------------------------------------------------------------------- */
+
+test("Supabase usage suppresses the plain headline and the badge", async () => {
+  const routes = withScripts(["/assets/app.js"], {
+    "https://shop.example/assets/app.js": {
+      body: `const url = "https://abcdefghijklmnopqrst.supabase.co"; console.log(url);`,
+    },
+  });
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.equal(res.level, "none");
+  assert.equal(res.levelLabel, "No issues found in passive checks. Database rules not verified.");
+  assert.equal(res.badge, null);
+  assert.ok(res.findings.some((f) => f.ruleId === "info.supabase_usage"));
+});
+
+test("Firebase usage also suppresses the plain headline and the badge", async () => {
+  const routes = withScripts(["/assets/app.js"], {
+    "https://shop.example/assets/app.js": {
+      body: `const url = "https://demo-project.firebaseio.com";`,
+    },
+  });
+
+  const { res } = await scan(routes);
+  assert.ok(res.ok);
+  assert.equal(res.level, "none");
+  assert.match(res.levelLabel, /Database rules not verified/);
+  assert.equal(res.badge, null);
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Fix 5 — Checked / Not checked cleanup                                     */
+/* -------------------------------------------------------------------------- */
+
+test("source maps: none referenced belongs under Checked", async () => {
+  const { res } = await scan(
+    withScripts(["/assets/app.js"], {
+      "https://shop.example/assets/app.js": { body: "console.log(1)" },
+    }),
+  );
+  assert.ok(res.ok);
+  assert.ok(
+    res.checked.some((c) => /Source maps: none referenced/.test(c)),
+    JSON.stringify(res.checked),
+  );
+  assert.ok(!res.notChecked.some((c) => /Source maps/i.test(c)), JSON.stringify(res.notChecked));
+});
+
+test("TLS certificate validity stays under Not checked with a reason", async () => {
+  const { res } = await scan(baseRoutes());
+  assert.ok(res.ok);
+  assert.ok(
+    res.notChecked.some(
+      (c) => /TLS certificate/i.test(c) && c.length > "TLS certificate validity".length,
+    ),
+    JSON.stringify(res.notChecked),
+  );
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Fix 6 — endpoints list filtering                                          */
+/* -------------------------------------------------------------------------- */
+
+test("endpoints drop documentation, social and localhost noise, keep queries, cap at 20", async () => {
+  const noise = [
+    "https://nextjs.org/docs",
+    "https://react.dev/learn",
+    "https://stackoverflow.com/questions/1",
+    "https://github.com/vercel/next.js",
+    "https://fonts.googleapis.com/css2?family=Inter",
+    "https://fonts.gstatic.com/s/inter/x.woff2",
+    "http://localhost:3000/api",
+    "http://127.0.0.1:8080/x",
+    "https://x.com/acme",
+    "https://twitter.com/acme",
+    "https://www.linkedin.com/company/acme",
+    "https://instagram.com/acme",
+    "https://youtube.com/watch",
+    "https://tiktok.com/@acme",
+    "https://facebook.com/acme",
+    "https://schema.org/WebSite",
+    "https://www.w3.org/2000/svg",
+  ];
+  const api = Array.from({ length: 25 }, (_, i) => `https://api.shop.example/v1/items${i}`);
+  const body = [
+    ...noise.map((u) => `a("${u}");`),
+    `fetch("https://api.shop.example/v1/items?page=2&sort=asc");`,
+    ...api.map((u) => `fetch("${u}");`),
+  ].join("\n");
+
+  const { res } = await scan(
+    withScripts(["/assets/app.js"], { "https://shop.example/assets/app.js": { body } }),
+  );
+  assert.ok(res.ok);
+
+  assert.equal(res.endpoints.length, 20);
+  assert.ok(
+    res.endpoints.includes("https://api.shop.example/v1/items?page=2&sort=asc"),
+    JSON.stringify(res.endpoints.slice(0, 3)),
+  );
+  assert.equal(new Set(res.endpoints).size, res.endpoints.length, "duplicate endpoints");
+  for (const url of res.endpoints) {
+    assert.match(url, /^https:\/\/api\.shop\.example\/v1\//, url);
+    assert.ok(!/['"`,;()[\]{}<>\s]/.test(url), `garbled entry: ${url}`);
+  }
+  for (const bad of noise) {
+    assert.ok(!res.endpoints.some((e) => e.includes(bad)), `listed ${bad}`);
+  }
+});
+
+test("endpoints keep clearly delimited URLs and drop truncated guesses", async () => {
+  const body = [
+    `const quoted = 'https://api.shop.example/v1/token';`,
+    `const messy = "https://api.shop.example/v1/list);fetch('https://tracker.other.example/pixel";`,
+    `const tpl = \`https://api.shop.example/v1/users?id=1&x=2\`;`,
+    // Template hole: the real path continues past ${id}, so the prefix is a guess.
+    `const dyn = \`https://api.shop.example/v1/users/\${id}/posts\`;`,
+    // Bare URL cut by a comma: the rest of the URL is unknown.
+    `handlers.push(https://api.shop.example/v1/joined, other);`,
+    // Bare URL cut by an apostrophe that does not close a literal.
+    `const cut = https://api.shop.example/v1/broken'path;`,
+    // Bare URL inside prose/markdown parentheses is a real end.
+    `const prose = "see (https://api.shop.example/v1/health)";`,
+  ].join("\n");
+
+  const { res } = await scan(
+    withScripts(["/assets/app.js"], { "https://shop.example/assets/app.js": { body } }),
+  );
+  assert.ok(res.ok);
+
+  assert.ok(res.endpoints.includes("https://api.shop.example/v1/token"));
+  assert.ok(res.endpoints.includes("https://api.shop.example/v1/list"));
+  assert.ok(res.endpoints.includes("https://api.shop.example/v1/users?id=1&x=2"));
+  assert.ok(res.endpoints.includes("https://api.shop.example/v1/health"));
+
+  for (const guessed of [
+    "https://api.shop.example/v1/joined",
+    "https://api.shop.example/v1/broken",
+    "https://api.shop.example/v1/users/$",
+    "https://api.shop.example/v1/users/",
+  ]) {
+    assert.ok(!res.endpoints.includes(guessed), `listed a guessed prefix: ${guessed}`);
+  }
+  for (const url of res.endpoints) {
+    assert.ok(!/['"`,;()[\]{}<>\s]/.test(url), `garbled entry: ${url}`);
+  }
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Regression — planted-secrets fixture                                      */
+/* -------------------------------------------------------------------------- */
+
+test("regression: planted secrets in a bundle still produce the expected result", async () => {
+  const bundle = [
+    `const stripe = "${FAKE_STRIPE}";`,
+    `const aws = "${FAKE_AWS}";`,
+    `const service = "${SERVICE_ROLE_JWT}";`,
+    `const anon = "${ANON_JWT}";`,
+    `const supabase = "https://abcdefghijklmnopqrst.supabase.co";`,
+  ].join("\n");
+
+  const { res } = await scan(
+    withScripts(["/assets/app.js"], { "https://shop.example/assets/app.js": { body: bundle } }),
+  );
+  assert.ok(res.ok);
+
+  const criticals = res.findings.filter((f) => f.severity === "critical");
+  assert.equal(criticals.length, 3, JSON.stringify(res.findings.map((f) => f.message)));
+
+  const anon = res.findings.filter((f) => f.ruleId === "secret.jwt_public");
+  assert.equal(anon.length, 1);
+  assert.equal(anon[0].severity, "info");
+
+  assert.ok(res.findings.some((f) => f.ruleId === "info.supabase_usage"));
+  assert.equal(res.level, "issues");
+  assert.equal(res.levelLabel, "Issues found");
+  assert.equal(res.badge, null);
+
+  const serialized = allFindingsText(res);
+  for (const secret of [FAKE_STRIPE, FAKE_AWS, SERVICE_ROLE_JWT]) {
+    assert.ok(!serialized.includes(secret), "full secret leaked into the result");
   }
 });
 

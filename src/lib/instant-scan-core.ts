@@ -367,6 +367,23 @@ const SERVER_VERSION_RE = /[A-Za-z][A-Za-z-]*\/\d+(?:\.\d+)+/;
 const PLATFORM_HEADER_DETAIL =
   "Headers on this host are set by the platform and may not be changeable without a custom domain.";
 
+/**
+ * Platform subdomains do not let the site owner set response headers, and the
+ * place where they *can* set them differs per platform. Say what to do instead
+ * of just reporting the header as missing.
+ */
+export function platformHeaderDetail(hostname: string): string {
+  const host = hostname.toLowerCase();
+  if (host === "lovable.app" || host.endsWith(".lovable.app")) return PLATFORM_HEADER_DETAIL;
+  if (host === "vercel.app" || host.endsWith(".vercel.app")) {
+    return "Not set. You can add this in vercel.json under headers.";
+  }
+  if (host === "netlify.app" || host.endsWith(".netlify.app")) {
+    return "Not set. You can add this in netlify.toml or a _headers file.";
+  }
+  return PLATFORM_HEADER_DETAIL;
+}
+
 export function checkSecurityHeaders(
   headers: Record<string, string>,
   hostname: string,
@@ -384,7 +401,7 @@ export function checkSecurityHeaders(
             category: "header",
             ruleId: `header.missing.${header}`,
             message: `Missing ${name} header (platform-managed host)`,
-            detail: PLATFORM_HEADER_DETAIL,
+            detail: platformHeaderDetail(hostname),
           }
         : {
             severity,
@@ -400,12 +417,13 @@ export function checkSecurityHeaders(
   const cors = headers["access-control-allow-origin"];
   if (cors === "*") {
     findings.push({
-      severity: "medium",
-      confidence: "medium",
+      severity: "info",
+      confidence: "high",
       category: "config",
       ruleId: "config.cors_wildcard",
       message: "Open CORS policy (Access-Control-Allow-Origin: *)",
-      detail: "Any website can read API responses from this origin. Restrict it to your domain.",
+      detail:
+        "Any origin can read this response. This is normal for public static content; only a concern if the endpoint returns private data. Reported from the page response headers.",
     });
   }
 
@@ -430,7 +448,7 @@ export function checkSecurityHeaders(
       ruleId: "config.powered_by",
       message: `X-Powered-By header exposes: ${poweredBy}`,
       detail: platform
-        ? PLATFORM_HEADER_DETAIL
+        ? platformHeaderDetail(hostname)
         : "Remove the X-Powered-By header to avoid fingerprinting.",
     });
   }

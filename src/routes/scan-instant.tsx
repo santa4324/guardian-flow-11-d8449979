@@ -118,6 +118,8 @@ function InstantScanPage() {
         return "text-red-400";
       case "review":
         return "text-amber-400";
+      case "notPerformed":
+        return "text-slate-300";
       default:
         return "text-emerald-400";
     }
@@ -200,8 +202,27 @@ function InstantScanPage() {
           </div>
         )}
 
+        {/* Redirected to another site or behind a login: nothing was analysed,
+            so there is no findings list, coverage list or badge to show. */}
+        {result && result.level === "notPerformed" && (
+          <div className="mt-10 w-full max-w-3xl">
+            <div className="rounded-2xl border border-border/60 bg-surface/40 p-6">
+              <p className={`text-sm font-semibold ${levelColor(result.level)}`}>
+                {result.levelLabel}
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">{result.message}</p>
+              <Link
+                to="/signup"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+              >
+                <Zap className="h-3 w-3" /> Verify ownership
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Results */}
-        {result && (
+        {result && result.level !== "notPerformed" && (
           <div className="mt-10 w-full max-w-3xl space-y-6">
             {/* Coverage-aware result */}
             <div className="rounded-2xl border border-border/60 bg-surface/40 p-6">

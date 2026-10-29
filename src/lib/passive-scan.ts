@@ -44,6 +44,7 @@ export const LEVEL_LABELS = {
   issues: "Issues found",
   review: "Review recommended",
   none: "No issues found in passive checks",
+  notPerformed: "Scan not performed",
 } as const;
 
 export type ScanLevel = keyof typeof LEVEL_LABELS;
@@ -72,6 +73,8 @@ export type PassiveScanResult = {
   notChecked: string[];
   endpoints: string[];
   badge: { text: string } | null;
+  /** Set when `level` is `notPerformed`: why nothing could be scanned. */
+  message?: string;
   requestsMade: number;
   scannedAt: string;
 };
@@ -175,28 +178,145 @@ export function looksLikeSourceMap(body: string): boolean {
 const ASSET_EXTENSION_RE =
   /\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|eot)(?:\?|$)/i;
 
-/** Absolute URLs mentioned in a bundle, minus assets. No requests are made. */
+/**
+ * Documentation, CDN fonts, social profiles and local dev URLs are not API
+ * endpoints. Listing them made the section noise, so they are filtered out.
+ * A bare `github.com` entry covers github.com/<org>/<repo> documentation links.
+ */
+const IGNORED_ENDPOINT_HOSTS = [
+  "nextjs.org",
+  "react.dev",
+  "stackoverflow.com",
+  "github.com",
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+  "localhost",
+  "127.0.0.1",
+  "0.0.0.0",
+  "x.com",
+  "twitter.com",
+  "linkedin.com",
+  "instagram.com",
+  "youtube.com",
+  "tiktok.com",
+  "facebook.com",
+  "schema.org",
+  "w3.org",
+];
+
+function isIgnoredEndpointHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return IGNORED_ENDPOINT_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+/**
+ * Characters that cannot appear inside a URL. They end the match, so a URL
+ * quoted or wrapped in code stops cleanly instead of swallowing the trailing
+ * junk (`https://api…/items');fetch('https://…`).
+ */
+const URL_CANDIDATE_RE = /https?:\/\/[^\s"'`<>\\,;()[\]{}]+/g;
+
+export const MAX_ENDPOINTS = 20;
+
+/**
+ * True when the candidate really ended there, rather than being cut short by
+ * source punctuation. `,` and `;` are legal URL characters, so a comma reached
+ * in `https://a/b(foo)` or a template hole in `https://a/${id}` means the rest
+ * of the URL is unknown: listing the prefix would be a guess.
+ */
+function isCleanlyTerminated(text: string, index: number, length: number): boolean {
+  const next = text[index + length] ?? "";
+  if (!next) return true; // end of the text
+  if (/\s/.test(next)) return true; // whitespace, attribute boundary, markup
+  if (next === "<" || next === ">" || next === '"' || next === "`") return true;
+  if (next === ")" || next === "]" || next === "}") return true; // enclosing code
+  // A single quote only ends a URL when it closes the literal the URL is in.
+  if (next === "'") return text[index - 1] === "'";
+  return false; // , ; ( [ { — truncated, so not listed
+}
+
+/**
+ * Absolute URLs mentioned in a bundle, minus documentation, assets and noise.
+ *
+ * Query strings are kept — `?page=2&sort=asc` is where most API endpoints
+ * actually differ — and a URL that the source cut at a comma, semicolon or
+ * bracket is dropped instead of being reported as a shortened guess.
+ */
 export function extractEndpoints(text: string): string[] {
-  const found = new Set<string>();
-  for (const m of text.matchAll(
-    /https?:\/\/[a-zA-Z0-9.-]+(?::\d{2,5})?(?:\/[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]*)?/g,
-  )) {
-    const raw = m[0];
-    if (ASSET_EXTENSION_RE.test(raw)) continue;
-    if (/w3\.org|schema\.org|json-schema\.org/i.test(raw)) continue;
+  const found: string[] = [];
+  const seen = new Set<string>();
+  for (const m of text.matchAll(URL_CANDIDATE_RE)) {
+    if (!isCleanlyTerminated(text, m.index, m[0].length)) continue;
+    // Trailing sentence punctuation is not part of the URL.
+    const raw = m[0].replace(/[.,;:!?]+$/, "");
+    let url: URL;
     try {
-      const url = new URL(raw);
-      if (url.pathname === "/" && !/^api\./i.test(url.hostname)) continue;
-      found.add(`${url.origin}${url.pathname}`);
+      url = new URL(raw);
     } catch {
-      // ignore
+      continue;
     }
-    if (found.size >= 10) break;
+    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
+    if (isIgnoredEndpointHost(url.hostname)) continue;
+    if (ASSET_EXTENSION_RE.test(url.pathname)) continue;
+    if (url.pathname === "/" && !url.search && !/^api\./i.test(url.hostname)) continue;
+    const value = `${url.origin}${url.pathname}${url.search}`;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    found.push(value);
+    if (found.length >= MAX_ENDPOINTS) break;
   }
-  return [...found];
+  return found;
 }
 
 const SUPABASE_URL_RE = /https:\/\/([a-z0-9-]+)\.supabase\.co/gi;
+const FIREBASE_URL_RE = /https:\/\/([a-z0-9-]+)(?:-default-rtdb)?\.firebase(?:io|app)\.com/gi;
+
+/** Text a visitor would actually see, with markup and scripts removed. */
+function visibleText(html: string): string {
+  return html
+    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Phrases that only appear on an authentication screen. */
+const LOGIN_PHRASE_RE =
+  /(?:sign[\s-]?in|log[\s-]?in|single sign-on|continue with (?:google|github|vercel|microsoft|email)|enter your password|forgot (?:your )?password|verify your identity|deployment protection)/i;
+
+/**
+ * Login/SSO detection, used to avoid scoring an authentication screen.
+ *
+ * 1. A login-ish path is decisive.
+ * 2. A password field on a page with no application shell is a login form.
+ * 3. A thin page (no shell, few links, little text) whose visible text asks the
+ *    visitor to sign in covers the walls that render the form client-side or
+ *    hand off to an identity provider.
+ *
+ * A page that has the app shell (`<main>`, `<nav>`, `#root`, `#app`) is never
+ * treated as a login wall, so a sign-in modal inside a real app stays scannable.
+ */
+export function looksLikeLoginPage(html: string, finalUrl: string): boolean {
+  let path = "";
+  try {
+    path = new URL(finalUrl).pathname.toLowerCase();
+  } catch {
+    path = "";
+  }
+  if (/(?:^|\/)(?:login|signin|sign-in|sign_in|sso|auth)(?:\/|$|\.)/.test(path)) return true;
+
+  // "No other app content": no application shell and very few links.
+  const hasAppShell = /<main\b|<nav\b|id\s*=\s*["'](?:root|app)["']/i.test(html);
+  if (hasAppShell) return false;
+  const linkCount = (html.match(/<a\s/gi) ?? []).length;
+  if (linkCount > 3) return false;
+
+  if (/<input\b[^>]*\btype\s*=\s*["']?password/i.test(html)) return true;
+
+  const text = visibleText(html);
+  return text.length > 0 && text.length <= 600 && LOGIN_PHRASE_RE.test(text);
+}
 
 const SESSION_COOKIE_RE = /(?:sess|sid|auth|token|jwt|login|remember|csrf|^sb-|supabase)/i;
 
@@ -280,6 +400,7 @@ export async function runPassiveScan(
   const findings: Finding[] = [];
   const endpoints = new Set<string>();
   const supabaseRefs = new Set<string>();
+  const firebaseRefs = new Set<string>();
   let nextId = 0;
 
   const add = (draft: DraftFinding, fileUrl: string) => {
@@ -302,7 +423,40 @@ export async function runPassiveScan(
     };
   }
 
-  const hostname = new URL(page.finalUrl).hostname;
+  /* ---- redirects and login walls --------------------------------------- */
+
+  const finalHost = new URL(page.finalUrl).hostname;
+  let submittedHost = finalHost;
+  try {
+    submittedHost = new URL(rawUrl).hostname;
+  } catch {
+    submittedHost = finalHost;
+  }
+
+  const crossDomain = registrableDomain(submittedHost) !== registrableDomain(finalHost);
+  const loginWall = !crossDomain && looksLikeLoginPage(page.html, page.finalUrl);
+
+  if (crossDomain || loginWall) {
+    const finalPath = new URL(page.finalUrl).pathname;
+    return {
+      ok: true,
+      url: page.finalUrl,
+      level: "notPerformed",
+      levelLabel: LEVEL_LABELS.notPerformed,
+      message: `The URL you submitted ${crossDomain ? `redirected to ${finalHost}` : `led to a login page at ${finalHost}${finalPath === "/" ? "" : finalPath}`}, so your page could not be scanned. If your site requires a login or has deployment protection enabled, make it publicly accessible or verify ownership to scan it.`,
+      summaryLine: "",
+      summary: { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+      findings: [],
+      checked: [],
+      notChecked: [],
+      endpoints: [],
+      badge: null,
+      requestsMade: ctx.used,
+      scannedAt: now.toISOString(),
+    };
+  }
+
+  const hostname = finalHost;
   const platformHost = isPlatformHost(hostname);
 
   ctx.checked.push("HTML source");
@@ -312,6 +466,7 @@ export async function runPassiveScan(
   for (const draft of checkSecurityHeaders(page.headers, hostname)) add(draft, page.finalUrl);
   for (const endpoint of extractEndpoints(page.html)) endpoints.add(endpoint);
   for (const m of page.html.matchAll(SUPABASE_URL_RE)) supabaseRefs.add(m[1]);
+  for (const m of page.html.matchAll(FIREBASE_URL_RE)) firebaseRefs.add(m[1]);
 
   /* ---- JavaScript bundles ---------------------------------------------- */
 
@@ -363,6 +518,7 @@ export async function runPassiveScan(
       for (const draft of findSecretFindings(res.html)) add(draft, scriptUrl);
       for (const endpoint of extractEndpoints(res.html)) endpoints.add(endpoint);
       for (const m of res.html.matchAll(SUPABASE_URL_RE)) supabaseRefs.add(m[1]);
+      for (const m of res.html.matchAll(FIREBASE_URL_RE)) firebaseRefs.add(m[1]);
     } catch (e) {
       bundleFailures += 1;
       const blocked = e instanceof SsrfError && /block|internal|metadata/i.test(e.message);
@@ -395,7 +551,7 @@ export async function runPassiveScan(
     .find((u): u is string => u !== null);
 
   if (!mapReference) {
-    ctx.notChecked.push("Source maps (no sourceMappingURL was referenced)");
+    ctx.checked.push("Source maps: none referenced");
   } else if (!isSameSite(mapReference, page.finalUrl)) {
     ctx.notChecked.push("Source maps (the referenced map is hosted on another domain)");
   } else {
@@ -471,7 +627,7 @@ export async function runPassiveScan(
 
   if (envRequested && gitRequested) ctx.checked.push("/.env and /.git/HEAD");
 
-  /* ---- Supabase usage (detected, never contacted) ---------------------- */
+  /* ---- managed backend usage (detected, never contacted) ---------------- */
 
   if (supabaseRefs.size > 0) {
     add(
@@ -483,6 +639,23 @@ export async function runPassiveScan(
         message:
           "Uses Supabase. Database access rules (RLS) cannot be checked without owner permission.",
         detail: `Found ${supabaseRefs.size} Supabase project URL(s) in public files. Nothing was requested from them.`,
+      },
+      page.finalUrl,
+    );
+  }
+
+  // Instant scan only: the authenticated and GitHub scanners deliberately do
+  // not do backend detection, so this stays inside runPassiveScan.
+  if (firebaseRefs.size > 0) {
+    add(
+      {
+        severity: "info",
+        confidence: "high",
+        category: "config",
+        ruleId: "info.firebase_usage",
+        message:
+          "Uses Firebase. Database access rules (Security Rules) cannot be checked without owner permission.",
+        detail: `Found ${firebaseRefs.size} Firebase URL(s) in public files. Nothing was requested from them.`,
       },
       page.finalUrl,
     );
@@ -541,24 +714,35 @@ export async function runPassiveScan(
 
   /* ---- one CORS probe -------------------------------------------------- */
 
+  // A wildcard alone is informational (reported from the page headers by the
+  // header check). Reflecting an arbitrary origin is only medium when it is
+  // paired with Access-Control-Allow-Credentials: true; high is never used.
   try {
     const probe = await safeGet(ctx, `${finalUrl.origin}${finalUrl.pathname}`, MAX_HTML_BYTES, {
       origin: PROBE_ORIGIN,
     });
     const allowOrigin = probe.headers["access-control-allow-origin"];
-    const allowCredentials = probe.headers["access-control-allow-credentials"];
-    const reflects = allowOrigin === PROBE_ORIGIN;
-    const starWithCredentials = allowOrigin === "*" && allowCredentials?.toLowerCase() === "true";
-    if (reflects || starWithCredentials) {
+    const allowCredentials =
+      probe.headers["access-control-allow-credentials"]?.toLowerCase() === "true";
+    if (allowOrigin === PROBE_ORIGIN) {
       add(
-        {
-          severity: "medium",
-          confidence: "high",
-          category: "config",
-          ruleId: "cors.reflected_origin",
-          message: "CORS allows an arbitrary origin",
-          detail: `A request with Origin ${PROBE_ORIGIN} was allowed${starWithCredentials ? " together with credentials" : ""}.`,
-        },
+        allowCredentials
+          ? {
+              severity: "medium",
+              confidence: "high",
+              category: "config",
+              ruleId: "cors.reflected_origin_credentials",
+              message: "CORS reflects any origin and allows credentials",
+              detail: `A request with Origin ${PROBE_ORIGIN} was reflected back together with Access-Control-Allow-Credentials: true. That lets any site read authenticated responses.`,
+            }
+          : {
+              severity: "info",
+              confidence: "high",
+              category: "config",
+              ruleId: "cors.reflected_origin",
+              message: "CORS reflects an arbitrary origin",
+              detail: `A request with Origin ${PROBE_ORIGIN} was reflected back. Any origin can read this response; only a concern if the endpoint returns private data.`,
+            },
         page.finalUrl,
       );
     }
@@ -593,9 +777,19 @@ export async function runPassiveScan(
   let summaryLine = `Passive scan: ${summary.critical} critical, ${summary.high} high, ${summary.medium} medium, ${summary.info} informational`;
   if (summary.low > 0) summaryLine += `, ${summary.low} low`;
 
+  // A managed backend means database access rules were never verified, so a
+  // blanket "no issues" headline and badge would be dishonest.
+  const unverifiedBackend =
+    supabaseRefs.size > 0 ? "Supabase" : firebaseRefs.size > 0 ? "Firebase" : null;
+
+  const levelLabel =
+    level === "none" && unverifiedBackend
+      ? `${LEVEL_LABELS.none}. Database rules not verified.`
+      : LEVEL_LABELS[level];
+
   const keyChecksRan = bundleFailures === 0;
   const badge =
-    level === "none" && keyChecksRan
+    level === "none" && keyChecksRan && !unverifiedBackend
       ? { text: `No exposed secrets found in passive scan - ${formatDate(now)}` }
       : null;
 
@@ -603,7 +797,7 @@ export async function runPassiveScan(
     ok: true,
     url: page.finalUrl,
     level,
-    levelLabel: LEVEL_LABELS[level],
+    levelLabel,
     summaryLine,
     summary,
     findings,
