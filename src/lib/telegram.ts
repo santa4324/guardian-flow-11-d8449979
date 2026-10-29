@@ -4,27 +4,41 @@
  * Sends messages to a configured Telegram chat when key events happen
  * (new subscriptions, cancellations, payment failures, webhook errors).
  *
- * Environment variables:
- *   TELEGRAM_BOT_TOKEN — Bot token from @BotFather
- *   TELEGRAM_CHAT_ID   — Chat/group ID to send alerts to
+ * This is deliberately a SEPARATE bot from the one that serves scan/drift
+ * alerts (`stackshield_scan`, which uses TELEGRAM_BOT_TOKEN for the inbound
+ * webhook and per-user messages). Billing alerts are owner-only ops traffic and
+ * must not be mixed into that bot's chat.
  *
- * Both must be set for alerts to fire. If either is missing, alerts
- * are silently skipped (no errors thrown).
+ * Environment variables:
+ *   TELEGRAM_BILLING_BOT_TOKEN — token of the billing/ops bot from @BotFather
+ *   TELEGRAM_BILLING_CHAT_ID   — chat to deliver billing alerts to (owner's DM)
+ *
+ * Both must be set for alerts to fire. If either is missing, alerts are skipped
+ * with a warning in the logs (never thrown, so a missing bot can't break a
+ * webhook response).
  */
 
 const TELEGRAM_API = "https://api.telegram.org";
 
 /**
- * Send a message to the configured Telegram chat.
- * Silently no-ops if env vars are not set or if the API call fails.
+ * Send a message to the configured billing Telegram chat.
+ * Never throws: a Telegram outage must not turn a processed webhook into a 500.
+ * Skips with a log line when unconfigured, and logs the API's error description
+ * when Telegram rejects the send (wrong chat id, bot never started, etc.) —
+ * otherwise a misconfiguration is indistinguishable from "no events happened".
  */
 export async function sendTelegramAlert(message: string): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
+  const token = process.env.TELEGRAM_BILLING_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_BILLING_CHAT_ID;
+  if (!token || !chatId) {
+    console.warn(
+      "[telegram] billing alert skipped: TELEGRAM_BILLING_BOT_TOKEN / TELEGRAM_BILLING_CHAT_ID not set",
+    );
+    return;
+  }
 
   try {
-    await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
+    const res = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -34,9 +48,13 @@ export async function sendTelegramAlert(message: string): Promise<void> {
         disable_web_page_preview: true,
       }),
     });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      console.warn(`[telegram] billing alert rejected: ${res.status} ${detail.slice(0, 200)}`);
+    }
   } catch (err) {
     // Never let a Telegram failure break the webhook handler
-    console.warn("[telegram] Failed to send alert:", err);
+    console.warn("[telegram] Failed to send billing alert:", err);
   }
 }
 
