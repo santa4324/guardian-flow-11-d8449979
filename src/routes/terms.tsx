@@ -8,7 +8,7 @@ export const Route = createFileRoute("/terms")({
       { title: "Terms of Service — StackShield" },
       { name: "description", content: "The terms governing use of StackShield's beta AI-assisted security scanning and remediation service for Supabase, GitHub, and Vercel." },
       { property: "og:title", content: "Terms of Service — StackShield" },
-      { property: "og:description", content: "The terms governing use of StackShield's beta security scanning and remediation service." },
+      { property: "og:description", content: "The terms governing your use of StackShield's beta security scanning and remediation service." },
       { property: "og:url", content: "https://stackshield.org/terms" },
     ],
     links: [{ rel: "canonical", href: "https://stackshield.org/terms" }],
@@ -22,241 +22,363 @@ function TermsPage() {
   return (
     <LegalShell title="Terms of Service" updated={UPDATED}>
       <p>
-        These Terms of Service ("Terms") govern your use of StackShield's beta security scanning and
-        remediation service (the "Service"). The Service is operated by Santa Singh Sehra
-        ("StackShield," "we," or "us"). By creating an account — which requires affirmatively accepting
-        these Terms and our <Link to="/privacy">Privacy Policy</Link> — or by connecting Supabase,
-        GitHub, or Vercel to StackShield, you agree to these Terms. That acceptance covers the billing
-        terms in Section 10, including the prorated charges described there when you change plans.
+        These Terms of Service ("Terms") are an agreement between you and Santa Singh Sehra, an
+        individual operator based in Kenya ("StackShield," "we," "us," or "our"). They govern your
+        use of stackshield.org and the StackShield security scanning and remediation service (the
+        "Service"). By creating an account — which requires accepting these Terms, accepting our{" "}
+        <Link to="/privacy">Privacy Policy</Link>, and confirming that you are at least 18 — or by
+        connecting a Supabase, GitHub, or Vercel account, you agree to them. If you do not agree,
+        please do not use the Service.
+      </p>
+
+      <h2>The short version</h2>
+      <ul>
+        <li>
+          <strong>StackShield is beta software.</strong> It may contain bugs, change without notice,
+          or be discontinued. There is no uptime guarantee.
+        </li>
+        <li>
+          <strong>Nothing changes in your accounts without your approval</strong> — except low-risk
+          fixes you explicitly opt into auto-merging.
+        </li>
+        <li>
+          <strong>AI output can be wrong.</strong> You review every proposed fix before it is
+          applied, and you are responsible for that review.
+        </li>
+        <li>
+          <strong>Paid plans renew monthly until you cancel.</strong> You can cancel at any time from{" "}
+          <Link to="/billing">Billing</Link>.
+        </li>
+        <li>
+          <strong>You own your code and data.</strong> We process them only to deliver the scans and
+          fixes you ask for. We do not sell your data.
+        </li>
+        <li>
+          <strong>We limit our liability and the Service is provided "as is."</strong> No security
+          tool can promise complete protection.
+        </li>
+      </ul>
+      <p>
+        The rest of this page explains these points in full. Where a summary above and a detailed
+        section disagree, the detailed section applies.
       </p>
 
       <h2>1. Beta status</h2>
       <p>
-        StackShield is currently in a <strong>limited beta</strong>, capped at 100 users. The Service
-        is provided for evaluation purposes and:
+        StackShield is currently in a <strong>limited beta</strong>, capped at 100 accounts. The
+        Service is offered for evaluation and:
       </p>
       <ul>
         <li>May contain bugs, incomplete features, or behavior that changes without notice.</li>
-        <li>Has no guaranteed uptime or service-level agreement (SLA).</li>
-        <li>May be modified, suspended, or discontinued at any time during the beta period.</li>
-        <li>May have its beta cohort closed to new signups once capacity is reached.</li>
+        <li>Has no guaranteed uptime and no service-level agreement (SLA).</li>
+        <li>May be modified, suspended, or discontinued at any time during the beta.</li>
+        <li>May be closed to new signups once the beta cohort is full.</li>
       </ul>
       <p>
-        We will make reasonable efforts to notify active beta users before making changes that
-        materially affect their access or data.
+        We will make reasonable efforts to notify active beta users by email or in-app notice before
+        changes that materially affect their access to the Service or their data.
       </p>
 
-      <h2>1a. Who can use the Service</h2>
+      <h2>2. Who can use the Service</h2>
       <p>
-        You must be at least 18 years old and legally able to enter into a binding contract to
-        create an account or use the Service. The Service is not directed to children, and we do
-        not knowingly collect personal information from anyone under 18. Accounts must be created
-        by an individual, and you confirm your age when you sign up. If we learn that an account
-        belongs to someone under 18, we will close it.
+        You must be at least 18 years old and legally able to enter into a binding contract to create
+        an account or use the Service. You confirm your age when you sign up, and we do not collect
+        your date of birth. Accounts must be created and used by an individual — automated
+        registration is not permitted. The Service is not directed to children, and if we learn that
+        an account belongs to someone under 18, we will close it. You may not use the Service if you
+        are barred from receiving it under the laws that apply to you.
       </p>
 
-      <h2>2. What the Service does</h2>
+      <h2>3. What the Service does — and does not do</h2>
       <p>
-        StackShield connects to your Supabase, GitHub, and/or Vercel accounts (whichever you choose
-        to authorize) to scan for common misconfigurations — including exposed keys, disabled Row
-        Level Security, and open CORS policies — and to propose fixes for issues it finds. You can
-        also enable scheduled rescans (daily or weekly, at a time you choose) that detect new issues
-        automatically and notify you via Telegram, generate a shareable security badge for your
-        landing page, and connect AI assistants like Claude Code or Cursor through the StackShield
-        MCP server using a revocable API key. Fix analysis is performed using an AI provider you
-        connect yourself under a Bring Your Own Key (BYOK) model (see Section 6). StackShield does
-        not include AI usage costs in any plan.
+        StackShield connects to the Supabase, GitHub, and/or Vercel accounts you choose to authorize
+        and looks for common misconfigurations — including exposed keys, disabled Row Level Security,
+        and open CORS policies — then proposes fixes for what it finds. Depending on your plan and
+        settings, the Service can also run scheduled rescans (daily or weekly, at a time you choose)
+        and alert you by Telegram when new issues appear, generate a shareable security badge,
+        produce remediation receipts, and expose the StackShield MCP server so AI tools such as
+        Claude Code or Cursor can run scans as you using a revocable API key.
       </p>
-
-      <h2>3. Every fix requires your explicit approval</h2>
       <p>
-        StackShield does not apply any change to your connected Supabase, GitHub, or Vercel account
-        without you first reviewing the exact proposed change and explicitly confirming it. If you
-        opt in to "auto-merge low-risk fixes," approved low-risk fix pull requests may be merged
-        automatically — fixes tagged "needs-review" always wait for your explicit approval. If you
-        encounter behavior that differs from this description, that is a product bug, not intended
-        behavior, and you should report it to us immediately at{" "}
-        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
+        The Service is <strong>one layer of defense, not a guarantee</strong>. It does not perform a
+        full security audit, it does not detect every vulnerability class, and it is not a substitute
+        for code review, penetration testing, or professional security advice. Findings reflect the
+        configuration and code visible to the Service at the time of a scan and may become outdated
+        the moment your project changes.
       </p>
 
-      <h2>4. Your responsibility</h2>
-      <p>You are solely responsible for:</p>
+      <h2>4. Accounts and connected services</h2>
+      <p>
+        You are responsible for keeping your StackShield login credentials secure, for all activity
+        under your account, and for the accuracy of the information you give us. By connecting a
+        third-party account, you grant StackShield permission to access it through the OAuth tokens
+        you approve, solely to perform the scans and fixes you request. You confirm that you own the
+        accounts and projects you connect or that you have the owner's permission to connect them.
+      </p>
+      <p>
+        You may revoke our access at any time from your StackShield settings or directly within the
+        connected service. Revoking access disables the related functionality. Your use of Supabase,
+        GitHub, Vercel, Telegram, and any AI provider remains governed by their own terms, and you
+        are responsible for complying with them.
+      </p>
+
+      <h2>5. Fixes require your approval</h2>
+      <p>
+        StackShield does not change your connected Supabase, GitHub, or Vercel accounts without your
+        explicit confirmation of the exact proposed change — with one exception: if you turn on
+        "auto-merge low-risk fixes," approved low-risk pull requests may be merged automatically.
+        Fixes marked "needs-review" always wait for your explicit approval, even when auto-merge is
+        enabled. An unapproved change reaching your account would be a product bug, not intended
+        behavior — please report it to{" "}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a> immediately.
+      </p>
+
+      <h2>6. Your responsibilities</h2>
+      <p>You are responsible for:</p>
       <ul>
         <li>Reviewing the exact change shown before confirming it.</li>
         <li>
-          Testing fixes in a non-production or staging environment before applying to production
-          where practical.
+          Testing fixes in a non-production or staging environment first, where practical, and
+          verifying that they work for your application.
+        </li>
+        <li>Keeping your own backups so that a failed or incorrect change is recoverable.</li>
+        <li>
+          Having the legal authority to connect and scan the accounts and projects you authorize.
         </li>
         <li>
-          Ensuring you have the legal authority to connect the Supabase, GitHub, and Vercel
-          accounts/projects you authorize (e.g., you are the owner or have permission from the
-          owner).
-        </li>
-        <li>
-          Complying with the terms of service of Supabase, GitHub, Vercel, and any AI provider you
+          Complying with the terms of Supabase, GitHub, Vercel, Telegram, and any AI provider you
           connect.
         </li>
-      </ul>      <h2>5. Required third-party access</h2>
-      <p>By connecting an account, you grant StackShield permission to access that account via the
-        OAuth or API tokens you provide, solely to perform the scans and approved fixes you request.
-        You may revoke this access at any time from your account settings or directly within the
-        connected third-party service; revoking access will disable related functionality.
-      </p>
+      </ul>
+
+      <h2>7. Bring your own AI provider key (BYOK)</h2>
       <p>
-        Our sub-processors (Supabase, Polar, Ollama Cloud, and our email provider) process data on
-        our behalf under contractual obligations. A full sub-processor list and our Data Processing
-        Addendum are available in our <Link to="/privacy">Privacy Policy</Link> (Sections 11 and
-        12). If you require a separately executed DPA for enterprise procurement, contact{' '}
-        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>.
+        AI-assisted fix analysis runs on an AI provider account that you connect and pay for
+        separately (currently Ollama Cloud). Your key is encrypted at rest and used only to serve
+        your own requests. You are responsible for your AI provider costs, usage limits, and
+        compliance with that provider's terms. StackShield does not include AI usage costs in any
+        plan, does not mark up AI usage, and is not responsible for charges incurred on your
+        connected key. Your plan's monthly AI fix allowance (for example, 20 fixes per month on
+        Starter and 200 on Pro) is described on our <Link to="/pricing">pricing page</Link>.
       </p>
 
-      <h2>6. Bring Your Own Key (BYOK)</h2>
-      <p>
-        Fix analysis uses an AI provider account you connect and pay for separately (currently Ollama
-        Cloud). You are solely responsible for your own AI provider costs, usage limits, and
-        compliance with that provider's terms. StackShield is not responsible for charges incurred on
-        your connected API key and does not mark up or bill for AI usage.
-      </p>
-
-      <h2>6a. AI-generated outputs</h2>
+      <h2>8. AI-generated output</h2>
       <p>
         Scan findings, proposed fixes, and remediation suggestions are generated by third-party AI
-        models under your own BYOK credentials. While we design our prompts and validation logic to
-        produce accurate, safe outputs, <strong>AI-generated content may be incomplete, inaccurate,
-        or contain unintended side effects</strong>. You are solely responsible for reviewing every
-        proposed fix before applying it. StackShield does not guarantee the correctness, completeness,
-        or safety of any AI-generated output and disclaims liability for any harm caused by acting
-        on such outputs without your own verification.
+        models under your own BYOK credentials. We design our prompts and validation logic to produce
+        accurate, safe output, but{" "}
+        <strong>
+          AI-generated content may be incomplete, inaccurate, or contain unintended side effects
+        </strong>
+        . We do not guarantee the correctness, completeness, or safety of any AI-generated output and
+        are not liable for harm caused by applying such output without your own verification.
       </p>
 
-      <h2>7. "As is" — no warranty</h2>
+      <h2>9. Plans, prices, and automatic renewal</h2>
       <p>
-        The Service is provided <strong>"as is" and "as available,"</strong> without warranty of any
-        kind, express or implied. We do not warrant that:
+        The plans, prices, and included features currently offered are those shown on our{" "}
+        <Link to="/pricing">pricing page</Link>, and the price displayed when you subscribe is the
+        price that applies to you. Prices are in US Dollars and exclude any taxes that may apply;
+        applicable taxes are calculated at checkout based on your billing location.
       </p>
+      <p>
+        Paid plans are billed through our payment processor, Polar, which acts as merchant of record
+        and handles payment collection, invoicing, and sales tax.{" "}
+        <strong>Paid subscriptions renew automatically at the start of each monthly billing period
+        until you cancel</strong>, and the renewal amount is shown next to the subscribe button before
+        you commit.
+      </p>
+
+      <h2>10. Cancellation</h2>
+      <p>
+        You may cancel at any time from <Link to="/billing">Billing</Link> in your account. Cancellation
+        takes effect at the end of the current billing period: you keep access until then, and no
+        further charges are made. Deleting your account also cancels any active subscription
+        automatically (see Section 5 of our <Link to="/privacy">Privacy Policy</Link>). We do not
+        require an email or phone request to cancel, and you do not have to give a reason.
+      </p>
+
+      <h2>11. Refunds</h2>
+      <p>
+        Payments already made are generally non-refundable, and we do not pro-rate unused time when
+        you cancel mid-cycle. Exceptional cases — for example, a charge caused by a billing error on
+        our side — are reviewed individually when you contact us within 30 days of the charge. Our
+        full cancellation and refund policy, including the EU/UK 14-day right of withdrawal and how
+        it applies to immediate access to a digital service, is set out on our{" "}
+        <Link to="/refund">Refund Policy</Link> page. Nothing in these Terms limits a refund or
+        withdrawal right you have under mandatory consumer law.
+      </p>
+
+      <h2>12. Plan changes, failed payments, and price changes</h2>
+      <p>
+        <strong>Upgrades</strong> take effect immediately: Polar credits the unused portion of your
+        current plan and charges the prorated difference for the rest of the current billing period
+        to the payment method on file when you confirm the change. You are shown the amount before
+        that charge is made, and your next renewal is at the new plan's full price.{" "}
+        <strong>Downgrades</strong> also take effect immediately, and the unused portion of the
+        higher plan is credited toward future invoices rather than refunded. If your payment method
+        cannot be charged for a plan change or renewal, we may retry the charge, suspend paid
+        features, or move the account back to the Free plan; access granted while a payment is
+        pending does not waive the payment obligation.
+      </p>
+      <p>
+        We may change plan prices. For existing subscribers we will give notice by email or in-app
+        before a new price takes effect, and the new price applies from your next renewal after that
+        notice. If you do not want to continue at the new price, you may cancel before the renewal
+        date as described in Section 10. Beta pricing and any "founding user" terms are honored as
+        stated at signup unless we notify you otherwise in advance.
+      </p>
+
+      <h2>13. Acceptable use</h2>
+      <p>You agree not to:</p>
       <ul>
-        <li>All vulnerabilities will be detected.</li>
-        <li>Every proposed fix will be correct, complete, or free of side effects.</li>
-        <li>The Service will be uninterrupted, secure, or error-free.</li>
+        <li>
+          Connect, scan, or fix any account, project, or system you are not authorized to access.
+        </li>
+        <li>
+          Use the Service to gain unauthorized access to any system, or in a way that breaks the law
+          or a third party's rights.
+        </li>
+        <li>
+          Circumvent usage limits, rate limits, the beta signup cap, or the bot-protection checks on
+          our signup and scanning surfaces.
+        </li>
+        <li>
+          Resell, sublicense, or provide the Service to others as your own product, or use it to
+          attack, overload, or probe systems you do not own.
+        </li>
+        <li>
+          Upload or transmit malware, or attempt to compromise the integrity or security of the
+          Service itself.
+        </li>
+        <li>
+          Abuse our staff, use our notification channels (including Telegram) to send spam, or use the
+          Service for any purpose other than securing projects you are responsible for.
+        </li>
       </ul>
       <p>
-        No security tool can guarantee complete protection. StackShield is one layer of defense and
-        should be combined with code review, manual security audits, and other controls.
+        We may suspend or terminate accounts that violate this section. Where practical, we will tell
+        you why.
       </p>
 
-      <h2>8. Limitation of liability</h2>
+      <h2>14. Your content and our intellectual property</h2>
+      <p>
+        <strong>You keep everything you bring.</strong> Your code, configuration, project data, and
+        connected-account data remain yours. You grant us a limited, non-exclusive license to access,
+        process, and display that material only as needed to operate the Service for you — running
+        the scans and fixes you request — and as described in our{" "}
+        <Link to="/privacy">Privacy Policy</Link>. That license ends when your data is deleted.
+      </p>
+      <p>
+        <strong>We keep what we build.</strong> The Service, including its software, design, prompts,
+        detection rules, and the StackShield name and marks, belongs to us and our licensors. These
+        Terms do not grant you any ownership of, or right to copy, resell, or reuse, the Service or
+        its components. You may not use our marks for promotional purposes without written
+        permission.
+      </p>
+      <p>
+        <strong>Feedback is welcome and non-confidential.</strong> If you send us suggestions, we may
+        use them to improve the Service without obligation or compensation to you.
+      </p>
+
+      <h2>15. Availability, changes, and no warranty</h2>
+      <p>
+        We may add, change, or remove features during the beta, and we may suspend the Service for
+        maintenance or because of an incident. The Service is provided{" "}
+        <strong>"as is" and "as available,"</strong> without warranty of any kind, express or
+        implied, including any implied warranty of merchantability, fitness for a particular purpose,
+        or non-infringement. We do not warrant that all vulnerabilities will be detected, that every
+        proposed fix will be correct, complete, or free of side effects, or that the Service will be
+        uninterrupted, secure, or error-free.
+      </p>
+
+      <h2>16. Limitation of liability</h2>
       <p>To the maximum extent permitted by law:</p>
       <ul>
         <li>
-          StackShield and its operators are not liable for any indirect, incidental, special, or
-          consequential damages, including data loss, downtime, or security incidents, arising from
-          your use of the Service.
+          StackShield and its operator are not liable for indirect, incidental, special,
+          consequential, or punitive damages, or for lost profits, lost revenue, lost data, downtime,
+          or security incidents, arising from your use of the Service.
         </li>
         <li>
-          Our total liability for any claim arising from the Service is limited to the greater of (a)
-          the amount you paid us in the 12 months before the claim, or (b) USD $100 — except where a
-          fix you did not review and approve caused the harm, in which case this cap does not apply.
+          Our total liability for all claims relating to the Service is limited to the greater of (a)
+          the amount you paid us in the 12 months before the claim or (b) USD $100. This cap does not
+          apply where a change we applied to your account without your review and approval caused the
+          harm.
         </li>
-        <li>Nothing in these Terms limits liability that cannot be limited under applicable law.</li>
+        <li>
+          Nothing in these Terms limits liability that cannot lawfully be limited, and nothing here
+          reduces your mandatory consumer rights.
+        </li>
       </ul>
 
-      <h2>9. Indemnification</h2>
+      <h2>17. Indemnification</h2>
       <p>
-        You agree to indemnify and hold StackShield harmless from claims, damages, or expenses
-        arising from: (a) your misuse of the Service, (b) your violation of these Terms, or (c) your
-        connecting accounts or projects you were not authorized to connect.
+        You agree to indemnify and hold StackShield harmless from third-party claims, damages, and
+        reasonable expenses arising from: (a) your misuse of the Service, (b) your breach of these
+        Terms, or (c) your connecting or scanning accounts and projects you were not authorized to
+        connect.
       </p>
 
-      <h2>10. Subscriptions, billing, and refunds</h2>
+      <h2>18. Termination</h2>
       <p>
-        Paid plans, if any during beta, are billed through our payment processor (Polar), which acts
-        as merchant of record and handles payment collection, invoicing, and sales tax. The plans,
-        prices, and included features currently offered are those shown on our{" "}
-        <Link to="/pricing">pricing page</Link>, and the price displayed when you subscribe is the
-        price that applies to you. Prices are in US Dollars and exclude any taxes that may apply.
-        Your subscription renews automatically at the start of each monthly billing period until you
-        cancel it.
-        Subscriptions renew automatically until cancelled. You may cancel at any time from your
-        account settings; cancellation takes effect at the end of the current billing period, and you
-        will retain access until then. Deleting your account also automatically cancels any active
-        subscription (see our <Link to="/privacy">Privacy Policy</Link>, Section 5).
-      </p>
-      <p>
-        <strong>
-          All sales are final. We do not offer refunds for subscription payments already processed,
-          except where a refund or a right of withdrawal is required by applicable law
-        </strong>{" "}
-        — for example, consumers in the European Union and United Kingdom have a statutory 14-day
-        right of withdrawal on most digital subscription purchases under EU/UK consumer protection
-        law, unless that right has been expressly waived at the time of purchase (such as by
-        acknowledging immediate access to the Service). Where such a legal right applies to you, we
-        will honor it as required; nothing in this section limits any right you cannot lawfully
-        waive.
-      </p>
-      <p>
-        <strong>Changing plans mid-cycle.</strong> If you upgrade to a higher plan, the change takes
-        effect immediately: Polar credits the unused portion of your current plan, charges the
-        prorated difference for the remainder of the current billing period to your payment method
-        on file at the moment you confirm the change, and your next renewal is at the new plan's
-        full price. You are shown a confirmation before that charge is made. If you downgrade, the
-        change also takes effect immediately, and the unused portion of the higher plan is credited
-        toward future invoices rather than refunded. If your payment method cannot be charged for a
-        plan change or renewal, we may retry the charge, suspend paid features, or return the
-        account to the Free plan; access granted while a payment is pending does not mean the
-        payment obligation is waived.
-      </p>
-      <p>
-        <strong>Price changes.</strong> We may change plan prices. For existing subscribers we will
-        give notice by email or in-app before a new price takes effect, and the new price applies
-        from your next renewal after that notice. If you do not want to continue at the new price,
-        you may cancel before the renewal date as described above.
-      </p>
-      <p>
-        Beta pricing and any "founding user" terms will be honored as stated at signup unless you're
-        notified otherwise in advance.
+        You may stop using the Service and delete your account at any time. We may suspend or
+        terminate an account that violates these Terms, abuses the Service, attempts to compromise
+        its integrity, or where we are required to do so by law. On termination, your right to use
+        the Service ends, and we delete your data as described in our{" "}
+        <Link to="/privacy">Privacy Policy</Link>. Sections 8 (AI-generated output), 14 (content and
+        intellectual property), 15 (no warranty), 16 (limitation of liability), 17
+        (indemnification), and 20 (governing law) survive termination.
       </p>
 
-      <h2>11. Termination</h2>
+      <h2>19. Changes to these Terms</h2>
       <p>
-        We may suspend or terminate accounts that violate these Terms, abuse the Service, or attempt
-        to compromise its integrity. You may close your account at any time. On termination, Section
-        8 (Limitation of Liability), Section 9 (Indemnification), and Section 10 (Refunds) survive.
+        We may update these Terms as the beta evolves. We will update the "Last updated" date above,
+        and for material changes we will notify active users by email or in-app notice before the
+        changes take effect. Continuing to use the Service after a change takes effect means you
+        accept the updated Terms. If you do not accept them, you may cancel and stop using the
+        Service.
       </p>
 
-      <h2>12. Changes to these Terms</h2>
-      <p>
-        We may update these Terms as the beta evolves. We'll update the "Last updated" date above
-        and, for material changes, notify active users by email or in-app notice before the changes
-        take effect.
-      </p>
-
-      <h2>13. Governing law and disputes</h2>
+      <h2>20. Governing law and disputes</h2>
       <p>
         These Terms are governed by the laws of the Republic of Kenya, without regard to
-        conflict-of-law principles. Any dispute arising from these Terms or the Service will first be
-        attempted to be resolved informally by contacting{" "}
-        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>; if unresolved, disputes
-        will be subject to the exclusive jurisdiction of the courts of Nairobi, Kenya.
+        conflict-of-law principles, and mandatory consumer protections in your country of residence
+        still apply to you. Before starting formal proceedings, please contact us at{" "}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a> so we can try to resolve
+        the issue informally. If we cannot, disputes are subject to the exclusive jurisdiction of the
+        courts of Nairobi, Kenya.
       </p>
 
-      <h2>14. General</h2>
+      <h2>21. General</h2>
       <ul>
         <li>
-          <strong>Severability</strong>: if any provision of these Terms is found unenforceable, the
-          rest remain in effect.
+          <strong>Severability:</strong> if any provision is found unenforceable, the rest remain in
+          effect.
         </li>
         <li>
-          <strong>Entire agreement</strong>: these Terms, together with the{" "}
-          <Link to="/privacy">Privacy Policy</Link>, are the entire agreement between you and
-          StackShield regarding the Service.
+          <strong>No waiver:</strong> if we do not enforce a provision, we do not give up the right to
+          enforce it later.
         </li>
         <li>
-          <strong>Assignment</strong>: you may not assign these Terms without our consent; we may
-          assign them in connection with a merger, acquisition, or sale of assets.
+          <strong>Entire agreement:</strong> these Terms, together with our{" "}
+          <Link to="/privacy">Privacy Policy</Link>,{" "}
+          <Link to="/refund">Refund Policy</Link>, and{" "}
+          <Link to="/cookies">Cookie Policy</Link>, are the entire agreement between you and
+          StackShield about the Service.
+        </li>
+        <li>
+          <strong>Assignment:</strong> you may not assign these Terms without our consent; we may
+          assign them in connection with a merger, acquisition, or sale of assets, and we will notify
+          you if that happens.
+        </li>
+        <li>
+          <strong>Force majeure:</strong> we are not liable for delay or failure caused by events
+          beyond our reasonable control.
         </li>
       </ul>
 
-      <h2>15. Contact</h2>
+      <h2>22. Contact</h2>
       <p>
         Questions about these Terms:{" "}
         <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>
