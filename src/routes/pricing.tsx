@@ -122,6 +122,23 @@ const BYOK_NOTE =
 const TAX_NOTE =
   "Prices shown in USD. Taxes may apply and will be calculated at checkout based on your billing location.";
 
+// Customer-facing explanation of mid-cycle plan changes, so the prorated charge
+// that an upgrade triggers is expected rather than a surprise on the invoice.
+const PLAN_CHANGE_NOTES: { label: string; text: string }[] = [
+  {
+    label: "Upgrades apply immediately.",
+    text: "The unused portion of your current plan is credited and you are charged only the prorated difference for the rest of this billing period — upgrading from Starter to Pro halfway through a month bills roughly half the difference, not the full Pro price. You confirm the charge before it happens, and your next renewal is at the new plan's full price.",
+  },
+  {
+    label: "Downgrades also apply immediately.",
+    text: "Your unused time on the higher plan is credited toward future invoices rather than refunded.",
+  },
+  {
+    label: "Cancelling",
+    text: "keeps your current plan active until the end of the period you have already paid for, then the account returns to Free.",
+  },
+];
+
 // Client-side hardcoded live Polar Product IDs. Passed to the server function so
 // checkout works even if server env injection fails at build time.
 const LIVE_POLAR_PRODUCT_IDS: Record<"starter" | "pro", string> = {
@@ -358,6 +375,17 @@ function PricingPage() {
             <li>• {BYOK_NOTE}</li>
             <li>• The <strong className="text-zinc-200">Production Readiness Checklist</strong> PDF — a step-by-step guide to hardening your app beyond automated scanning — is available to download from your dashboard on <strong className="text-zinc-200">Starter and Pro only</strong>. It is not included in the Free plan.</li>
             <li>• Cancel anytime from your <Link to="/billing" className="text-emerald-300 hover:underline">billing dashboard</Link>. See our <Link to="/refund" className="text-emerald-300 hover:underline">refund policy</Link>.</li>
+          </ul>
+        </section>
+
+        <section className="mx-auto mt-6 max-w-3xl rounded-lg border border-white/10 bg-zinc-900/30 p-6 text-sm text-zinc-400">
+          <h2 className="text-base font-semibold text-zinc-200">Changing plans</h2>
+          <ul className="mt-3 space-y-2 text-xs leading-relaxed">
+            {PLAN_CHANGE_NOTES.map((note) => (
+              <li key={note.label}>
+                • <strong className="text-zinc-200">{note.label}</strong> {note.text}
+              </li>
+            ))}
           </ul>
         </section>
       </main>

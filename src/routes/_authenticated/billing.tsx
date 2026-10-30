@@ -102,7 +102,7 @@ function BillingPage() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
         <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Current plan and subscription. Payments are processed by Polar (sandbox mode for testing).
+          Current plan and subscription. Payments are processed by Polar.
         </p>
 
         {(() => {
