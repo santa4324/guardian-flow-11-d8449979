@@ -15,7 +15,7 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
-const UPDATED = "September 4, 2026";
+const UPDATED = "October 30, 2026";
 
 function PrivacyPage() {
   return (
@@ -74,8 +74,37 @@ function PrivacyPage() {
             <td>Public instant-scan requests: the URL you submit and your IP address</td>
             <td>To run the no-login scanner and enforce per-IP rate limits (no account involved)</td>
           </tr>
+          <tr>
+            <td>
+              Billing details and payment method information you enter at checkout (name, billing
+              address, tax ID, card details)
+            </td>
+            <td>
+              Collected and held by our payment processor, Polar — we never receive or store your
+              full card number
+            </td>
+          </tr>
+          <tr>
+            <td>
+              Subscription record: plan, status, current period end, and the Polar customer and
+              subscription identifiers
+            </td>
+            <td>
+              To apply your plan, show your billing page, and reconcile invoices, plan changes, and
+              credits
+            </td>
+          </tr>
         </tbody>
       </table>
+      <p>
+        <strong>Payments.</strong> Paid plans are processed by Polar, which acts as merchant of
+        record. Polar collects your billing details and payment method directly and charges your
+        subscription each period; StackShield receives only the subscription status and identifiers
+        needed to activate your plan. When you upgrade or downgrade, Polar issues the resulting
+        prorated invoice or credit note against your payment method — we do not compute or process
+        that charge ourselves. Invoices, receipts, and related tax records are retained by Polar
+        under their own retention policies (see Section 5).
+      </p>
       <p>
         We do not request or store more access than is needed to perform the scans and fixes you
         initiate. For Supabase, GitHub, and Vercel, we connect exclusively via OAuth (short-lived,

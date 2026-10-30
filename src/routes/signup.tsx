@@ -68,6 +68,9 @@ function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [capBlocked, setCapBlocked] = useState(false);
+  // Explicit, affirmative acceptance of the legal terms. Required before the
+  // account is created, so consent is obtained rather than implied by signing up.
+  const [agreed, setAgreed] = useState(false);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetId = useRef<string | null>(null);
   const isFull = capacity.full || capBlocked;
@@ -115,6 +118,11 @@ function SignupPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (!agreed) {
+      setError("Please accept the Terms of Service and Privacy Policy to create an account.");
+      return;
+    }
 
     // Verify Turnstile token if configured
     if (TURNSTILE_SITE_KEY) {
@@ -219,6 +227,36 @@ function SignupPage() {
                     />
                   </div>
                 )}
+                <label className="flex items-start gap-2 text-[11px] leading-relaxed text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 accent-emerald-500"
+                  />
+                  <span>
+                    I have read and agree to the{" "}
+                    <Link
+                      to="/terms"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:text-zinc-100"
+                    >
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      to="/privacy"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:text-zinc-100"
+                    >
+                      Privacy Policy
+                    </Link>
+                    , including the billing and plan-change terms for paid plans (Terms, Section
+                    10).
+                  </span>
+                </label>
                 {error && (
                   <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                     {error}
@@ -231,15 +269,7 @@ function SignupPage() {
                   {busy ? "Creating account…" : "Create account"}
                 </button>
                 <p className="text-center text-[11px] text-zinc-400">
-                  By creating an account you agree to our{" "}
-                  <Link to="/terms" className="underline hover:text-zinc-300">
-                    Terms
-                  </Link>{" "}
-                  and{" "}
-                  <Link to="/privacy" className="underline hover:text-zinc-300">
-                    Privacy Policy
-                  </Link>
-                  .
+                  You must accept the terms above before your account can be created.
                 </p>
               </form>
               <div className="mt-4 text-center text-xs text-zinc-400">

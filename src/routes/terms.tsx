@@ -16,16 +16,18 @@ export const Route = createFileRoute("/terms")({
   component: TermsPage,
 });
 
-const UPDATED = "September 4, 2026";
+const UPDATED = "October 30, 2026";
 
 function TermsPage() {
   return (
     <LegalShell title="Terms of Service" updated={UPDATED}>
       <p>
         These Terms of Service ("Terms") govern your use of StackShield's beta security scanning and
-        remediation service (the "Service"), operated by Santa Singh Sehra ("StackShield," "we,"
-        "us"). By creating an account or connecting Supabase, GitHub, or Vercel to StackShield, you
-        agree to these Terms.
+        remediation service (the "Service"). The Service is operated by Santa Singh Sehra
+        ("StackShield," "we," or "us"). By creating an account — which requires affirmatively accepting
+        these Terms and our <Link to="/privacy">Privacy Policy</Link> — or by connecting Supabase,
+        GitHub, or Vercel to StackShield, you agree to these Terms. That acceptance covers the billing
+        terms in Section 10, including the prorated charges described there when you change plans.
       </p>
 
       <h2>1. Beta status</h2>
@@ -158,7 +160,13 @@ function TermsPage() {
 
       <h2>10. Subscriptions, billing, and refunds</h2>
       <p>
-        Paid plans, if any during beta, are billed through our payment processor (Polar).
+        Paid plans, if any during beta, are billed through our payment processor (Polar), which acts
+        as merchant of record and handles payment collection, invoicing, and sales tax. The plans,
+        prices, and included features currently offered are those shown on our{" "}
+        <Link to="/pricing">pricing page</Link>, and the price displayed when you subscribe is the
+        price that applies to you. Prices are in US Dollars and exclude any taxes that may apply.
+        Your subscription renews automatically at the start of each monthly billing period until you
+        cancel it.
         Subscriptions renew automatically until cancelled. You may cancel at any time from your
         account settings; cancellation takes effect at the end of the current billing period, and you
         will retain access until then. Deleting your account also automatically cancels any active
@@ -175,6 +183,24 @@ function TermsPage() {
         acknowledging immediate access to the Service). Where such a legal right applies to you, we
         will honor it as required; nothing in this section limits any right you cannot lawfully
         waive.
+      </p>
+      <p>
+        <strong>Changing plans mid-cycle.</strong> If you upgrade to a higher plan, the change takes
+        effect immediately: Polar credits the unused portion of your current plan, charges the
+        prorated difference for the remainder of the current billing period to your payment method
+        on file at the moment you confirm the change, and your next renewal is at the new plan's
+        full price. You are shown a confirmation before that charge is made. If you downgrade, the
+        change also takes effect immediately, and the unused portion of the higher plan is credited
+        toward future invoices rather than refunded. If your payment method cannot be charged for a
+        plan change or renewal, we may retry the charge, suspend paid features, or return the
+        account to the Free plan; access granted while a payment is pending does not mean the
+        payment obligation is waived.
+      </p>
+      <p>
+        <strong>Price changes.</strong> We may change plan prices. For existing subscribers we will
+        give notice by email or in-app before a new price takes effect, and the new price applies
+        from your next renewal after that notice. If you do not want to continue at the new price,
+        you may cancel before the renewal date as described above.
       </p>
       <p>
         Beta pricing and any "founding user" terms will be honored as stated at signup unless you're
