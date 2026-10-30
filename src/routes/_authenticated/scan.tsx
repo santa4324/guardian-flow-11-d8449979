@@ -533,6 +533,7 @@ void _stnl;
 /** Shape returned per provider by getProviderConnections (see provider-oauth.functions.ts). */
 type ProviderConnection = {
   provider: string;
+  label?: string;
   available: boolean;
   connected: boolean;
   projectRef: string | null;
@@ -1722,6 +1723,12 @@ function ScanScheduleCard() {
         <button
           onClick={async () => {
             const targets = rows.filter((r: any) => r.connected && r.projectRef);
+            // Connected but with no project/repo chosen: nothing to scan. Say so —
+            // silently scanning fewer projects than are connected looked like the
+            // scan had failed for the rest.
+            const unscanned = (rows as ProviderConnection[])
+              .filter((r) => r.connected && !r.projectRef)
+              .map((r) => String(r.label ?? r.provider));
             if (targets.length === 0) return;
             setRunState({
               busy: true,
@@ -1754,7 +1761,7 @@ function ScanScheduleCard() {
                   ? `${scanned}/${targets.length} scanned · ${errors.join("; ")}`
                   : `${scanned} project(s) scanned · ${newTotal} new finding(s) · Telegram: ${
                       telegram ? "sent" : (telegramError ?? "not sent")
-                    }`,
+                    }${unscanned.length > 0 ? ` · not scanned (no project selected): ${unscanned.join(", ")}` : ""}`,
             });
           }}
           disabled={
