@@ -2,6 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { logInfo, logWarn, logError } from "@/lib/observability";
 import { sendTelegramAlert, formatSubscriptionAlert } from "@/lib/telegram";
 
+// Paid tiers in ascending order. A plan the customer has not paid for must never
+// move the account up this ladder; see the `subscription.*` handler below.
+const PLAN_RANK: Record<string, number> = { free: 0, starter: 1, pro: 2 };
+
 // Polar sends Standard Webhooks headers (webhook-id, webhook-timestamp, webhook-signature).
 // We verify with POLAR_WEBHOOK_SECRET, then upsert subscription state in our DB.
 //
@@ -187,17 +191,52 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
               const isActive = status === "active" || status === "trialing";
               const plan = isActive ? planFromProduct(productId) : "free";
               const periodEnd = data?.current_period_end ?? data?.ends_at ?? null;
+              const subscriptionId: string | null = data?.id ?? null;
+
+              // A Polar subscription is switched to the new product as soon as
+              // the plan-change PATCH lands, and the prorated invoice is
+              // collected separately — this event therefore fires for a switch
+              // whose card was *declined*. Raising the plan here is what let an
+              // unpaid upgrade sit on Pro until dunning. So: on an existing
+              // subscription (same id, different plan) an upwards move is only
+              // a request for payment. `order.paid` — the authoritative proof —
+              // grants it, and the checkout path (brand-new subscription) is
+              // unaffected because payment is taken before it is created.
+              const { data: existingRow } = await supabaseAdmin
+                .from("subscriptions")
+                .select("plan, polar_subscription_id")
+                .eq("user_id", userId)
+                .maybeSingle();
+              const storedPlan = String(
+                (existingRow as { plan?: string } | null)?.plan ?? "free",
+              ).toLowerCase() as "free" | "starter" | "pro";
+              const isPlanChangeOnExistingSub =
+                Boolean(subscriptionId) &&
+                (existingRow as { polar_subscription_id?: string } | null)
+                  ?.polar_subscription_id === subscriptionId &&
+                storedPlan !== plan;
+              let grantedPlan = plan;
+              if (
+                isPlanChangeOnExistingSub &&
+                (PLAN_RANK[plan] ?? 0) > (PLAN_RANK[storedPlan] ?? 0)
+              ) {
+                grantedPlan = storedPlan;
+                logInfo(
+                  { event: "polar.webhook.upgrade_awaiting_payment", type, dataId: subscriptionId },
+                  { requestedPlan: plan, keptPlan: storedPlan },
+                );
+              }
 
               await supabaseAdmin.from("subscriptions").upsert({
                 user_id: userId,
-                plan,
+                plan: grantedPlan,
                 status: isActive ? "active" : status,
                 provider: "polar",
-                polar_subscription_id: data?.id ?? null,
+                polar_subscription_id: subscriptionId,
                 polar_customer_id: data?.customer_id ?? data?.customer?.id ?? null,
                 current_period_end: periodEnd,
               });
-              await supabaseAdmin.from("profiles").update({ plan }).eq("id", userId);
+              await supabaseAdmin.from("profiles").update({ plan: grantedPlan }).eq("id", userId);
               break;
             }
 
@@ -217,10 +256,39 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
               }
               if (!userId) return new Response("ok");
 
-              const revoked = type === "subscription.revoked";
-              const plan = revoked
-                ? "free"
-                : planFromProduct(data?.product_id ?? data?.product?.id);
+              // A failed payment must not leave the paid plan active, so
+              // revocation and dunning (past_due) drop the account to Free
+              // until an `order.paid` restores it — but only for the tier the
+              // customer actually had. Dunning can also be triggered by the
+              // prorated charge of a switch whose payment never cleared (see
+              // the `subscription.*` handler above): that tier was never
+              // granted, so it must not cost them the plan they paid for.
+              const eventPlan = planFromProduct(data?.product_id ?? data?.product?.id);
+              let plan: "free" | "starter" | "pro" = eventPlan;
+              let paidPlanLapsed = false;
+              if (type === "subscription.revoked") {
+                plan = "free";
+                paidPlanLapsed = true;
+              } else if (type === "subscription.past_due") {
+                const { data: currentRow } = await supabaseAdmin
+                  .from("subscriptions")
+                  .select("plan")
+                  .eq("user_id", userId)
+                  .maybeSingle();
+                const storedPlan = String(
+                  (currentRow as { plan?: string } | null)?.plan ?? "free",
+                ).toLowerCase() as "free" | "starter" | "pro";
+                if ((PLAN_RANK[eventPlan] ?? 0) > (PLAN_RANK[storedPlan] ?? 0)) {
+                  plan = storedPlan;
+                  logWarn(
+                    { event: "polar.webhook.past_due_unconfirmed_upgrade", dataId: data?.id },
+                    { failedPlan: eventPlan, keptPlan: storedPlan },
+                  );
+                } else {
+                  plan = "free";
+                  paidPlanLapsed = true;
+                }
+              }
               await supabaseAdmin.from("subscriptions").upsert({
                 user_id: userId,
                 plan,
@@ -230,13 +298,64 @@ export const Route = createFileRoute("/api/public/webhooks/polar")({
                 polar_customer_id: data?.customer_id ?? data?.customer?.id ?? null,
                 current_period_end: data?.current_period_end ?? data?.ends_at ?? null,
               });
-              if (revoked) {
+              if (paidPlanLapsed) {
                 await supabaseAdmin.from("profiles").update({ plan: "free" }).eq("id", userId);
+                logInfo({ event: "polar.webhook.plan_lapsed", type, dataId: data?.id });
               }
               break;
             }
 
-            case "order.paid":
+            case "order.paid": {
+              // Authoritative proof of payment. Grants the plan the paid order
+              // was for, which is what makes an upgrade (or a retried charge)
+              // land without ever trusting an unpaid product switch.
+              const orderSubId: string | undefined = data?.subscription_id;
+              // Proration orders can carry the product as a nested object or on
+              // the embedded subscription instead of a top-level `product_id`.
+              const paidProductId: string | undefined =
+                data?.product_id ??
+                data?.product?.id ??
+                data?.subscription?.product_id ??
+                data?.subscription?.product?.id;
+              if (!orderSubId || !paidProductId) break;
+
+              const plan = planFromProduct(paidProductId);
+              if (plan === "free") {
+                // Not one of our subscription products; nothing to grant.
+                break;
+              }
+
+              const { data: row, error: lookupError } = await supabaseAdmin
+                .from("subscriptions")
+                .select("user_id")
+                .eq("polar_subscription_id", orderSubId)
+                .maybeSingle();
+              if (lookupError) throw new Error(lookupError.message);
+
+              const orderUserId: string | undefined =
+                (row as { user_id?: string } | null)?.user_id ??
+                data?.metadata?.user_id ??
+                data?.customer?.external_id;
+              if (!orderUserId) {
+                logWarn({ event: "polar.webhook.order_no_user", orderId: data?.id });
+                break;
+              }
+
+              // Update (not upsert) so a partial order payload cannot blank out
+              // the subscription id or period end stored by the subscription event.
+              const { error: planError } = await supabaseAdmin
+                .from("subscriptions")
+                .update({ plan, status: "active", provider: "polar" })
+                .eq("user_id", orderUserId);
+              if (planError) throw new Error(planError.message);
+              await supabaseAdmin.from("profiles").update({ plan }).eq("id", orderUserId);
+              logInfo(
+                { event: "polar.webhook.plan_granted_on_payment", orderId: data?.id },
+                { plan, billingReason: data?.billing_reason ?? null },
+              );
+              break;
+            }
+
             case "order.created":
             case "checkout.updated":
             case "customer.created":

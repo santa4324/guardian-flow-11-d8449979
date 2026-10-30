@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { startPolarCheckout } from "@/lib/polar.functions";
+import { getMySubscription } from "@/lib/billing.functions";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
@@ -1042,6 +1043,7 @@ const pricingPlans = [
 function PricingSection() {
   const navigate = useNavigate();
   const startCheckout = useServerFn(startPolarCheckout);
+  const getSubscription = useServerFn(getMySubscription);
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
@@ -1068,10 +1070,24 @@ function PricingSection() {
         navigate({ to: "/login", search: { next: "/pricing" } as any });
         return;
       }
+      // An existing subscriber is charged off-session by Polar when the plan
+      // changes, so any upgrade must go through the order summary that shows
+      // the prorated amount first.
+      const sub: any = await getSubscription({});
+      const activePlan = String(sub?.plan ?? "free").toLowerCase();
+      const ranks: Record<string, number> = { free: 0, starter: 1, pro: 2 };
+      if ((ranks[activePlan] ?? 0) > 0 && (ranks[plan] ?? 0) > (ranks[activePlan] ?? 0)) {
+        navigate({ to: "/upgrade", search: { plan } as any });
+        return;
+      }
       const res: any = await startCheckout({
         data: { plan, origin: window.location.origin, productId: LIVE_POLAR_PRODUCT_IDS[plan] },
       });
       if (!res?.ok) {
+        if (res?.code === "needs-acknowledgement") {
+          navigate({ to: "/upgrade", search: { plan } as any });
+          return;
+        }
         setError(res?.error ?? "Could not start checkout.");
         setLoading(null);
         return;

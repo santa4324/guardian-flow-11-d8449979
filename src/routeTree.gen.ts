@@ -28,6 +28,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
+import { Route as AuthenticatedUpgradeRouteImport } from './routes/_authenticated/upgrade'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
@@ -137,6 +138,11 @@ const AuthenticatedScanRoute = AuthenticatedScanRouteImport.update({
   path: '/scan',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedUpgradeRoute = AuthenticatedUpgradeRouteImport.update({
+  id: '/upgrade',
+  path: '/upgrade',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
   id: '/api/mcp',
   path: '/api/mcp',
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/billing': typeof AuthenticatedBillingRoute
   '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
+  '/upgrade': typeof AuthenticatedUpgradeRoute
   '/api/mcp': typeof ApiMcpRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/billing': typeof AuthenticatedBillingRoute
   '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
+  '/upgrade': typeof AuthenticatedUpgradeRoute
   '/api/mcp': typeof ApiMcpRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides': typeof GuidesIndexRoute
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/scan': typeof AuthenticatedScanRoute
+  '/_authenticated/upgrade': typeof AuthenticatedUpgradeRoute
   '/api/mcp': typeof ApiMcpRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/chat'
     | '/scan'
+    | '/upgrade'
     | '/api/mcp'
     | '/guides/$slug'
     | '/guides/'
@@ -372,6 +382,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/chat'
     | '/scan'
+    | '/upgrade'
     | '/api/mcp'
     | '/guides/$slug'
     | '/guides'
@@ -407,6 +418,7 @@ export interface FileRouteTypes {
     | '/_authenticated/billing'
     | '/_authenticated/chat'
     | '/_authenticated/scan'
+    | '/_authenticated/upgrade'
     | '/api/mcp'
     | '/guides/$slug'
     | '/guides/'
@@ -588,6 +600,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedScanRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/upgrade': {
+      id: '/_authenticated/upgrade'
+      path: '/upgrade'
+      fullPath: '/upgrade'
+      preLoaderRoute: typeof AuthenticatedUpgradeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/mcp': {
       id: '/api/mcp'
       path: '/api/mcp'
@@ -693,6 +712,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedScanRoute: typeof AuthenticatedScanRoute
+  AuthenticatedUpgradeRoute: typeof AuthenticatedUpgradeRoute
   AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
   AuthenticatedSettingsApiKeyRoute: typeof AuthenticatedSettingsApiKeyRoute
   AuthenticatedSettingsMcpKeysRoute: typeof AuthenticatedSettingsMcpKeysRoute
@@ -702,6 +722,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedScanRoute: AuthenticatedScanRoute,
+  AuthenticatedUpgradeRoute: AuthenticatedUpgradeRoute,
   AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
   AuthenticatedSettingsApiKeyRoute: AuthenticatedSettingsApiKeyRoute,
   AuthenticatedSettingsMcpKeysRoute: AuthenticatedSettingsMcpKeysRoute,

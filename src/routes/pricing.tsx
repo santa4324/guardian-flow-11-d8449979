@@ -214,19 +214,21 @@ function PricingPage() {
     }
     const plan = shortName.toLowerCase() as "starter" | "pro";
     setError(null);
-    // An existing subscriber has a saved card, so Polar charges the prorated
-    // difference the moment we PATCH the subscription — there is no checkout
-    // page to review. Ask for an explicit confirmation that names the charge.
+    // An existing subscriber has a saved card, so a plan change is charged
+    // off-session the moment we PATCH the subscription — there is no Polar
+    // checkout to review. Upgrades therefore go through the in-app order
+    // summary, which shows the prorated amount before anything is charged.
     if (currentPlan && currentPlan in PAID_RANK && currentPlan !== plan) {
       const tier = TIERS.find((t) => t.shortName.toLowerCase() === plan);
       const isUpgrade = PAID_RANK[plan] > PAID_RANK[currentPlan];
-      const message = isUpgrade
-        ? `Switch to ${tier?.name ?? shortName} now?\n\n` +
-          "The prorated difference is charged to your saved payment method immediately " +
-          `and ${shortName} starts right away. Renewals continue at ${tier?.price ?? "the new price"} ${tier?.cadence ?? ""}.`
-        : `Switch to ${tier?.name ?? shortName} now?\n\n` +
-          "Your plan changes immediately. The unused portion of your current plan is credited " +
-          "against future invoices rather than refunded.";
+      if (isUpgrade) {
+        navigate({ to: "/upgrade", search: { plan } as any });
+        return;
+      }
+      const message =
+        `Switch to ${tier?.name ?? shortName} now?\n\n` +
+        "Your plan changes immediately. The unused portion of your current plan is credited " +
+        "against future invoices rather than refunded.";
       if (!window.confirm(message)) {
         setLoading(null);
         return;
@@ -243,6 +245,13 @@ function PricingPage() {
         data: { plan, origin: window.location.origin, productId: LIVE_POLAR_PRODUCT_IDS[plan] },
       });
       if (!res?.ok) {
+        // The server will not charge an upgrade without the amount being shown
+        // first. That happens when the current plan had not loaded yet when the
+        // button was clicked, so send them to the order summary instead.
+        if (res?.code === "needs-acknowledgement") {
+          navigate({ to: "/upgrade", search: { plan } as any });
+          return;
+        }
         setError(res?.error ?? "Could not start checkout.");
         setLoading(null);
         return;

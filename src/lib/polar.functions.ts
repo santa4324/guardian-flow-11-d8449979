@@ -3,6 +3,131 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createIpRateLimitMiddleware, IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECONDS } from "./rate-limit.server";
 import { z } from "zod";
 import { isAdmin } from "./roles";
+import { logWarn } from "./observability";
+
+/** Paid tiers in ascending order, for upgrade detection. */
+const PLAN_RANK: Record<string, number> = { free: 0, starter: 1, pro: 2 };
+
+/**
+ * What an in-place upgrade costs, before it is charged.
+ *
+ * Polar has no hosted checkout for a plan change (only PATCH or its customer
+ * portal), so the app has to present the price itself. This mirrors Polar's own
+ * per-second proration: what is left of the current plan is credited, the new
+ * plan is charged for the same remaining seconds, and the difference is due
+ * now. Polar recomputes it at charge time (and adds tax), so this is a quote —
+ * the page labels it as such.
+ */
+export const quotePlanChange = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ plan: z.enum(["starter", "pro"]) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { polarGetSubscription, polarProductIdFor, polarProductPrice, computeProrationQuote } =
+      await import("./polar.server");
+
+    const { data: row } = await context.supabase
+      .from("subscriptions")
+      .select("plan,status,polar_subscription_id,provider")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const subscriptionId = (row as { polar_subscription_id?: string } | null)
+      ?.polar_subscription_id;
+    const currentPlan = String((row as { plan?: string } | null)?.plan ?? "free").toLowerCase();
+    const status = String((row as { status?: string } | null)?.status ?? "").toLowerCase();
+
+    if (
+      !subscriptionId ||
+      (row as { provider?: string } | null)?.provider !== "polar" ||
+      (status !== "active" && status !== "trialing")
+    ) {
+      return {
+        ok: false as const,
+        code: "no-subscription" as const,
+        error: "You don't have an active paid subscription to change.",
+      };
+    }
+    if (currentPlan === data.plan) {
+      return {
+        ok: false as const,
+        code: "same-plan" as const,
+        error: `You're already on the ${data.plan} plan.`,
+      };
+    }
+    if ((PLAN_RANK[data.plan] ?? 0) <= (PLAN_RANK[currentPlan] ?? 0)) {
+      return {
+        ok: false as const,
+        code: "not-an-upgrade" as const,
+        error: "Downgrades aren't charged — switch plans from the pricing page.",
+      };
+    }
+
+    const productId = polarProductIdFor(data.plan);
+    if (!productId) {
+      return {
+        ok: false as const,
+        code: "unavailable" as const,
+        error: `The ${data.plan} plan is not configured.`,
+      };
+    }
+
+    try {
+      const [subscription, price] = await Promise.all([
+        polarGetSubscription(subscriptionId),
+        polarProductPrice(productId),
+      ]);
+      if (!price) {
+        return {
+          ok: false as const,
+          code: "unavailable" as const,
+          error: "We couldn't load the current price for that plan. Please try again in a moment.",
+        };
+      }
+
+      const periodStartMs = Date.parse(String(subscription.current_period_start ?? ""));
+      const periodEndMs = Date.parse(String(subscription.current_period_end ?? ""));
+      const oldPriceCents = Math.max(0, Math.round(Number(subscription.amount ?? 0)));
+      const quote = computeProrationQuote({
+        oldPriceCents,
+        newPriceCents: price.amount,
+        periodStartMs,
+        periodEndMs,
+        nowMs: Date.now(),
+      });
+      if (!quote) {
+        return {
+          ok: false as const,
+          code: "unavailable" as const,
+          error:
+            "We couldn't work out the time left in your billing period. Please try again in a moment.",
+        };
+      }
+
+      return {
+        ok: true as const,
+        currentPlan,
+        targetPlan: data.plan,
+        currency: price.currency,
+        oldPriceCents,
+        newPriceCents: price.amount,
+        creditCents: quote.creditCents,
+        chargeCents: quote.chargeCents,
+        dueCents: quote.dueCents,
+        periodEndIso: new Date(periodEndMs).toISOString(),
+        daysRemaining: quote.daysRemaining,
+        hasDiscount: Boolean(subscription.discount_id),
+      };
+    } catch (e: any) {
+      logWarn(
+        { event: "billing.quote_failed", userId: context.userId },
+        { error: e?.message, requestedPlan: data.plan },
+      );
+      return {
+        ok: false as const,
+        code: "unavailable" as const,
+        error: "We couldn't load your billing details. Please try again in a moment.",
+      };
+    }
+  });
 
 export const startPolarCheckout = createServerFn({ method: "POST" })
   .middleware([
@@ -15,12 +140,22 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
         plan: z.enum(["starter", "pro"]),
         origin: z.string().url(),
         productId: z.string().uuid().optional(),
+        // Set only by the upgrade summary, after it has shown the prorated
+        // amount that the saved card is about to be charged.
+        acknowledgeCharge: z.boolean().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { polarProductIdFor, polarCreateCheckout, polarIsSandbox, polarUpdateSubscriptionProduct } =
-      await import("./polar.server");
+    const {
+      polarProductIdFor,
+      polarCreateCheckout,
+      polarIsSandbox,
+      polarUpdateSubscriptionProduct,
+      polarLatestSubscriptionOrder,
+      polarWaitForNewOrder,
+      PolarApiError,
+    } = await import("./polar.server");
     const productId = data.productId ?? polarProductIdFor(data.plan);
     if (!productId) {
       return { ok: false as const, error: `Polar product for "${data.plan}" is not configured.` };
@@ -36,14 +171,103 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
     const existingSubId = (existing as any)?.polar_subscription_id as string | undefined;
     const existingStatus = String((existing as any)?.status ?? "").toLowerCase();
     const existingPlan = String((existing as any)?.plan ?? "").toLowerCase();
+
+    // Already on that plan (e.g. the retry after an upgrade whose charge was
+    // confirmed but whose response was lost): report the current state instead
+    // of opening a second checkout for a subscription they already hold.
+    if (
+      existingSubId &&
+      (existing as any)?.provider === "polar" &&
+      (existingStatus === "active" || existingStatus === "trialing") &&
+      existingPlan === data.plan
+    ) {
+      return { ok: true as const, upgraded: true, alreadyOnPlan: true, plan: data.plan };
+    }
+
     if (
       existingSubId &&
       (existing as any)?.provider === "polar" &&
       (existingStatus === "active" || existingStatus === "trialing") &&
       existingPlan !== data.plan
     ) {
+      const isUpgrade = (PLAN_RANK[data.plan] ?? 0) > (PLAN_RANK[existingPlan] ?? 0);
+
+      // An upgrade charges the saved card the moment the subscription is
+      // PATCHed, so the customer has to have seen the prorated amount first.
+      // /upgrade computes it and sends this flag; anything else (an old cached
+      // pricing page, a direct call) is sent there instead of being charged.
+      if (isUpgrade && !data.acknowledgeCharge) {
+        return {
+          ok: false as const,
+          code: "needs-acknowledgement" as const,
+          error:
+            "Confirm the prorated amount for this upgrade before we charge your card.",
+        };
+      }
+
+      // The product is derived from the plan, never taken from the request: a
+      // mismatched product id would charge for a different plan than the one
+      // quoted and granted.
+      const changeProductId = polarProductIdFor(data.plan);
+      if (!changeProductId) {
+        return {
+          ok: false as const,
+          error: `Polar product for "${data.plan}" is not configured.`,
+        };
+      }
+
       try {
-        await polarUpdateSubscriptionProduct(existingSubId, productId);
+        // Snapshot the newest order *before* the switch: the proration order
+        // created by the PATCH has a different id, so anything else we see
+        // afterwards is the previously-paid cycle and proves nothing.
+        const before = isUpgrade
+          ? await polarLatestSubscriptionOrder(existingSubId)
+          : ({ reachable: true, order: null } as const);
+        const previousOrderId = before.order?.id ?? null;
+
+        await polarUpdateSubscriptionProduct(existingSubId, changeProductId);
+
+        // Polar switches the product immediately and bills the proration
+        // separately, so a successful PATCH does not mean the charge cleared:
+        // a declined charge leaves the new order `pending` (or `void`). Never
+        // grant an upgrade off the PATCH response alone — only a new order that
+        // is actually `paid` does it. (Polar also creates nothing when the
+        // product is already on Pro, e.g. retrying after a failed attempt, so
+        // "no new order" must not be read as success either.)
+        if (isUpgrade) {
+          const after = await polarWaitForNewOrder(existingSubId, previousOrderId, {
+            requirePaid: true,
+            attempts: 6,
+            intervalMs: 700,
+          });
+          const switchOrder =
+            after.reachable && after.order && (after.order.id ?? null) !== previousOrderId
+              ? after.order
+              : null;
+          if (!switchOrder) {
+            logWarn(
+              { event: "billing.upgrade_payment_unconfirmed", userId: context.userId },
+              { requestedPlan: data.plan, orderLookupReachable: after.reachable },
+            );
+            return {
+              ok: false as const,
+              error:
+                `We couldn't confirm a completed charge for the ${data.plan} upgrade, so you are still on the ${existingPlan} plan. If the payment clears we'll switch you over automatically — check your invoices in the billing portal.`,
+            };
+          }
+          if (switchOrder.status !== "paid") {
+            logWarn(
+              { event: "billing.upgrade_payment_declined", userId: context.userId },
+              { requestedPlan: data.plan, orderId: switchOrder.id, status: switchOrder.status },
+            );
+            return {
+              ok: false as const,
+              error:
+                `Your card was declined for the prorated ${data.plan} charge, so you are still on the ${existingPlan} plan. Update your payment method in the billing portal and try again.`,
+            };
+          }
+        }
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         await supabaseAdmin
           .from("subscriptions")
@@ -52,6 +276,21 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
         await supabaseAdmin.from("profiles").update({ plan: data.plan }).eq("id", context.userId);
         return { ok: true as const, upgraded: true, plan: data.plan };
       } catch (e: any) {
+        // Polar applies a prorated plan change only if the charge succeeds, and
+        // returns 402/403 when the card is declined. That is not an error the
+        // customer can act on as written, so report it as a decline they can
+        // fix from the billing portal.
+        if (e instanceof PolarApiError && (e.status === 402 || e.status === 403)) {
+          logWarn(
+            { event: "billing.upgrade_payment_declined", userId: context.userId },
+            { requestedPlan: data.plan, status: e.status },
+          );
+          return {
+            ok: false as const,
+            error:
+              `Your card was declined for the prorated ${data.plan} charge, so nothing changed — you are still on the ${existingPlan} plan. Update your payment method in the billing portal and try again.`,
+          };
+        }
         return { ok: false as const, error: e?.message ?? "Failed to update subscription." };
       }
     }
