@@ -12,6 +12,22 @@ export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPage,
 });
 
+/** Placeholder for the plan card while the subscription request is in flight. */
+function PlanSkeleton() {
+  return (
+    <div
+      className="mt-6 rounded-lg border border-white/10 bg-zinc-900/40 p-5"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <span className="sr-only">Loading your current plan…</span>
+      <div className="h-3 w-24 animate-pulse rounded bg-white/10" />
+      <div className="mt-3 h-5 w-44 animate-pulse rounded bg-white/10" />
+      <div className="mt-3 h-3 w-32 animate-pulse rounded bg-white/10" />
+    </div>
+  );
+}
+
 function BillingPage() {
   const get = useServerFn(getMySubscription);
   const upgrade = useServerFn(mockUpgrade);
@@ -105,8 +121,13 @@ function BillingPage() {
           Current plan and subscription. Payments are processed by Polar.
         </p>
 
+        {/* Authenticated routes render on the client (ssr: false), so the plan is
+            fetched after mount. Until it arrives, show a skeleton rather than
+            defaulting to "free" — a paying customer must never see the wrong
+            plan, even for a frame. */}
         {(() => {
-          const currentPlan = (sub?.plan ?? "free") as string;
+          if (sub === null) return <PlanSkeleton />;
+          const currentPlan = (sub.plan ?? "free") as string;
           const tier = TIERS.find((t) => t.shortName.toLowerCase() === currentPlan.toLowerCase());
           return (
             <div className="mt-6 rounded-lg border border-white/10 bg-zinc-900/40 p-5">
@@ -152,7 +173,7 @@ function BillingPage() {
           );
         })()}
 
-        {isOwner ? (
+        {sub !== null && isOwner ? (
           <>
             <h2 className="mt-10 text-sm font-semibold text-zinc-300">Switch plan (owner only)</h2>
             <p className="mt-1 text-xs text-zinc-500">
