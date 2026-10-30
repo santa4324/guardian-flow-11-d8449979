@@ -530,6 +530,16 @@ void _stnl;
 /*  1. Connect                                                         */
 /* ------------------------------------------------------------------ */
 
+/** Shape returned per provider by getProviderConnections (see provider-oauth.functions.ts). */
+type ProviderConnection = {
+  provider: string;
+  available: boolean;
+  connected: boolean;
+  projectRef: string | null;
+  autoMergeLowRisk: boolean;
+};
+type ProviderConnectionMap = Record<string, ProviderConnection>;
+
 function ConnectView({
   creds,
   setCreds,
@@ -543,6 +553,28 @@ function ConnectView({
   onContinue: () => void;
   continuing?: boolean;
 }) {
+  // Fetch every provider's connection state once, here, and hand each card its
+  // row. Each card used to run its own copy of the same query on mount, so the
+  // three of them revealed themselves one after another as separate round trips
+  // landed. `null` means "still loading" — the same meaning the cards already
+  // use for their own pending state.
+  const listConnectionsFn = useServerFn(getProviderConnections);
+  const [connections, setConnections] = useState<ProviderConnectionMap | null>(null);
+  useEffect(() => {
+    let alive = true;
+    listConnectionsFn()
+      .then((rows) => {
+        if (alive) setConnections(Object.fromEntries(rows.map((r) => [r.provider, r])));
+      })
+      .catch(() => {
+        // A failed lookup must not leave the cards spinning forever.
+        if (alive) setConnections({});
+      });
+    return () => {
+      alive = false;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const count = sources.length;
   void continuing;
   return (
@@ -569,12 +601,14 @@ function ConnectView({
           value={creds.supabase}
           onSave={(v) => setCreds((c) => ({ ...c, supabase: v }))}
           onClear={() => setCreds((c) => ({ ...c, supabase: undefined }))}
+          connections={connections}
         />
         <div className="space-y-5">
           <GithubCard
             value={creds.github}
             onSave={(v) => setCreds((c) => ({ ...c, github: v }))}
             onClear={() => setCreds((c) => ({ ...c, github: undefined }))}
+            connections={connections}
           />
           <ScanScheduleCard />
         </div>
@@ -583,6 +617,7 @@ function ConnectView({
             value={creds.vercel}
             onSave={(v) => setCreds((c) => ({ ...c, vercel: v }))}
             onClear={() => setCreds((c) => ({ ...c, vercel: undefined }))}
+            connections={connections}
           />
           <ChecklistCard />
           <TelegramCard />
@@ -915,10 +950,13 @@ function SupabaseCard({
   value,
   onSave,
   onClear,
+  connections,
 }: {
   value?: SupabaseCreds;
   onSave: (v: SupabaseCreds) => void;
   onClear: () => void;
+  /** Shared provider state from ConnectView; null while it loads, undefined when absent. */
+  connections?: ProviderConnectionMap | null;
 }) {
   const [token, setToken] = useState(value?.accessToken ?? "");
   const [ref, setRef] = useState(value?.projectRef ?? "");
@@ -941,13 +979,24 @@ function SupabaseCard({
 
   // Check if Supabase OAuth is connected and load saved project
   useEffect(() => {
+    if (connections === null) return; // shared request still in flight
     const check = async () => {
       try {
-        const rows = await listConnectionsFn();
-        const sb = rows.find((r: any) => r.provider === "supabase");
+        const sb =
+          connections === undefined
+            ? (await listConnectionsFn()).find((r) => r.provider === "supabase")
+            : connections.supabase;
         const connected = !!sb?.connected;
         setOauthConnected(connected);
         if (connected) {
+          // The shared query already carries the saved ref; skip the round trip.
+          const cachedRef = sb?.projectRef ?? null;
+          if (cachedRef) {
+            setSavedProjectRef(cachedRef);
+            setSelectedProject(cachedRef);
+            onSave({ projectRef: cachedRef });
+            return;
+          }
           // Load saved project_ref first
           const saved = await loadProjectRefFn({ data: { provider: "supabase" } });
           if (saved.ok && saved.projectRef) {
@@ -971,7 +1020,7 @@ function SupabaseCard({
       }
     };
     void check();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [connections]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (value) {
     return (
@@ -1120,10 +1169,13 @@ function GithubCard({
   value,
   onSave,
   onClear,
+  connections,
 }: {
   value?: GithubCreds;
   onSave: (v: GithubCreds) => void;
   onClear: () => void;
+  /** Shared provider state from ConnectView; null while it loads, undefined when absent. */
+  connections?: ProviderConnectionMap | null;
 }) {
   const [repo, setRepo] = useState(value?.repo ?? "");
   const [token, setToken] = useState(value?.token ?? "");
@@ -1147,14 +1199,25 @@ function GithubCard({
 
   // Check if GitHub OAuth is connected and load saved repo
   useEffect(() => {
+    if (connections === null) return; // shared request still in flight
     const check = async () => {
       try {
-        const rows = await listConnectionsFn();
-        const gh = rows.find((r: any) => r.provider === "github");
+        const gh =
+          connections === undefined
+            ? (await listConnectionsFn()).find((r) => r.provider === "github")
+            : connections.github;
         const connected = !!gh?.connected;
         setOauthConnected(connected);
         setAutoMerge(!!gh?.autoMergeLowRisk);
         if (connected) {
+          // The shared query already carries the saved repo; skip the round trip.
+          const cachedRef = gh?.projectRef ?? null;
+          if (cachedRef) {
+            setSavedProjectRef(cachedRef);
+            setSelectedRepo(cachedRef);
+            onSave({ repo: cachedRef });
+            return;
+          }
           // Load saved project_ref first
           const saved = await loadProjectRefFn({ data: { provider: "github" } });
           if (saved.ok && saved.projectRef) {
@@ -1177,7 +1240,7 @@ function GithubCard({
       }
     };
     void check();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [connections]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (value) {
     return (
@@ -2023,10 +2086,13 @@ function VercelCard({
   value,
   onSave,
   onClear,
+  connections,
 }: {
   value?: VercelCreds;
   onSave: (v: VercelCreds) => void;
   onClear: () => void;
+  /** Shared provider state from ConnectView; null while it loads, undefined when absent. */
+  connections?: ProviderConnectionMap | null;
 }) {
   const [oauthConnected, setOauthConnected] = useState<boolean | null>(null);
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
@@ -2043,13 +2109,23 @@ function VercelCard({
   const [dcDisconnected, setDcDisconnected] = useState(false);
 
   useEffect(() => {
+    if (connections === null) return; // shared request still in flight
     const check = async () => {
       try {
-        const rows = await listConnectionsFn();
-        const v = rows.find((r: any) => r.provider === "vercel");
+        const v =
+          connections === undefined
+            ? (await listConnectionsFn()).find((r) => r.provider === "vercel")
+            : connections.vercel;
         const connected = !!v?.connected;
         setOauthConnected(connected);
         if (connected) {
+          // The shared query already carries the saved project; skip the round trip.
+          const cachedRef = v?.projectRef ?? null;
+          if (cachedRef) {
+            setSelectedProject(cachedRef);
+            onSave({ projectId: cachedRef });
+            return;
+          }
           const saved = await loadProjectRefFn({ data: { provider: "vercel" } });
           if (saved.ok && saved.projectRef) {
             setSelectedProject(saved.projectRef);
@@ -2070,7 +2146,7 @@ function VercelCard({
       }
     };
     void check();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [connections]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (value) {
     return (
