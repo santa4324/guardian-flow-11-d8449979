@@ -1476,6 +1476,38 @@ function fromUtcTime(utcHhmm: string | null): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+/**
+ * Describe when the cron will next act on this schedule. The previous copy
+ * hardcoded "Tomorrow at …", which claimed a run was scheduled even when the
+ * save had silently failed, and was simply wrong when today's run was ahead.
+ */
+function describeNextScan(schedule: string | null, utcTime: string | null): string | null {
+  if (!schedule) return null;
+  const now = new Date();
+
+  if (schedule === "daily") {
+    const [h, m] = (utcTime ?? "09:00").split(":").map(Number);
+    // Next occurrence of the stored UTC time; today's slot if it hasn't passed.
+    const next = new Date();
+    next.setUTCHours(h, m, 0, 0);
+    if (next.getTime() <= now.getTime()) next.setUTCDate(next.getUTCDate() + 1);
+    const dayDiff = Math.round(
+      (new Date(next.getFullYear(), next.getMonth(), next.getDate()).getTime() -
+        new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+        86_400_000,
+    );
+    const local = next.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const when = dayDiff <= 0 ? "today" : dayDiff === 1 ? "tomorrow" : `in ${dayDiff} days`;
+    return `${when} at ${local} (your time)`;
+  }
+
+  // Weekly runs fire on the UTC week boundary (Monday 00:00), per isScanDue.
+  const next = new Date();
+  next.setUTCHours(0, 0, 0, 0);
+  next.setUTCDate(next.getUTCDate() + ((8 - next.getUTCDay()) % 7 || 7));
+  return `${next.toLocaleString(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" })} (weekly)`;
+}
+
 function ScanScheduleCard() {
   const [schedule, setSchedule] = useState<string | null>(null);
   const [scanTime, setScanTime] = useState<string | null>(null);
@@ -1484,6 +1516,9 @@ function ScanScheduleCard() {
   const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
   const [rows, setRows] = useState<any[]>([]);
   const [saveMsg, setSaveMsg] = useState<"saved" | "error" | null>(null);
+  // Surfaced verbatim: a failed save used to be a 2-second "Failed" badge while
+  // the card kept showing the optimistic schedule as if it were live.
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [runState, setRunState] = useState<{ busy: boolean; ok: boolean; message: string | null }>({
     busy: false,
     ok: true,
@@ -1519,52 +1554,51 @@ function ScanScheduleCard() {
 
   const handleChange = async (val: string) => {
     const newSchedule = val === "off" ? null : val;
+    const previous = schedule;
     // Optimistic update — show the selection immediately
     setSchedule(newSchedule);
     setSaveMsg(null);
+    setSaveError(null);
     setSaving(true);
-    // Always persist to localStorage as a fallback
-    try {
-      localStorage.setItem("stackshield_scan_schedule", newSchedule ?? "off");
-    } catch {}
     try {
       await saveScheduleFn({ data: { schedule: newSchedule, time: scanTime } });
+      // Cache only what actually persisted, so a failed save can't reappear on reload.
+      try {
+        localStorage.setItem("stackshield_scan_schedule", newSchedule ?? "off");
+      } catch {}
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
-    } catch {
+    } catch (e) {
+      setSchedule(previous);
       setSaveMsg("error");
-      setTimeout(() => setSaveMsg(null), 2000);
+      setSaveError((e as Error)?.message ?? "Could not save the schedule.");
     }
     setSaving(false);
   };
 
   const handleTimeChange = async (localTime: string) => {
     const utc = toUtcTime(localTime);
+    const previous = scanTime;
     setScanTime(utc);
     setSaveMsg(null);
+    setSaveError(null);
     setSaving(true);
     try {
-      localStorage.setItem("stackshield_scan_time", utc);
-    } catch {}
-    try {
       await saveScheduleFn({ data: { schedule: "daily", time: utc } });
+      try {
+        localStorage.setItem("stackshield_scan_time", utc);
+      } catch {}
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
-    } catch {
+    } catch (e) {
+      setScanTime(previous);
       setSaveMsg("error");
-      setTimeout(() => setSaveMsg(null), 2000);
+      setSaveError((e as Error)?.message ?? "Could not save the scan time.");
     }
     setSaving(false);
   };
 
-  const nextScanText =
-    schedule === "daily"
-      ? `Tomorrow at ${fromUtcTime(scanTime)} (your time)`
-      : schedule === "weekly"
-        ? "Tomorrow at this time"
-        : schedule === "weekly"
-          ? "Next week at this time"
-          : null;
+  const nextScanText = describeNextScan(schedule, scanTime);
 
   return (
     <div className="rounded-2xl border border-border/60 bg-surface/40 p-4">
@@ -1656,6 +1690,12 @@ function ScanScheduleCard() {
             your local time, stored in UTC
           </span>
         </div>
+      )}
+
+      {saveError && (
+        <p className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[10px] leading-relaxed text-red-300">
+          {saveError}
+        </p>
       )}
 
       {/* Status info */}

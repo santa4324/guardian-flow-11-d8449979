@@ -340,6 +340,11 @@ export const saveScanSchedule = createServerFn({ method: "POST" })
           .eq("user_id", context.userId)
           .select("provider, scan_schedule");
         if (baseError) throw new Error(baseError.message);
+        if (!updatedBase || updatedBase.length === 0) {
+          throw new Error(
+            "No connected projects found for this account. Connect a provider before scheduling scans.",
+          );
+        }
         return {
           ok: true as const,
           affectedRows: (updatedBase ?? []).length,
