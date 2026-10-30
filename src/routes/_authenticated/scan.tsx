@@ -1722,11 +1722,24 @@ function ScanScheduleCard() {
       <div className="mt-4 border-t border-border/40 pt-3">
         <button
           onClick={async () => {
-            const targets = rows.filter((r: any) => r.connected && r.projectRef);
+            // Re-read connections first: a repo or project chosen in another card
+            // after this one mounted was invisible here, so the scan silently
+            // skipped a provider the user had just configured.
+            let current = rows;
+            try {
+              current = await listFn();
+              setRows(current);
+              const connectedNow = current.filter((r) => r.connected);
+              setConnectedCount(connectedNow.length);
+              setConnectedProviders(connectedNow.map((r) => r.label ?? r.provider));
+            } catch {
+              // Fall back to the last known rows.
+            }
+            const targets = current.filter((r) => r.connected && r.projectRef);
             // Connected but with no project/repo chosen: nothing to scan. Say so —
             // silently scanning fewer projects than are connected looked like the
             // scan had failed for the rest.
-            const unscanned = (rows as ProviderConnection[])
+            const unscanned = current
               .filter((r) => r.connected && !r.projectRef)
               .map((r) => String(r.label ?? r.provider));
             if (targets.length === 0) return;
