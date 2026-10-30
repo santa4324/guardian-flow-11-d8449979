@@ -15,6 +15,9 @@ additional_redirect_urls = [
 admin_email = "no-reply@stackshield.org"
 sender_name = "StackShield"
 
+# Custom SMTP so auth mail leaves from no-reply@stackshield.org (verified in
+# Resend: DKIM at resend._domainkey, SPF/MX on send.stackshield.org) instead of
+# Supabase's shared mailer, which is rate-limited and visibly generic.
 [auth.email.smtp]
 enabled = true
 host = "smtp.resend.com"
@@ -24,3 +27,14 @@ pass = "env(RESEND_API_KEY)"
 sender_email = "no-reply@stackshield.org"
 admin_email = "no-reply@stackshield.org"
 sender_name = "StackShield"
+
+# Branded bodies. Keep these in sync with the hosted project (Dashboard →
+# Authentication → Email Templates) or push them with
+# `npx supabase config push --project-ref ymkoqrdjyxchacwjwrdk`.
+[auth.email.template.confirmation]
+subject = "Confirm your StackShield account"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your StackShield password"
+content_path = "./supabase/templates/recovery.html"
