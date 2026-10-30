@@ -77,66 +77,83 @@ export const manualScanTrigger = createServerFn({ method: "POST" })
       logWarn({ event: "manual_scan.save_failed" }, { error: (e as Error).message });
     }
 
-    // ── Send Telegram alert if drift detected ─────────────────────
+    // ── Telegram: exactly one message per run, matching the cron worker ──
+    // This used to fire only when drift was detected, so a clean run sent
+    // nothing — which made "Run scan now" useless for verifying the bot and
+    // meant a healthy result produced no evidence the scan had happened.
     let telegramSent = false;
-    if (newFindings.length > 0) {
-      try {
-        const { data: profile } = await (supabaseAdmin as any)
-          .from("profiles")
-          .select("telegram_chat_id")
-          .eq("id", userId)
-          .maybeSingle();
-        const chatId = (profile as any)?.telegram_chat_id;
-        const token = process.env.TELEGRAM_BOT_TOKEN;
+    let telegramError: string | null = null;
+    try {
+      const { data: profile } = await (supabaseAdmin as any)
+        .from("profiles")
+        .select("telegram_chat_id")
+        .eq("id", userId)
+        .maybeSingle();
+      const chatId = (profile as any)?.telegram_chat_id;
+      const token = process.env.TELEGRAM_BOT_TOKEN;
 
-        if (chatId && token) {
-          const sev = severitySummary(newFindings);
-          const sevLines = Object.entries(sev)
+      if (!chatId) {
+        telegramError = "No Telegram chat linked for this account";
+        logWarn({ event: "drift_alert.skipped", userId }, { reason: "no_telegram_chat" });
+      } else if (!token) {
+        telegramError = "TELEGRAM_BOT_TOKEN is not set on the server";
+        logWarn({ event: "drift_alert.skipped", userId }, { reason: "no_bot_token" });
+      } else {
+        const sev = severitySummary(newFindings);
+        const sevLines =
+          Object.entries(sev)
             .filter(([, c]) => c > 0)
             .map(([s, c]) => `  ${s}: ${c}`)
-            .join("\n");
-          const findingList = newFindings
-            .slice(0, 5)
-            .map((f) => `  • ${esc(String(f.message ?? f.rule ?? f.id))}`)
-            .join("\n");
+            .join("\n") || "  none";
+        const findingList = newFindings
+          .slice(0, 5)
+          .map((f) => `  • ${esc(String(f.message ?? f.rule ?? f.id))}`)
+          .join("\n");
 
-          const message = [
-            `🛡️ <b>StackShield Drift Alert</b>`,
-            ``,
-            `Project: <code>${esc(projectRef)}</code> (${esc(provider)})`,
-            `New findings: <b>${newFindings.length}</b>`,
-            ``,
-            `<b>Severity:</b>`,
-            sevLines,
-            ``,
-            `<b>Details:</b>`,
-            findingList,
-            newFindings.length > 5 ? `  ... and ${newFindings.length - 5} more` : ``,
-            ``,
-            `<a href="https://stackshield.org/scan">View in dashboard →</a>`,
-          ]
-            .filter(Boolean)
-            .join("\n");
+        const message = [
+          newFindings.length > 0
+            ? `🛡️ <b>StackShield Drift Alert</b>`
+            : `🛡️ <b>StackShield Scan Complete</b>`,
+          ``,
+          `Project: <code>${esc(projectRef)}</code> (${esc(provider)})`,
+          `New findings: <b>${newFindings.length}</b> · Current findings: <b>${findings.length}</b>`,
+          ``,
+          newFindings.length > 0
+            ? `<b>Severity:</b>\n${sevLines}\n\n<b>Details:</b>\n${findingList}${
+                newFindings.length > 5 ? `\n  ... and ${newFindings.length - 5} more` : ""
+              }`
+            : `Everything is fine. ✅ No new security issues detected since the previous scan.`,
+          ``,
+          `<a href="https://stackshield.org/scan">View in dashboard →</a>`,
+        ].join("\n");
 
-          await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: message,
-              parse_mode: "HTML",
-              disable_web_page_preview: true,
-            }),
-          });
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: message,
+            parse_mode: "HTML",
+            disable_web_page_preview: true,
+          }),
+        });
+        if (res.ok) {
           telegramSent = true;
           logInfo(
             { event: "drift_alert.sent", userId },
             { provider, projectRef, findingsCount: newFindings.length },
           );
+        } else {
+          // Surface Telegram's own error (bad chat id, bot blocked, …) instead
+          // of silently treating the send as done.
+          const detail = await res.text().catch(() => "");
+          telegramError = `Telegram ${res.status}: ${detail.slice(0, 160)}`;
+          logWarn({ event: "drift_alert.failed", userId }, { error: telegramError });
         }
-      } catch (e) {
-        logWarn({ event: "drift_alert.failed" }, { error: (e as Error).message });
       }
+    } catch (e) {
+      telegramError = (e as Error).message;
+      logWarn({ event: "drift_alert.failed", userId }, { error: telegramError });
     }
 
     logInfo(
@@ -159,6 +176,7 @@ export const manualScanTrigger = createServerFn({ method: "POST" })
       severity,
       newFindings: newFindings.map((f) => ({ ...f, is_new: true })),
       telegramSent,
+      telegramError,
       savedResultId,
       scanCount:
         (

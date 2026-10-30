@@ -1531,11 +1531,9 @@ function ScanScheduleCard() {
   useEffect(() => {
     const load = async () => {
       try {
-        // Restore from localStorage first (for when no providers are connected yet)
-        const local =
-          typeof window !== "undefined" ? localStorage.getItem("stackshield_scan_schedule") : null;
-        if (local) setSchedule(local === "off" ? null : local);
-
+        // Read only from the database. The old localStorage cache was shared
+        // across accounts in the same browser, so it could show one account's
+        // schedule on another — and resurrect a schedule that never saved.
         const rows = await listFn();
         setRows(rows);
         const connected = rows.filter((r: any) => r.connected);
@@ -1562,10 +1560,6 @@ function ScanScheduleCard() {
     setSaving(true);
     try {
       await saveScheduleFn({ data: { schedule: newSchedule, time: scanTime } });
-      // Cache only what actually persisted, so a failed save can't reappear on reload.
-      try {
-        localStorage.setItem("stackshield_scan_schedule", newSchedule ?? "off");
-      } catch {}
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
     } catch (e) {
@@ -1585,9 +1579,6 @@ function ScanScheduleCard() {
     setSaving(true);
     try {
       await saveScheduleFn({ data: { schedule: "daily", time: utc } });
-      try {
-        localStorage.setItem("stackshield_scan_time", utc);
-      } catch {}
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
     } catch (e) {
@@ -1732,6 +1723,7 @@ function ScanScheduleCard() {
             let scanned = 0;
             let newTotal = 0;
             let telegram = false;
+            let telegramError: string | null = null;
             const errors: string[] = [];
             for (const t of targets) {
               try {
@@ -1741,6 +1733,7 @@ function ScanScheduleCard() {
                 scanned++;
                 if ((res?.newFindings?.length ?? 0) > 0) newTotal += res.newFindings.length;
                 if (res?.telegramSent) telegram = true;
+                if (!telegramError && res?.telegramError) telegramError = res.telegramError;
               } catch (e: any) {
                 errors.push(`${t.provider}: ${e?.message ?? "scan failed"}`);
               }
@@ -1751,7 +1744,9 @@ function ScanScheduleCard() {
               message:
                 errors.length > 0
                   ? `${scanned}/${targets.length} scanned · ${errors.join("; ")}`
-                  : `${scanned} project(s) scanned · ${newTotal} new finding(s)${telegram ? " · Telegram alert sent" : ""}`,
+                  : `${scanned} project(s) scanned · ${newTotal} new finding(s) · Telegram: ${
+                      telegram ? "sent" : (telegramError ?? "not sent")
+                    }`,
             });
           }}
           disabled={
