@@ -71,6 +71,10 @@ function SignupPage() {
   // Explicit, affirmative acceptance of the legal terms. Required before the
   // account is created, so consent is obtained rather than implied by signing up.
   const [agreed, setAgreed] = useState(false);
+  // Age self-certification. The Privacy Policy states the Service is not for
+  // under-18s, so the account cannot be created without this affirmation. No
+  // date of birth is collected or stored.
+  const [ofAge, setOfAge] = useState(false);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetId = useRef<string | null>(null);
   const isFull = capacity.full || capBlocked;
@@ -121,6 +125,11 @@ function SignupPage() {
 
     if (!agreed) {
       setError("Please accept the Terms of Service and Privacy Policy to create an account.");
+      return;
+    }
+
+    if (!ofAge) {
+      setError("You must confirm that you are at least 18 years old to create an account.");
       return;
     }
 
@@ -257,6 +266,15 @@ function SignupPage() {
                     10).
                   </span>
                 </label>
+                <label className="flex items-start gap-2 text-[11px] leading-relaxed text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={ofAge}
+                    onChange={(e) => setOfAge(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 accent-emerald-500"
+                  />
+                  <span>I am at least 18 years old.</span>
+                </label>
                 {error && (
                   <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                     {error}
@@ -269,7 +287,7 @@ function SignupPage() {
                   {busy ? "Creating account…" : "Create account"}
                 </button>
                 <p className="text-center text-[11px] text-zinc-400">
-                  You must accept the terms above before your account can be created.
+                  You must accept the terms and confirm your age before your account can be created.
                 </p>
               </form>
               <div className="mt-4 text-center text-xs text-zinc-400">

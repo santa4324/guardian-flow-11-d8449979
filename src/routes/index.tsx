@@ -1005,7 +1005,8 @@ const pricingPlans = [
     priceSub: "billed monthly",
     cta: "Upgrade to Starter",
     ctaStyle: "primary" as const,
-    note: "Cancel anytime",
+    // Recurring terms belong next to the button, not only in the Terms page.
+    note: "Auto-renews monthly at $20.00 until you cancel.",
     divider: imgVector2,
     shine: imgShine1,
     glow: imgGlow,
@@ -1026,7 +1027,7 @@ const pricingPlans = [
     priceSub: "billed monthly",
     cta: "Upgrade to Pro",
     ctaStyle: "secondary" as const,
-    note: "Cancel anytime",
+    note: "Auto-renews monthly at $69.00 until you cancel.",
     divider: imgVector1,
     shine: imgShine,
     glow: imgGlow1,

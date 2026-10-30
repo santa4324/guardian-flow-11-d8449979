@@ -46,6 +46,15 @@ function TermsPage() {
         materially affect their access or data.
       </p>
 
+      <h2>1a. Who can use the Service</h2>
+      <p>
+        You must be at least 18 years old and legally able to enter into a binding contract to
+        create an account or use the Service. The Service is not directed to children, and we do
+        not knowingly collect personal information from anyone under 18. Accounts must be created
+        by an individual, and you confirm your age when you sign up. If we learn that an account
+        belongs to someone under 18, we will close it.
+      </p>
+
       <h2>2. What the Service does</h2>
       <p>
         StackShield connects to your Supabase, GitHub, and/or Vercel accounts (whichever you choose

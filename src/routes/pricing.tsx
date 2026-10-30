@@ -76,6 +76,7 @@ export const TIERS = [
       "Production Readiness Checklist PDF not included",
     ],
     cta: "Start free",
+    renewal: null,
   },
   {
     name: "StackShield Starter",
@@ -94,6 +95,10 @@ export const TIERS = [
       "Production Readiness Checklist PDF (paid plans only)",
     ],
     cta: "Upgrade to Starter",
+    // Shown directly under the subscribe button. California's automatic-renewal
+    // law (and EU consumer rules) require the recurring terms to be clear
+    // before the customer commits, not only inside the Terms page.
+    renewal: "Auto-renews monthly at $20.00 until you cancel.",
   },
   {
     name: "StackShield Pro",
@@ -112,6 +117,7 @@ export const TIERS = [
       "Production Readiness Checklist PDF (paid plans only)",
     ],
     cta: "Upgrade to Pro",
+    renewal: "Auto-renews monthly at $69.00 until you cancel.",
     highlight: true,
   },
 ];
@@ -368,7 +374,17 @@ function PricingPage() {
                 <p className="mt-2 text-[11px] text-red-400">{error}</p>
               )}
 
-              <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
+              {t.renewal && (
+                <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">
+                  {t.renewal}{" "}
+                  <Link to="/billing" className="underline hover:text-zinc-200">
+                    Cancel anytime in Billing
+                  </Link>
+                  .
+                </p>
+              )}
+
+              <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
                 Taxes may apply and will be calculated at checkout.
               </p>
             </div>

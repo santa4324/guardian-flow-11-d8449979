@@ -69,8 +69,11 @@ function addSecurityHeaders(response: Response): Response {
     [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.polar.sh https://challenges.cloudflare.com https://static.cloudflareinsights.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com",
+      // No third-party fonts: typography uses the system stack declared in
+      // styles.css. Keeping these closed stops a CDN font (and the visitor IP
+      // it leaks) from reappearing without a deliberate change.
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
       "img-src 'self' data: https:",
       "connect-src 'self' https://*.supabase.co https://api.vercel.com https://api.github.com https://ollama.com https://api.polar.sh https://challenges.cloudflare.com",
       "frame-src 'self' https://js.stripe.com https://checkout.polar.sh https://challenges.cloudflare.com",
