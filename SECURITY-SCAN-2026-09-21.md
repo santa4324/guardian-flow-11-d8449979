@@ -84,6 +84,13 @@ The dashboard path strips comments and checks non-empty, then runs `data.sql` **
 
 ---
 
+## Post-fix verification (2026-09-21, after deploy)
+
+- C1 ✅ live: old `/api/public/webhooks/telegram` → 404; wrong-secret path → 404 (secret-path gating active). SQL migration applied.
+- M2 ✅ live: cron without secret → generic `401 Unauthorized`.
+- Deployment: Guardian-Flow-11-D8449979, commit `5eab7d9`. Webhook re-registered with secret path (`{"ok":true}` from setWebhook).
+- Turnstile ⏳: rotation performed, but old secret still returned `invalid-input-response` after re-probe — either within Cloudflare's 2-hour overlap or wrong widget rotated; closure pending a clean re-probe (`invalid-input-secret`).
+
 ## Recommended fix order
 
 1. **C1** — Telegram webhook secret path + one-time link codes (fast, high impact).
