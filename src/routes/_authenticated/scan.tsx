@@ -1486,7 +1486,9 @@ function describeNextScan(schedule: string | null, utcTime: string | null): stri
   const now = new Date();
 
   if (schedule === "daily") {
-    const [h, m] = (utcTime ?? "09:00").split(":").map(Number);
+    // A daily schedule with no stored time runs at the first cron tick after
+    // midnight UTC, not at the picker's cosmetic default — describe it honestly.
+    const [h, m] = (utcTime ?? "00:00").split(":").map(Number);
     // Next occurrence of the stored UTC time; today's slot if it hasn't passed.
     const next = new Date();
     next.setUTCHours(h, m, 0, 0);
@@ -1553,13 +1555,19 @@ function ScanScheduleCard() {
   const handleChange = async (val: string) => {
     const newSchedule = val === "off" ? null : val;
     const previous = schedule;
+    // Selecting Daily before touching the picker used to persist `time: null`
+    // while the picker displayed 09:00 — and a null time means "midnight UTC".
+    // Store whatever the picker is showing so the two agree.
+    const effectiveTime =
+      newSchedule === "daily" ? (scanTime ?? toUtcTime(fromUtcTime(null))) : null;
     // Optimistic update — show the selection immediately
     setSchedule(newSchedule);
     setSaveMsg(null);
     setSaveError(null);
     setSaving(true);
     try {
-      await saveScheduleFn({ data: { schedule: newSchedule, time: scanTime } });
+      await saveScheduleFn({ data: { schedule: newSchedule, time: effectiveTime } });
+      if (newSchedule === "daily" && effectiveTime) setScanTime(effectiveTime);
       setSaveMsg("saved");
       setTimeout(() => setSaveMsg(null), 2000);
     } catch (e) {
