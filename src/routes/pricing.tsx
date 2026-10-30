@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { startPolarCheckout } from "@/lib/polar.functions";
+import { getMySubscription } from "@/lib/billing.functions";
 import logoAsset from "@/assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "@/assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "@/lib/origin.functions";
@@ -128,20 +129,66 @@ const LIVE_POLAR_PRODUCT_IDS: Record<"starter" | "pro", string> = {
   pro: "93dc6139-1c7f-448f-8307-61e7756504fe",
 };
 
+// Paid tiers in ascending order, so the pricing CTA can tell an upgrade from a
+// downgrade instead of always offering "Upgrade to …".
+const PAID_RANK: Record<string, number> = { starter: 1, pro: 2 };
+
 function PricingPage() {
   const navigate = useNavigate();
   const startCheckout = useServerFn(startPolarCheckout);
+  const getSubscription = useServerFn(getMySubscription);
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  // The visitor's plan, so the card for the active tier can say "Current plan"
+  // instead of offering to upgrade them to the plan they already pay for.
+  const [currentPlan, setCurrentPlan] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSignedInEmail(data.session?.user.email ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+    let cancelled = false;
+    async function loadPlan(session: { user: { email?: string | null } } | null) {
+      if (cancelled) return;
       setSignedInEmail(session?.user.email ?? null);
+      if (!session) {
+        setCurrentPlan(null);
+        return;
+      }
+      try {
+        const sub = (await getSubscription({})) as { plan?: string | null } | null;
+        if (!cancelled) setCurrentPlan(String(sub?.plan ?? "free").toLowerCase());
+      } catch {
+        // Pricing must stay usable if the plan lookup fails; fall back to Free copy.
+        if (!cancelled) setCurrentPlan("free");
+      }
+    }
+    supabase.auth.getSession().then(({ data }) => void loadPlan(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      void loadPlan(session);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** CTA label + whether the click does anything, per tier. */
+  function tierCta(tier: (typeof TIERS)[number]) {
+    const tierPlan = tier.shortName.toLowerCase();
+    if (currentPlan && tierPlan === currentPlan) {
+      return { label: "Current plan", disabled: true };
+    }
+    // Free keeps its existing behaviour; only paid tiers are reworded.
+    if (!(tierPlan in PAID_RANK) || !currentPlan || !(currentPlan in PAID_RANK)) {
+      return { label: tier.cta, disabled: false };
+    }
+    const target = PAID_RANK[tierPlan];
+    const current = PAID_RANK[currentPlan];
+    return {
+      label: target > current ? `Upgrade to ${tier.shortName}` : `Switch to ${tier.shortName}`,
+      disabled: false,
+    };
+  }
 
   async function handleUpgrade(shortName: string) {
     if (shortName === "Free") {
@@ -150,6 +197,24 @@ function PricingPage() {
     }
     const plan = shortName.toLowerCase() as "starter" | "pro";
     setError(null);
+    // An existing subscriber has a saved card, so Polar charges the prorated
+    // difference the moment we PATCH the subscription — there is no checkout
+    // page to review. Ask for an explicit confirmation that names the charge.
+    if (currentPlan && currentPlan in PAID_RANK && currentPlan !== plan) {
+      const tier = TIERS.find((t) => t.shortName.toLowerCase() === plan);
+      const isUpgrade = PAID_RANK[plan] > PAID_RANK[currentPlan];
+      const message = isUpgrade
+        ? `Switch to ${tier?.name ?? shortName} now?\n\n` +
+          "The prorated difference is charged to your saved payment method immediately " +
+          `and ${shortName} starts right away. Renewals continue at ${tier?.price ?? "the new price"} ${tier?.cadence ?? ""}.`
+        : `Switch to ${tier?.name ?? shortName} now?\n\n` +
+          "Your plan changes immediately. The unused portion of your current plan is credited " +
+          "against future invoices rather than refunded.";
+      if (!window.confirm(message)) {
+        setLoading(null);
+        return;
+      }
+    }
     setLoading(plan);
     try {
       const { data: sess } = await supabase.auth.getSession();
@@ -167,7 +232,7 @@ function PricingPage() {
       }
       if (res.upgraded) {
         // Existing subscription updated in place (prorated, invoiced immediately).
-        window.location.href = `/billing?polar=success&upgraded=1`;
+        window.location.href = `/billing?polar=success&upgraded=1&plan=${encodeURIComponent(plan)}`;
         return;
       }
       window.location.href = res.url;
@@ -254,20 +319,25 @@ function PricingPage() {
                 ))}
               </ul>
 
-              <button
-                type="button"
-                disabled={loading !== null}
-                onClick={() => handleUpgrade(t.shortName)}
-                className={
-                  "mt-6 inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:opacity-60 " +
-                  (t.highlight
-                    ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
-                    : "border border-white/15 text-zinc-200 hover:bg-white/5")
-                }
-              >
-                {loading === t.shortName.toLowerCase() && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {t.cta}
-              </button>
+              {(() => {
+                const cta = tierCta(t);
+                return (
+                  <button
+                    type="button"
+                    disabled={loading !== null || cta.disabled}
+                    onClick={() => handleUpgrade(t.shortName)}
+                    className={
+                      "mt-6 inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:opacity-60 " +
+                      (t.highlight
+                        ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+                        : "border border-white/15 text-zinc-200 hover:bg-white/5")
+                    }
+                  >
+                    {loading === t.shortName.toLowerCase() && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {cta.label}
+                  </button>
+                );
+              })()}
               {error && loading === null && t.shortName !== "Free" && (
                 <p className="mt-2 text-[11px] text-red-400">{error}</p>
               )}

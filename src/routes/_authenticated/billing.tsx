@@ -50,6 +50,15 @@ function BillingPage() {
       } else if (polarStatus === "cancel") {
         setNotice("Checkout cancelled.");
         window.history.replaceState({}, "", "/billing");
+      } else if (params.get("upgraded") === "1") {
+        // In-place plan change: no checkout ran, Polar raised the prorated invoice
+        // against the saved card when the subscription was updated.
+        const nextPlan = params.get("plan");
+        const label = nextPlan ? nextPlan.charAt(0).toUpperCase() + nextPlan.slice(1) : "new";
+        setNotice(
+          `You're now on the ${label} plan. A prorated charge for the change was applied to your saved payment method.`,
+        );
+        window.history.replaceState({}, "", "/billing");
       }
       refresh();
       checkOwner({}).then((r: any) => setIsOwner(!!r.isOwner));
