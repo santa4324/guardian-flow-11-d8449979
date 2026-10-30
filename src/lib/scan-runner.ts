@@ -138,7 +138,20 @@ export function markNewFindings(findings: any[], newFindings: any[]): any[] {
   return findings.map((f) => (newIds.has(findingFingerprint(f)) ? { ...f, is_new: true } : f));
 }
 
-/** Escape HTML for Telegram messages. */
+/**
+ * Copy for a run that found no *new* issues. Never claims "everything is fine"
+ * while known findings are still open — that read as a contradiction next to
+ * "Current findings: 1".
+ */
+export function noDriftSummary(totalFindings: number): string {
+  if (totalFindings === 0) {
+    return "Everything is fine. ✅ No security issues detected.";
+  }
+  return `No new issues since the previous scan. ${totalFindings} known issue${
+    totalFindings === 1 ? "" : "s"
+  } still open — review ${totalFindings === 1 ? "it" : "them"} in the dashboard.`;
+}
+
 /** Escape HTML special characters for Telegram HTML parse mode */
 export function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

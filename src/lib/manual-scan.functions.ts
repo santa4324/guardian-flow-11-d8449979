@@ -12,6 +12,7 @@ import {
   detectDrift,
   getPreviousFindings,
   markNewFindings,
+  noDriftSummary,
   esc,
   purgeOldScanResults,
 } from "./scan-runner";
@@ -122,7 +123,7 @@ export const manualScanTrigger = createServerFn({ method: "POST" })
             ? `<b>Severity:</b>\n${sevLines}\n\n<b>Details:</b>\n${findingList}${
                 newFindings.length > 5 ? `\n  ... and ${newFindings.length - 5} more` : ""
               }`
-            : `Everything is fine. ✅ No new security issues detected since the previous scan.`,
+            : noDriftSummary(findings.length),
           ``,
           `<a href="https://stackshield.org/scan">View in dashboard →</a>`,
         ].join("\n");

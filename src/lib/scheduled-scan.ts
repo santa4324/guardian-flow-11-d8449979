@@ -23,6 +23,7 @@ import {
   detectDrift,
   getPreviousFindings,
   markNewFindings,
+  noDriftSummary,
   esc,
   purgeOldScanResults,
 } from "./scan-runner";
@@ -540,17 +541,17 @@ async function sendDriftAlert(
     .map(([sev, count]) => `  ${sev}: ${count}`)
     .join("\n");
 
-  const findingList =
-    newFindings.length > 0
-      ? newFindings
-          .slice(0, 5) // Limit to 5 findings to keep message readable
-          .map((f) => {
-            const desc = f.message ?? f.rule ?? f.id ?? JSON.stringify(f).slice(0, 100);
-            return `  • ${esc(String(desc))}`;
-          })
-          .join("\n")
-      : "  Everything is fine. ✅ No new security issues detected since the previous scan.";
+  const findingList = newFindings
+    .slice(0, 5) // Limit to 5 findings to keep message readable
+    .map((f) => {
+      const desc = f.message ?? f.rule ?? f.id ?? JSON.stringify(f).slice(0, 100);
+      return `  • ${esc(String(desc))}`;
+    })
+    .join("\n");
 
+  // Severity and detail lines describe the *new* findings, so they only appear
+  // when there are any. A clean run reports the open count instead of a
+  // zeroed-out severity table.
   const message = [
     newFindings.length > 0
       ? `🛡️ <b>StackShield Drift Alert</b>`
@@ -559,12 +560,16 @@ async function sendDriftAlert(
     `Project: <code>${esc(projectRef)}</code> (${esc(provider)})`,
     `New findings: <b>${newFindings.length}</b> · Current findings: <b>${totalFindings}</b>`,
     ``,
-    `<b>Severity breakdown:</b>`,
-    summaryLines,
-    ``,
-    `<b>Details:</b>`,
-    findingList,
-    newFindings.length > 5 ? `  ... and ${newFindings.length - 5} more` : ``,
+    newFindings.length > 0
+      ? [
+          `<b>Severity breakdown:</b>`,
+          summaryLines,
+          ``,
+          `<b>Details:</b>`,
+          findingList,
+          newFindings.length > 5 ? `  ... and ${newFindings.length - 5} more` : ``,
+        ].join("\n")
+      : noDriftSummary(totalFindings),
     ``,
     `<a href="https://stackshield.org/scan">View in dashboard →</a>`,
   ]
