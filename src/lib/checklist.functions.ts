@@ -1,7 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolvePlan } from "./ai-fix-quota.functions";
-import checklistAsset from "@/assets/production-readiness-checklist.pdf.asset.json";
+// Served from public/ so it deploys with the Pages build. The asset URL this
+// used to point at (/__l5e/assets-v1/...) was hosted by Lovable and 404s here.
+const CHECKLIST_URL =
+  "/downloads/stackshield-production-readiness-checklist-7b186d92.pdf";
 
 /**
  * Returns the download URL for the Production Readiness Checklist PDF,
@@ -18,7 +21,7 @@ export const getChecklistDownload = createServerFn({ method: "GET" })
     return {
       allowed: true as const,
       plan,
-      url: checklistAsset.url,
+      url: CHECKLIST_URL,
       filename: "stackshield-production-readiness-checklist.pdf",
     };
   });
