@@ -47,7 +47,21 @@ export function entitlementFromRecords(input: {
   }
   const subscription = input.subscription;
   if (!subscription) return { plan: "free", source: "free_default", subscription_user_id: input.userId, subscription_status: null, owner_user_id: null, resolution_checks: checks(false) };
-  if (subscription.status !== "active") return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: subscription.status ?? null, owner_user_id: null, resolution_checks: checks(true) };
-  if (subscription.current_period_end && new Date(subscription.current_period_end) < new Date()) return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: "expired", owner_user_id: null, resolution_checks: checks(true) };
-  return { plan: (subscription.plan as Plan) ?? "free", source: "subscription", subscription_user_id: input.userId, subscription_status: subscription.status, owner_user_id: null, resolution_checks: checks(true) };
+  // `active` is a live subscription. `canceled` means the cancellation is
+  // scheduled: Polar keeps the customer's benefits until current_period_end,
+  // so the paid plan has to survive until that date. Everything else
+  // (revoked, past_due, ...) drops to Free immediately.
+  const status = String(subscription.status ?? "").toLowerCase();
+  if (status !== "active" && status !== "canceled")
+    return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: subscription.status ?? null, owner_user_id: null, resolution_checks: checks(true) };
+  const periodEndMs = subscription.current_period_end
+    ? Date.parse(subscription.current_period_end)
+    : Number.NaN;
+  // A canceled row with no usable period end cannot prove the customer paid
+  // for more time, so it is safer to treat it as ended.
+  if (status === "canceled" && !Number.isFinite(periodEndMs))
+    return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: "expired", owner_user_id: null, resolution_checks: checks(true) };
+  if (Number.isFinite(periodEndMs) && periodEndMs < Date.now())
+    return { plan: "free", source: "subscription", subscription_user_id: input.userId, subscription_status: "expired", owner_user_id: null, resolution_checks: checks(true) };
+  return { plan: (subscription.plan as Plan) ?? "free", source: "subscription", subscription_user_id: input.userId, subscription_status: status, owner_user_id: null, resolution_checks: checks(true) };
 }

@@ -143,7 +143,9 @@ function BillingPage() {
               )}
               <div className="mt-2 text-xs text-zinc-400">
                 {sub?.current_period_end
-                  ? `Renews ${new Date(sub.current_period_end).toLocaleDateString()}`
+                  ? sub.status === "canceled"
+                    ? `Access until ${new Date(sub.current_period_end).toLocaleDateString()}`
+                    : `Renews ${new Date(sub.current_period_end).toLocaleDateString()}`
                   : "No active subscription"}
               </div>
               <p className="mt-2 text-[11px] text-zinc-500">
