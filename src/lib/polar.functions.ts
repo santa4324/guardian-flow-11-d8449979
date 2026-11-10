@@ -316,79 +316,87 @@ export const syncPolarCheckout = createServerFn({ method: "POST" })
   ])
   .inputValidator((input) => z.object({ checkoutId: z.string().min(3) }).parse(input))
   .handler(async ({ data, context }) => {
-    const { polarGetCheckout, polarPlanKeyFromProductId } = await import("./polar.server");
+    const { polarGetCheckout, polarGetSubscription, polarPlanKeyFromProductId } =
+      await import("./polar.server");
     try {
       const co = await polarGetCheckout(data.checkoutId);
       const status = String(co?.status ?? "").toLowerCase();
       if (status !== "succeeded" && status !== "confirmed") {
         return { ok: false as const, error: `Checkout status: ${status}` };
       }
-      const productId: string | undefined = co?.product_id ?? co?.product?.id ?? co?.products?.[0]?.id;
-      const planKey = polarPlanKeyFromProductId(productId) ?? "starter";
 
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      // Use update + fallback insert to preserve polar_subscription_id if webhook already saved it.
-      const { data: existingSub } = await supabaseAdmin
-        .from("subscriptions")
-        .select("polar_subscription_id, polar_customer_id")
-        .eq("user_id", context.userId)
-        .maybeSingle();
-      const subIdFromCheckout: string | undefined =
-        co?.subscription_id ?? co?.subscription?.id ?? existingSub?.polar_subscription_id ?? null;
-
-      // SECURITY: the signed webhook (which verifies Polar's HMAC signature) is the
-      // trust anchor that a payment really came from Polar. This sync endpoint is
-      // client-triggered, so its plan grant must ride on webhook-confirmed state:
-      // either the webhook already recorded the subscription, or it does so while we
-      // briefly poll. If neither happens, refuse instead of trusting checkout data.
-      let webhookConfirmed =
-        Boolean(existingSub?.polar_subscription_id) || Boolean(subIdFromCheckout);
-      if (!webhookConfirmed) {
-        const deadline = Date.now() + 10_000;
-        while (Date.now() < deadline) {
-          await new Promise((r) => setTimeout(r, 2_000));
-          const { data: recheck } = await supabaseAdmin
-            .from("subscriptions")
-            .select("polar_subscription_id")
-            .eq("user_id", context.userId)
-            .maybeSingle();
-          if ((recheck as any)?.polar_subscription_id) {
-            webhookConfirmed = true;
-            break;
-          }
-        }
-      }
-      if (!webhookConfirmed) {
+      // SECURITY: a succeeded checkout only proves payment for the account that
+      // created it. The id arrives from the URL, so without this check any user
+      // could paste another customer's checkout id and be granted that plan.
+      const checkoutUserId = String(
+        co?.external_customer_id ?? co?.metadata?.user_id ?? co?.customer?.external_id ?? "",
+      ).trim();
+      if (!checkoutUserId || checkoutUserId !== context.userId) {
+        logWarn(
+          { event: "billing.checkout_owner_mismatch", userId: context.userId },
+          { checkoutId: data.checkoutId },
+        );
         return {
           ok: false as const,
-          error:
-            "Payment is still being verified. Refresh in a moment — this page updates automatically once Polar confirms it.",
+          error: "We couldn't match this checkout to your account. Please contact support.",
         };
       }
-      if (existingSub) {
-        // Update existing row — only set fields we have, preserve polar_subscription_id
-        await supabaseAdmin
-          .from("subscriptions")
-          .update({
-            plan: planKey,
-            status: "active",
-            provider: "polar",
-            polar_customer_id: co?.customer_id ?? existingSub?.polar_customer_id ?? null,
-            ...(subIdFromCheckout ? { polar_subscription_id: subIdFromCheckout } : {}),
-          })
-          .eq("user_id", context.userId);
-      } else {
-        await supabaseAdmin.from("subscriptions").upsert({
-          user_id: context.userId,
-          plan: planKey,
-          status: "active",
-          provider: "polar",
-          polar_customer_id: co?.customer_id ?? null,
-          polar_subscription_id: subIdFromCheckout ?? null,
-        });
+
+      const productId: string | undefined =
+        co?.product_id ?? co?.product?.id ?? co?.products?.[0]?.id;
+      const planKey = polarPlanKeyFromProductId(productId);
+      if (!planKey) {
+        // Unknown product: no plan we sell was paid for. Never default to a
+        // paid tier here.
+        return { ok: false as const, error: "This checkout isn't for a StackShield plan." };
       }
-      await supabaseAdmin.from("profiles").update({ plan: planKey }).eq("id", context.userId);
-      return { ok: true as const, plan: planKey };
+
+      const subIdFromCheckout: string | undefined =
+        co?.subscription_id ?? co?.subscription?.id ?? null;
+
+      // Confirm the subscription is live at Polar. Replaying a checkout id from
+      // a since-revoked subscription must not restore access.
+      if (subIdFromCheckout) {
+        const sub = await polarGetSubscription(subIdFromCheckout);
+        const subStatus = String(sub?.status ?? "").toLowerCase();
+        if (subStatus !== "active" && subStatus !== "trialing") {
+          return {
+            ok: false as const,
+            error: "This subscription is no longer active. Open the billing portal to renew.",
+          };
+        }
+      }
+
+      // The signature-verified webhook is the only writer of plan state. Wait
+      // for it to record this subscription, then report what it stored: this
+      // endpoint never grants a plan on its own.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline) {
+        const { data: row } = await supabaseAdmin
+          .from("subscriptions")
+          .select("plan,status,polar_subscription_id")
+          .eq("user_id", context.userId)
+          .maybeSingle();
+        const rowStatus = String((row as any)?.status ?? "").toLowerCase();
+        const rowPlan = String((row as any)?.plan ?? "").toLowerCase();
+        const boundId = (row as any)?.polar_subscription_id ?? null;
+        const idMatches = subIdFromCheckout ? boundId === subIdFromCheckout : Boolean(boundId);
+        if (
+          row &&
+          (rowStatus === "active" || rowStatus === "trialing") &&
+          idMatches &&
+          rowPlan === planKey
+        ) {
+          return { ok: true as const, plan: rowPlan };
+        }
+        await new Promise((r) => setTimeout(r, 2_000));
+      }
+      return {
+        ok: false as const,
+        error:
+          "Payment is still being verified. Refresh in a moment — this page updates automatically once Polar confirms it.",
+      };
     } catch (e: any) {
       return { ok: false as const, error: e?.message ?? "Failed to sync checkout." };
     }

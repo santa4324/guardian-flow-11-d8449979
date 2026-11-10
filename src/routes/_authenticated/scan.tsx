@@ -30,7 +30,7 @@ import {
   Send,
 } from "lucide-react";
 import { redactIf } from "@/lib/redact";
-import { getChecklistDownload } from "@/lib/checklist.functions";
+import { downloadChecklist, getChecklistDownload } from "@/lib/checklist.functions";
 import {
   scanSupabase,
   applySupabaseFix,
@@ -1816,17 +1816,48 @@ function ScanScheduleCard() {
 
 function ChecklistCard() {
   const fetchChecklist = useServerFn(getChecklistDownload);
-  const [state, setState] = useState<{
-    loading: boolean;
-    allowed: boolean;
-    url: string | null;
-  }>({ loading: true, allowed: false, url: null });
+  const fetchChecklistPdf = useServerFn(downloadChecklist);
+  const [state, setState] = useState<{ loading: boolean; allowed: boolean }>({
+    loading: true,
+    allowed: false,
+  });
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchChecklist({})
-      .then((r: any) => setState({ loading: false, allowed: !!r.allowed, url: r.url ?? null }))
-      .catch(() => setState({ loading: false, allowed: false, url: null }));
+      .then((r) => setState({ loading: false, allowed: !!r.allowed }))
+      .catch(() => setState({ loading: false, allowed: false }));
   }, []);
+
+  // The PDF has no public URL — fetch its bytes through the gated server
+  // function and hand the browser a local blob.
+  async function handleDownload() {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const r = await fetchChecklistPdf({});
+      if (!r?.ok || typeof r?.base64 !== "string") {
+        setState({ loading: false, allowed: false });
+        return;
+      }
+      const binary = atob(r.base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = r.filename ?? "stackshield-production-readiness-checklist.pdf";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setDownloadError("Couldn't prepare the download. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <div className="rounded-2xl border border-border/60 bg-surface/40 p-4">
@@ -1847,14 +1878,25 @@ function ChecklistCard() {
         <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking access…
         </div>
-      ) : state.allowed && state.url ? (
-        <a
-          href={state.url}
-          download="stackshield-production-readiness-checklist.pdf"
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2 text-xs font-semibold text-background hover:bg-foreground"
-        >
-          <Download className="h-3.5 w-3.5" /> Download PDF
-        </a>
+      ) : state.allowed ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-foreground/95 px-3 py-2 text-xs font-semibold text-background hover:bg-foreground disabled:opacity-60"
+          >
+            {downloading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            {downloading ? "Preparing PDF…" : "Download PDF"}
+          </button>
+          {downloadError && (
+            <p className="mt-2 text-[11px] text-destructive">{downloadError}</p>
+          )}
+        </div>
       ) : (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
