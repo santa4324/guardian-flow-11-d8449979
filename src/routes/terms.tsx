@@ -414,7 +414,7 @@ export function LegalShell({
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-        <p className="text-xs uppercase tracking-wide text-zinc-500">Last updated: {updated}</p>
+        <p className="text-xs uppercase tracking-wide text-zinc-400">Last updated: {updated}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">{title}</h1>
         <div className="prose prose-invert mt-8 max-w-none prose-headings:text-zinc-100 prose-h2:mt-8 prose-h2:text-base prose-h2:font-semibold prose-p:text-sm prose-p:leading-relaxed prose-p:text-zinc-300 prose-li:text-sm prose-li:text-zinc-300 prose-td:text-sm prose-td:text-zinc-300 prose-th:text-sm prose-th:text-zinc-100 prose-strong:text-zinc-100 prose-em:text-zinc-200 prose-a:text-emerald-300">
           {children}

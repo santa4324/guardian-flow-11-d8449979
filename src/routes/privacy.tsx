@@ -325,8 +325,8 @@ function PrivacyPage() {
       <table>
         <thead>
           <tr>
-            <th>Information</th>
-            <th>Why we have it</th>
+            <th scope="col">Information</th>
+            <th scope="col">Why we have it</th>
           </tr>
         </thead>
         <tbody>
@@ -555,9 +555,9 @@ function PrivacyPage() {
       <table>
         <thead>
           <tr>
-            <th>Purpose</th>
-            <th>Information involved</th>
-            <th>Legal basis</th>
+            <th scope="col">Purpose</th>
+            <th scope="col">Information involved</th>
+            <th scope="col">Legal basis</th>
           </tr>
         </thead>
         <tbody>
@@ -611,8 +611,8 @@ function PrivacyPage() {
       <table>
         <thead>
           <tr>
-            <th>Category</th>
-            <th>Retention</th>
+            <th scope="col">Category</th>
+            <th scope="col">Retention</th>
           </tr>
         </thead>
         <tbody>
@@ -725,10 +725,10 @@ function PrivacyPage() {
       <table>
         <thead>
           <tr>
-            <th>Provider</th>
-            <th>Purpose</th>
-            <th>Information processed</th>
-            <th>Location</th>
+            <th scope="col">Provider</th>
+            <th scope="col">Purpose</th>
+            <th scope="col">Information processed</th>
+            <th scope="col">Location</th>
           </tr>
         </thead>
         <tbody>
@@ -1036,12 +1036,12 @@ function PrivacyPage() {
       <table>
         <thead>
           <tr>
-            <th>Category</th>
-            <th>Examples</th>
-            <th>Sources</th>
-            <th>Purposes</th>
-            <th>Disclosed to</th>
-            <th>Sold or shared</th>
+            <th scope="col">Category</th>
+            <th scope="col">Examples</th>
+            <th scope="col">Sources</th>
+            <th scope="col">Purposes</th>
+            <th scope="col">Disclosed to</th>
+            <th scope="col">Sold or shared</th>
           </tr>
         </thead>
         <tbody>

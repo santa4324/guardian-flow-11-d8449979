@@ -46,7 +46,7 @@ export function StackShieldFooter() {
             Receipt Gallery
           </Link>
         </div>
-        <div className="text-xs text-zinc-500">© {year} StackShield</div>
+        <div className="text-xs text-zinc-400">© {year} StackShield</div>
       </div>
     </footer>
   );

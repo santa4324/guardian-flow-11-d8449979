@@ -12,7 +12,7 @@ export function MaintenancePage() {
       <p className="mt-3 max-w-md text-sm text-zinc-400">
         StackShield is offline for maintenance right now. Please check back soon.
       </p>
-      <p className="mt-6 text-xs text-zinc-500">
+      <p className="mt-6 text-xs text-zinc-400">
         Need help? <a href="mailto:contact@stackshield.org" className="hover:text-zinc-300">contact@stackshield.org</a>
       </p>
     </div>

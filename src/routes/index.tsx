@@ -205,15 +205,19 @@ function Landing() {
     <div className="w-full min-h-screen flex flex-col items-center overflow-x-hidden bg-background">
       <div className="w-full">
         <FloatingNav />
-        <HeroSection />
-        <LogosSection />
-        <BentoSection />
-        <FeaturesSection />
-        <QualitySection />
-        <HowItWorksSection />
-        <PricingSection />
-        <FAQSection />
-        <CTASection />
+        {/* `main` gives screen-reader landmark navigation one destination for
+            the page content instead of ten anonymous sections. */}
+        <main>
+          <HeroSection />
+          <LogosSection />
+          <BentoSection />
+          <FeaturesSection />
+          <QualitySection />
+          <HowItWorksSection />
+          <PricingSection />
+          <FAQSection />
+          <CTASection />
+        </main>
         <Footer />
       </div>
     </div>

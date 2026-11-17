@@ -98,7 +98,11 @@ function McpKeysPage() {
         <div className="rounded-xl border border-border/60 bg-surface/40 p-5 mb-6">
           <p className="text-sm font-medium mb-3">Generate new key</p>
           <div className="flex gap-3">
+            <label htmlFor="mcp-key-name" className="sr-only">
+              Key name
+            </label>
             <input
+              id="mcp-key-name"
               value={newKeyName}
               onChange={(e) => setNewKeyName(e.target.value)}
               placeholder="Key name (optional)"

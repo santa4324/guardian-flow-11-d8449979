@@ -214,7 +214,7 @@ function ApiKeyPage() {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-zinc-400">
           {slot === "fixes"
             ? "Used for approved security fixes and existing AI remediation features."
             : "This is a separate, optional Ollama account for the chatbot and visual shield agent, so those conversations do not use the key reserved for security fixes. If you leave it empty, those features use your Security fixes key instead."}
@@ -338,7 +338,7 @@ function ApiKeyPage() {
               ))}
 
               {models.length > 50 && (
-                <div className="px-2 py-1 text-[11px] text-zinc-500">
+                <div className="px-2 py-1 text-[11px] text-zinc-400">
                   {models.length - 50} more available in the dropdown above…
                 </div>
               )}
@@ -375,6 +375,7 @@ function ApiKeyPage() {
 
         {msg && (
           <div
+            role={msg.kind === "ok" ? "status" : "alert"}
             className={
               "mt-4 rounded-md border px-3 py-2 text-xs " +
               (msg.kind === "ok"

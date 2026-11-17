@@ -131,14 +131,14 @@ function BillingPage() {
           const tier = TIERS.find((t) => t.shortName.toLowerCase() === currentPlan.toLowerCase());
           return (
             <div className="mt-6 rounded-lg border border-white/10 bg-zinc-900/40 p-5">
-              <div className="text-xs uppercase tracking-wide text-zinc-500">Current plan</div>
+              <div className="text-xs uppercase tracking-wide text-zinc-400">Current plan</div>
               <div className="mt-1 flex items-center gap-2 text-lg font-semibold text-white">
                 <Sparkles className="h-4 w-4 text-emerald-400" />
                 {tier?.name ?? `StackShield ${currentPlan}`}
               </div>
               {tier && (
                 <div className="mt-1 text-sm text-zinc-300">
-                  {tier.price} <span className="text-xs text-zinc-500">{tier.cadence} {tier.currency}</span>
+                  {tier.price} <span className="text-xs text-zinc-400">{tier.cadence} {tier.currency}</span>
                 </div>
               )}
               <div className="mt-2 text-xs text-zinc-400">
@@ -148,7 +148,7 @@ function BillingPage() {
                     : `Renews ${new Date(sub.current_period_end).toLocaleDateString()}`
                   : "No active subscription"}
               </div>
-              <p className="mt-2 text-[11px] text-zinc-500">
+              <p className="mt-2 text-[11px] text-zinc-400">
                 Taxes may apply and will be calculated at checkout based on your billing location.
               </p>
               {sub?.owner_comp ? (
@@ -170,7 +170,11 @@ function BillingPage() {
                 </Link>
               )}
               {notice && <p className="mt-2 text-[11px] text-emerald-300">{notice}</p>}
-              {error && <p className="mt-2 text-[11px] text-red-400">{error}</p>}
+              {error && (
+                <p role="alert" className="mt-2 text-[11px] text-red-400">
+                  {error}
+                </p>
+              )}
             </div>
           );
         })()}
@@ -178,7 +182,7 @@ function BillingPage() {
         {sub !== null && isOwner ? (
           <>
             <h2 className="mt-10 text-sm font-semibold text-zinc-300">Switch plan (owner only)</h2>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-400">
               This control is restricted to the owner account for testing. Regular users must
               upgrade or downgrade through checkout.
             </p>
@@ -194,7 +198,11 @@ function BillingPage() {
                 </button>
               ))}
             </div>
-            {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+            {error && (
+              <p role="alert" className="mt-2 text-xs text-red-400">
+                {error}
+              </p>
+            )}
           </>
         ) : (
           <div className="mt-10 rounded-md border border-white/10 bg-zinc-900/40 p-4 text-xs text-zinc-400">

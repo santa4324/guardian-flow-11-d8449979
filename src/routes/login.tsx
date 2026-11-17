@@ -49,7 +49,10 @@ export const Route = createFileRoute("/login")({
     links: [{ rel: "canonical", href: "https://stackshield.org/login" }],
   }),
   beforeLoad: async () => {
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("session_reset") === "1") {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("session_reset") === "1"
+    ) {
       clearSupabaseBrowserSessions();
       await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
     }
@@ -225,12 +228,19 @@ function LoginPage() {
               </div>
             )}
             {error && (
-              <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              <div
+                role="alert"
+                className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+              >
                 {error}
               </div>
             )}
+            <p className="sr-only" role="status">
+              {busy ? "Signing in…" : ""}
+            </p>
             <button
               disabled={busy}
+              aria-busy={busy}
               className="w-full rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
             >
               {busy ? "Signing in…" : "Sign in"}
@@ -253,7 +263,7 @@ function LoginPage() {
 }
 
 const inputCls =
-  "w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none";
+  "w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-emerald-400/50 focus:outline-none";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

@@ -864,7 +864,11 @@ function SecureSignIn({
         <Lock className="h-3.5 w-3.5" /> Recommended: connect with secure sign-in
       </div>
       <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{blurb}</p>
-      {error && <p className="mt-2 text-[11px] text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-[11px] text-destructive">
+          {error}
+        </p>
+      )}
       {disconnected && revokeUrl && (
         <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
           <p className="font-semibold">Wrong account?</p>
@@ -1084,7 +1088,11 @@ function SupabaseCard({
               {dcBusy ? "Disconnecting…" : "Disconnect & switch account"}
             </button>
           </div>
-          {dcError && <p className="mt-2 text-[11px] text-destructive">{dcError}</p>}
+          {dcError && (
+            <p role="alert" className="mt-2 text-[11px] text-destructive">
+              {dcError}
+            </p>
+          )}
           {dcDisconnected && revokeUrl && (
             <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
               <p className="font-semibold">Wrong account?</p>
@@ -1345,7 +1353,11 @@ function GithubCard({
               {dcBusy ? "Disconnecting…" : "Disconnect & switch account"}
             </button>
           </div>
-          {dcError && <p className="mt-2 text-[11px] text-destructive">{dcError}</p>}
+          {dcError && (
+            <p role="alert" className="mt-2 text-[11px] text-destructive">
+              {dcError}
+            </p>
+          )}
           {dcDisconnected && (
             <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
               <p className="font-semibold">Switching accounts?</p>
@@ -1894,7 +1906,9 @@ function ChecklistCard() {
             {downloading ? "Preparing PDF…" : "Download PDF"}
           </button>
           {downloadError && (
-            <p className="mt-2 text-[11px] text-destructive">{downloadError}</p>
+            <p role="alert" className="mt-2 text-[11px] text-destructive">
+              {downloadError}
+            </p>
           )}
         </div>
       ) : (
@@ -2310,7 +2324,11 @@ function VercelCard({
               {dcBusy ? "Disconnecting…" : "Disconnect & switch account"}
             </button>
           </div>
-          {dcError && <p className="mt-2 text-[11px] text-destructive">{dcError}</p>}
+          {dcError && (
+            <p role="alert" className="mt-2 text-[11px] text-destructive">
+              {dcError}
+            </p>
+          )}
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
             Choose which project to scan. Only projects you have access to are shown.
           </p>
@@ -2617,6 +2635,11 @@ function Terminal_({
       </div>
       <div
         ref={scrollRef}
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label="Scan progress"
+        aria-busy={done === false ? true : undefined}
         className="relative max-h-[520px] min-h-[420px] overflow-y-auto p-4 font-mono text-[12.5px] leading-[1.7]"
       >
         {logs.length === 0 && (
@@ -3613,12 +3636,24 @@ function ReceiptView({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/60 bg-background/30 text-left text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground">
-                <th className="px-5 py-3">ID</th>
-                <th className="px-5 py-3">Surface</th>
-                <th className="px-5 py-3">Target</th>
-                <th className="px-5 py-3">Before</th>
-                <th className="px-5 py-3">After</th>
-                <th className="px-5 py-3">Detail</th>
+                <th scope="col" className="px-5 py-3">
+                  ID
+                </th>
+                <th scope="col" className="px-5 py-3">
+                  Surface
+                </th>
+                <th scope="col" className="px-5 py-3">
+                  Target
+                </th>
+                <th scope="col" className="px-5 py-3">
+                  Before
+                </th>
+                <th scope="col" className="px-5 py-3">
+                  After
+                </th>
+                <th scope="col" className="px-5 py-3">
+                  Detail
+                </th>
               </tr>
             </thead>
             <tbody>

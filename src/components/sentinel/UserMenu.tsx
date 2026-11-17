@@ -2,7 +2,20 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, LogOut, User as UserIcon, CreditCard, Settings, Images, MessageCircle, Menu, X, Send, Loader2, Sparkles } from "lucide-react";
+import {
+  KeyRound,
+  LogOut,
+  User as UserIcon,
+  CreditCard,
+  Settings,
+  Images,
+  MessageCircle,
+  Menu,
+  X,
+  Send,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getApiKeyStatus } from "@/lib/byok.functions";
 import { isOwnerAccount } from "@/lib/billing.functions";
@@ -19,18 +32,23 @@ export function UserMenu() {
   const [open, setOpen] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
-  const [info, setInfo] = useState<{ connected: boolean; provider?: string; model?: string | null } | null>(null);
+  const [info, setInfo] = useState<{
+    connected: boolean;
+    provider?: string;
+    model?: string | null;
+  } | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null));
-    getStatus({ data: { slot: "fixes" } }).then((s: any) =>
-      setInfo({ connected: s.connected, provider: s.provider, model: s.model ?? null }),
-    ).catch(() => setInfo({ connected: false }));
+    getStatus({ data: { slot: "fixes" } })
+      .then((s: any) =>
+        setInfo({ connected: s.connected, provider: s.provider, model: s.model ?? null }),
+      )
+      .catch(() => setInfo({ connected: false }));
     checkOwner({})
       .then((r: { isOwner: boolean }) => setIsOwner(r.isOwner))
       .catch(() => setIsOwner(false));
   }, []);
-
 
   async function signOut() {
     setOpen(false);
@@ -40,10 +58,7 @@ export function UserMenu() {
     navigate({ to: "/", replace: true });
   }
 
-  const providerLabel =
-    info?.provider === "ollama"
-      ? "Ollama Cloud"
-          : "—";
+  const providerLabel = info?.provider === "ollama" ? "Ollama Cloud" : "—";
 
   return (
     <div className="flex items-center gap-3">
@@ -175,7 +190,10 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
       if (!result.ok) throw new Error("The assistant could not answer.");
       setMessages((items) => [...items, { role: "assistant", content: result.content }]);
     } catch (error: any) {
-      setMessages((items) => [...items, { role: "assistant", content: error?.message ?? "The assistant could not answer." }]);
+      setMessages((items) => [
+        ...items,
+        { role: "assistant", content: error?.message ?? "The assistant could not answer." },
+      ]);
     } finally {
       setBusy(false);
     }
@@ -183,22 +201,74 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <button type="button" aria-label="Close assistant" onClick={onClose} className="fixed inset-0 z-40 cursor-default bg-black/30" />
+      <button
+        type="button"
+        aria-label="Close assistant"
+        onClick={onClose}
+        className="fixed inset-0 z-40 cursor-default bg-black/30"
+      />
       <aside className="fixed right-0 top-0 z-50 flex h-dvh w-[min(420px,100vw)] flex-col border-l border-white/10 bg-zinc-950 shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-white"><Sparkles className="h-4 w-4 text-emerald-400" /> StackShield Assistant</div>
-            <p className="mt-1 text-xs text-zinc-500">{status}</p>
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Sparkles className="h-4 w-4 text-emerald-400" /> StackShield Assistant
+            </div>
+            <p role="status" className="mt-1 text-xs text-zinc-400">
+              {status}
+            </p>
           </div>
-          <button type="button" title="Close assistant" onClick={onClose} className="rounded-md p-2 text-zinc-400 hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button>
+          <button
+            type="button"
+            title="Close assistant"
+            aria-label="Close assistant"
+            onClick={onClose}
+            className="rounded-md p-2 text-zinc-400 hover:bg-white/5 hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          {messages.length === 0 && <div className="mt-16 text-center text-sm text-zinc-500">{ready ? "Ask about your scan, code, or security posture." : "The assistant is preparing its knowledge."}</div>}
-          {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${message.role === "user" ? "ml-8 bg-emerald-500/15 text-emerald-50" : "mr-4 bg-white/5 text-zinc-200"}`}>{message.content}</div>)}
+        <div
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-label="Conversation"
+          className="flex-1 space-y-3 overflow-y-auto p-4"
+        >
+          {messages.length === 0 && (
+            <div className="mt-16 text-center text-sm text-zinc-400">
+              {ready
+                ? "Ask about your scan, code, or security posture."
+                : "The assistant is preparing its knowledge."}
+            </div>
+          )}
+          {messages.map((message, index) => (
+            <div
+              key={`${message.role}-${index}`}
+              className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${message.role === "user" ? "ml-8 bg-emerald-500/15 text-emerald-50" : "mr-4 bg-white/5 text-zinc-200"}`}
+            >
+              {message.content}
+            </div>
+          ))}
         </div>
         <form onSubmit={submit} className="flex items-end gap-2 border-t border-white/10 p-3">
-          <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} disabled={!ready || busy} rows={2} placeholder={ready ? "Ask StackShield…" : "Preparing knowledge…"} className="min-h-10 flex-1 resize-none rounded-md border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-emerald-400/50" />
-          <button type="submit" aria-label="Send message" title="Send message" disabled={!ready || busy || !prompt.trim()} className="rounded-md bg-emerald-500 p-2 text-emerald-950 disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
+          <textarea
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            disabled={!ready || busy}
+            aria-label="Ask StackShield"
+            rows={2}
+            placeholder={ready ? "Ask StackShield…" : "Preparing knowledge…"}
+            className="min-h-10 flex-1 resize-none rounded-md border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white outline-none placeholder:text-zinc-400 focus:border-emerald-400/50"
+          />
+          <button
+            type="submit"
+            aria-label="Send message"
+            title="Send message"
+            disabled={!ready || busy || !prompt.trim()}
+            className="rounded-md bg-emerald-500 p-2 text-emerald-950 disabled:opacity-40"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          </button>
         </form>
       </aside>
     </>

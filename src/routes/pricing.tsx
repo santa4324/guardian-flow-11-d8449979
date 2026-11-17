@@ -284,7 +284,7 @@ function PricingPage() {
           <div className="flex items-center gap-4 text-sm text-zinc-400">
             {signedInEmail ? (
               <>
-                <span className="hidden truncate text-xs text-zinc-500 sm:inline" title={signedInEmail}>
+                <span className="hidden truncate text-xs text-zinc-400 sm:inline" title={signedInEmail}>
                   Signed in as {signedInEmail}
                 </span>
                 <Link
@@ -320,7 +320,7 @@ function PricingPage() {
           {BYOK_NOTE}
         </p>
 
-        <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-zinc-500">
+        <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-zinc-400">
           {TAX_NOTE}
         </p>
 
@@ -337,9 +337,9 @@ function PricingPage() {
               <div className="mt-2 flex items-baseline gap-1">
                 <span className="text-3xl font-semibold text-white">{t.price}</span>
                 <span className="text-xs text-zinc-400">{t.cadence}</span>
-                <span className="ml-1 text-[11px] uppercase tracking-wide text-zinc-500">{t.currency}</span>
+                <span className="ml-1 text-[11px] uppercase tracking-wide text-zinc-400">{t.currency}</span>
               </div>
-              <div className="mt-1 text-[11px] text-zinc-500">{t.billing}</div>
+              <div className="mt-1 text-[11px] text-zinc-400">{t.billing}</div>
               <div className="mt-2 text-xs text-zinc-400">{t.limit}</div>
 
               <ul className="mt-5 flex-1 space-y-2 text-sm text-zinc-300">
@@ -384,7 +384,7 @@ function PricingPage() {
                 </p>
               )}
 
-              <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
+              <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">
                 Taxes may apply and will be calculated at checkout.
               </p>
             </div>

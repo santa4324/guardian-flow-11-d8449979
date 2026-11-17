@@ -40,7 +40,7 @@ export function FixConfirmDialog({
             <AlertTriangle className="h-4 w-4 text-amber-400" />
             Confirm fix
           </div>
-          <button onClick={onCancel} className="text-zinc-500 hover:text-zinc-200">
+          <button onClick={onCancel} className="text-zinc-400 hover:text-zinc-200">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -106,7 +106,7 @@ export function FixConfirmDialog({
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-white/10 bg-zinc-900/50 px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-zinc-500">{label}</div>
+      <div className="text-[10px] uppercase tracking-wide text-zinc-400">{label}</div>
       <div className="mt-0.5 truncate font-mono text-[11px] text-zinc-200">{value}</div>
     </div>
   );

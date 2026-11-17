@@ -121,14 +121,21 @@ function ResetPasswordPage() {
           )}
 
           {phase === "done" && (
-            <p className="mt-4 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-200">
+            <p
+              role="status"
+              className="mt-4 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-200"
+            >
               Password updated. Your old password no longer works — redirecting you to sign in…
             </p>
           )}
 
           {phase === "ready" && (
             <form onSubmit={onSubmit} className="mt-6 space-y-4">
+              <label htmlFor="new-password" className="sr-only">
+                New password
+              </label>
               <input
+                id="new-password"
                 type="password"
                 required
                 autoComplete="new-password"
@@ -137,7 +144,11 @@ function ResetPasswordPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-400/50 focus:outline-none"
               />
+              <label htmlFor="confirm-password" className="sr-only">
+                Confirm new password
+              </label>
               <input
+                id="confirm-password"
                 type="password"
                 required
                 autoComplete="new-password"
@@ -147,12 +158,16 @@ function ResetPasswordPage() {
                 className="w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-400/50 focus:outline-none"
               />
               {error && (
-                <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                <div
+                  role="alert"
+                  className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+                >
                   {error}
                 </div>
               )}
               <button
                 disabled={busy}
+                aria-busy={busy}
                 className="w-full rounded-md bg-emerald-500 px-4 py-2 text-sm font-medium text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
               >
                 {busy ? "Updating…" : "Update password"}

@@ -166,8 +166,13 @@
 
 /* Keyboard accessibility (WCAG 2.4.7): visible focus ring on every
    interactive element when navigating by keyboard. Mouse clicks do not
-   trigger :focus-visible, so mouse users see no change. */
+   trigger :focus-visible, so mouse users see no change.
+
+   `!important` is deliberate: component utilities such as
+   `focus:outline-none` previously suppressed this ring on text inputs,
+   leaving keyboard users with only a 1px border change. A visible focus
+   indicator is a conformance requirement, so it must win. */
 :focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--ring) !important;
   outline-offset: 2px;
 }

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "motion/react";
 import {
   Outlet,
   Link,
@@ -83,21 +84,41 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { name: "description", content: "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping." },
+      {
+        name: "description",
+        content:
+          "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping.",
+      },
       { name: "author", content: "StackShield" },
       { name: "google-site-verification", content: "PljdtsLvVUBwq5MkCk5iURdyzU4H_zg9W8iwyj5sAwU" },
-      { property: "og:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { property: "og:description", content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship. Connect Supabase, GitHub, or Vercel." },
+      {
+        property: "og:title",
+        content: "StackShield — Pre-launch security checks for vibe-coded apps",
+      },
+      {
+        property: "og:description",
+        content:
+          "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship. Connect Supabase, GitHub, or Vercel.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "StackShield" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@StackShield" },
-      { name: "twitter:title", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
-      { name: "twitter:description", content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship." },
+      {
+        name: "twitter:title",
+        content: "StackShield — Pre-launch security checks for vibe-coded apps",
+      },
+      {
+        name: "twitter:description",
+        content: "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship.",
+      },
       { property: "og:image", content: "https://stackshield.org/og-image.png" },
       { property: "og:image:width", content: "1216" },
       { property: "og:image:height", content: "640" },
-      { property: "og:image:alt", content: "StackShield — Pre-launch security checks for vibe-coded apps" },
+      {
+        property: "og:image:alt",
+        content: "StackShield — Pre-launch security checks for vibe-coded apps",
+      },
       { name: "twitter:image", content: "https://stackshield.org/og-image.png" },
     ],
     links: [
@@ -128,7 +149,6 @@ function RootShell({ children }: { children: ReactNode }) {
     })();
   `;
 
-
   return (
     <html lang="en">
       <head>
@@ -158,10 +178,12 @@ function RootComponent() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <CookieBanner />
-    </QueryClientProvider>
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <CookieBanner />
+      </QueryClientProvider>
+    </MotionConfig>
   );
 }

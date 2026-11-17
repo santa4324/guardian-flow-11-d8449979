@@ -276,7 +276,7 @@ function AccountSettingsPage() {
                     required
                   />
                 </Field>
-                <p className="text-[11px] text-zinc-500">
+                <p className="text-[11px] text-zinc-400">
                   We'll send a confirmation link to both your current and new email addresses. The
                   change completes once you confirm from the new inbox.
                 </p>
@@ -334,7 +334,7 @@ function AccountSettingsPage() {
                   {savingPw && <Loader2 className="h-3 w-3 animate-spin" />}
                   Update password
                 </button>
-                <p className="pt-1 text-[11px] text-zinc-500">
+                <p className="pt-1 text-[11px] text-zinc-400">
                   Forgot your current password?{" "}
                   <Link to="/forgot-password" className="text-emerald-300 hover:underline">
                     Reset it via email
@@ -408,7 +408,7 @@ function AccountSettingsPage() {
 }
 
 const inputCls =
-  "w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none";
+  "w-full rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-emerald-400/50 focus:outline-none";
 
 function Field({
   label,
@@ -423,7 +423,7 @@ function Field({
     <label className="block">
       <span className="mb-1.5 block text-xs font-medium text-zinc-300">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] text-zinc-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] text-zinc-400">{hint}</span>}
     </label>
   );
 }
@@ -460,6 +460,7 @@ function Section({
 function Note({ msg }: { msg: Exclude<Msg, null> }) {
   return (
     <div
+      role={msg.kind === "ok" ? "status" : "alert"}
       className={
         "rounded-md border px-3 py-2 text-xs " +
         (msg.kind === "ok"

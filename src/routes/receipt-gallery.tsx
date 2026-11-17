@@ -74,12 +74,12 @@ function ReceiptGalleryPage() {
         </p>
 
         {items === null ? (
-          <div className="mt-10 flex items-center gap-2 text-sm text-zinc-500">
+          <div className="mt-10 flex items-center gap-2 text-sm text-zinc-400">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading gallery…
           </div>
         ) : items.length === 0 ? (
-          <div className="mt-10 rounded-lg border border-white/10 bg-zinc-950/60 p-8 text-center text-sm text-zinc-500">
-            <ImageIcon className="mx-auto mb-3 h-6 w-6 text-zinc-600" />
+          <div className="mt-10 rounded-lg border border-white/10 bg-zinc-950/60 p-8 text-center text-sm text-zinc-400">
+            <ImageIcon className="mx-auto mb-3 h-6 w-6 text-zinc-400" />
             No receipts published yet — check back soon.
           </div>
         ) : (
@@ -97,7 +97,7 @@ function ReceiptGalleryPage() {
                     className="w-full border-b border-white/5 bg-black object-cover"
                   />
                 ) : (
-                  <div className="flex h-40 items-center justify-center border-b border-white/5 text-xs text-zinc-600">
+                  <div className="flex h-40 items-center justify-center border-b border-white/5 text-xs text-zinc-400">
                     Image unavailable
                   </div>
                 )}
@@ -210,7 +210,7 @@ function AdminGalleryPanel({ onChanged }: { onChanged: () => void }) {
   return (
     <section className="mt-16 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.03] p-6">
       <h2 className="text-sm font-semibold text-emerald-300">Admin · manage gallery</h2>
-      <p className="mt-1 text-xs text-zinc-500">
+      <p className="mt-1 text-xs text-zinc-400">
         Only admin accounts can see this panel. Uploads go to a private bucket and are served through
         signed URLs.
       </p>
@@ -268,7 +268,7 @@ function AdminGalleryPanel({ onChanged }: { onChanged: () => void }) {
       </div>
 
       <div className="mt-6 divide-y divide-white/5 border-t border-white/5">
-        {rows.length === 0 && <p className="pt-4 text-xs text-zinc-500">No items yet.</p>}
+        {rows.length === 0 && <p className="pt-4 text-xs text-zinc-400">No items yet.</p>}
         {rows.map((r) => (
           <div key={r.id} className="flex items-center gap-3 py-3">
             {r.url ? (
@@ -278,7 +278,7 @@ function AdminGalleryPanel({ onChanged }: { onChanged: () => void }) {
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-zinc-200">{r.title}</p>
-              <p className="truncate text-[11px] text-zinc-500">{r.caption ?? "—"}</p>
+              <p className="truncate text-[11px] text-zinc-400">{r.caption ?? "—"}</p>
             </div>
             <button
               onClick={() => toggle(r, { published: !r.published })}

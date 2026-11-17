@@ -128,7 +128,7 @@ function UpgradePage() {
 
           {summary && (
             <>
-              <div className="text-xs uppercase tracking-wide text-zinc-500">Order summary</div>
+              <div className="text-xs uppercase tracking-wide text-zinc-400">Order summary</div>
               <div className="mt-1 text-lg font-semibold text-white">
                 {cap(summary.currentPlan)} → {cap(summary.targetPlan)}
               </div>
@@ -153,7 +153,7 @@ function UpgradePage() {
                 </div>
               </dl>
 
-              <p className="mt-2 text-[11px] text-zinc-500">
+              <p className="mt-2 text-[11px] text-zinc-400">
                 Charged to your saved payment method, excluding tax. Polar calculates the final
                 amount at the moment of payment — the figure above is the prorated difference and
                 can differ by a few cents.
@@ -187,7 +187,7 @@ function UpgradePage() {
                   ? "Charging…"
                   : `Pay ${money(summary.dueCents, summary.currency)} and switch to ${cap(summary.targetPlan)}`}
               </button>
-              <p className="mt-2 text-center text-[11px] text-zinc-500">
+              <p className="mt-2 text-center text-[11px] text-zinc-400">
                 You will not be taken to a checkout page — the saved card on your subscription is
                 charged for the amount above.
               </p>
@@ -196,7 +196,9 @@ function UpgradePage() {
 
           {error && !summary && (
             <>
-              <div className="text-sm text-red-300">{error}</div>
+              <div role="alert" className="text-sm text-red-300">
+                {error}
+              </div>
               <Link
                 to="/pricing"
                 className="mt-4 inline-block rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/5"
@@ -206,10 +208,14 @@ function UpgradePage() {
             </>
           )}
 
-          {error && summary && <p className="mt-3 text-xs text-red-400">{error}</p>}
+          {error && summary && (
+            <p role="alert" className="mt-3 text-xs text-red-400">
+              {error}
+            </p>
+          )}
         </div>
 
-        <div className="mt-6 text-xs text-zinc-500">
+        <div className="mt-6 text-xs text-zinc-400">
           Prefer to manage this yourself? You can change plans, cancel, or update your card in the
           Polar billing portal from{" "}
           <Link to="/billing" className="text-emerald-300 hover:underline">
