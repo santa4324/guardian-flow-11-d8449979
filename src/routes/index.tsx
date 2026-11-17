@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -776,6 +776,27 @@ function HowItWorksSection() {
     },
   ];
 
+  /**
+   * Roving focus for the how-it-works tabs. Without this the three buttons
+   * were plain buttons: a screen reader could not tell it was a tab set or
+   * which step was selected, and arrow keys did nothing.
+   */
+  function handleTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const { key } = event;
+    if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"].includes(key)) {
+      return;
+    }
+    event.preventDefault();
+    let next = index;
+    if (key === "ArrowDown" || key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (key === "ArrowUp" || key === "ArrowLeft")
+      next = (index - 1 + tabs.length) % tabs.length;
+    else if (key === "Home") next = 0;
+    else if (key === "End") next = tabs.length - 1;
+    setActiveTab(next);
+    document.getElementById(`how-tab-${next}`)?.focus();
+  }
+
   return (
     <section
       id="how"
@@ -792,15 +813,26 @@ function HowItWorksSection() {
       </div>
       <div className="flex flex-wrap gap-6 items-start justify-center w-full z-[1]">
         {/* Tab list */}
-        <div className="flex flex-col gap-3 items-start min-w-[240px] w-[373px]">
+        <div
+          role="tablist"
+          aria-label="How StackShield works"
+          aria-orientation="vertical"
+          className="flex flex-col gap-3 items-start min-w-[240px] w-[373px]"
+        >
           {tabs.map((tab, i) => (
             <button
               key={i}
+              id={`how-tab-${i}`}
+              role="tab"
+              aria-selected={i === activeTab}
+              aria-label={tab.title}
+              aria-controls="how-tabpanel"
+              aria-describedby={`how-tab-desc-${i}`}
+              tabIndex={i === activeTab ? 0 : -1}
               onClick={() => setActiveTab(i)}
+              onKeyDown={(event) => handleTabKeyDown(event, i)}
               className={`flex gap-3 items-start pl-3 pr-5 py-3 rounded-xl w-full text-left transition-all ${
-                i === activeTab
-                  ? "glass-panel"
-                  : "hover:bg-surface/40"
+                i === activeTab ? "glass-panel" : "hover:bg-surface/40"
               }`}
             >
               <div className="flex items-center p-1 shrink-0 mt-0.5">
@@ -814,7 +846,10 @@ function HowItWorksSection() {
                 >
                   {tab.title}
                 </p>
-                <p className="font-medium text-xs leading-4 text-muted-foreground mt-0.5">
+                <p
+                  id={`how-tab-desc-${i}`}
+                  className="font-medium text-xs leading-4 text-muted-foreground mt-0.5"
+                >
                   {tab.desc}
                 </p>
               </div>
@@ -822,7 +857,13 @@ function HowItWorksSection() {
           ))}
         </div>
         {/* Tab panel — changes based on activeTab */}
-        <div className="glass-panel flex flex-col items-start flex-1 min-h-[300px] min-w-[280px] overflow-hidden rounded-2xl relative">
+        <div
+          role="tabpanel"
+          id="how-tabpanel"
+          aria-labelledby={`how-tab-${activeTab}`}
+          tabIndex={0}
+          className="glass-panel flex flex-col items-start flex-1 min-h-[300px] min-w-[280px] overflow-hidden rounded-2xl relative"
+        >
           {activeTab === 0 ? (
             <IntegrationsPreview />
           ) : activeTab === 1 ? (

@@ -25,6 +25,8 @@ function ChatPage() {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const selectionBoxRef = useRef<HTMLDivElement>(null);
+  const [selectionNote, setSelectionNote] = useState("");
 
   useEffect(() => {
     prepare({})
@@ -114,17 +116,22 @@ function ChatPage() {
     });
   }
 
-  function finishSelection(event: React.PointerEvent<HTMLDivElement>) {
-    if (!dragStart || !selection || selection.width < 8 || selection.height < 8) {
-      setDragStart(undefined);
-      return;
-    }
+  /**
+   * Crop the current selection out of the attached screenshot.
+   *
+   * Shared by the pointer handler and the keyboard path (Enter) so both
+   * produce identical output. Bounds come from the container, which is the
+   * same element for both input methods.
+   */
+  function cropSelection() {
     const source = imageRef.current;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    if (!source?.naturalWidth || !source.naturalHeight) return;
-    const canvas = document.createElement("canvas");
+    const container = selectionBoxRef.current;
+    if (!selection || !source?.naturalWidth || !source.naturalHeight || !container) return;
+    const bounds = container.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
     const scaleX = source.naturalWidth / bounds.width;
     const scaleY = source.naturalHeight / bounds.height;
+    const canvas = document.createElement("canvas");
     canvas.width = Math.round(selection.width * scaleX);
     canvas.height = Math.round(selection.height * scaleY);
     canvas
@@ -143,6 +150,82 @@ function ChatPage() {
     setImage(canvas.toDataURL("image/png"));
     setSelection(undefined);
     setDragStart(undefined);
+    setSelectionNote("Crop applied. The attached screenshot has been updated.");
+  }
+
+  function finishSelection() {
+    if (!dragStart || !selection || selection.width < 8 || selection.height < 8) {
+      setDragStart(undefined);
+      return;
+    }
+    cropSelection();
+  }
+
+  /**
+   * Arrow-key equivalent of dragging a crop box. Without this, selecting an
+   * area of the screenshot required a pointer, so keyboard and switch users
+   * could only ever send the whole image.
+   */
+  function handleSelectionKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!image) return;
+    const container = selectionBoxRef.current;
+    if (!container) return;
+    const bounds = container.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setSelection(undefined);
+      setDragStart(undefined);
+      setSelectionNote("Selection cleared. The whole screenshot will be sent.");
+      return;
+    }
+    if (event.key === "Enter") {
+      if (!selection) return;
+      event.preventDefault();
+      cropSelection();
+      return;
+    }
+
+    const step = event.shiftKey ? 16 : 24;
+    const start = selection ?? {
+      x: Math.round(bounds.width * 0.1),
+      y: Math.round(bounds.height * 0.1),
+      width: Math.round(bounds.width * 0.8),
+      height: Math.round(bounds.height * 0.8),
+    };
+    const next = { ...start };
+
+    switch (event.key) {
+      case "ArrowLeft":
+        if (event.shiftKey) next.width = Math.max(24, start.width - step);
+        else next.x = Math.max(0, start.x - step);
+        break;
+      case "ArrowRight":
+        if (event.shiftKey) next.width = Math.min(bounds.width - next.x, start.width + step);
+        else next.x = Math.min(bounds.width - start.width, start.x + step);
+        break;
+      case "ArrowUp":
+        if (event.shiftKey) next.height = Math.max(24, start.height - step);
+        else next.y = Math.max(0, start.y - step);
+        break;
+      case "ArrowDown":
+        if (event.shiftKey) next.height = Math.min(bounds.height - next.y, start.height + step);
+        else next.y = Math.min(bounds.height - start.height, start.y + step);
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    setSelection(next);
+    setSelectionNote(
+      `Selection is ${Math.round((next.width / bounds.width) * 100)} percent wide and ${Math.round(
+        (next.height / bounds.height) * 100,
+      )} percent tall, starting ${Math.round(
+        (next.x / bounds.width) * 100,
+      )} percent from the left and ${Math.round((next.y / bounds.height) * 100)} percent from the top. Press Enter to crop, Escape to clear.`,
+    );
   }
 
   return (
@@ -203,11 +286,21 @@ function ChatPage() {
                 Screenshot attached. Drag over the area you want StackShield to inspect, or leave it
                 whole.
               </div>
+              <p id="screenshot-selection-help" className="text-zinc-300">
+                Keyboard: focus the screenshot and use the arrow keys to move the selection. Hold
+                Shift with an arrow key to resize it, press Enter to crop, or Escape to clear.
+              </p>
               <div
+                ref={selectionBoxRef}
+                role="application"
+                tabIndex={0}
+                aria-label="Screenshot selection"
+                aria-describedby="screenshot-selection-help"
                 className="relative max-h-72 max-w-full touch-none overflow-hidden rounded-md border border-emerald-400/30 bg-black/30"
                 onPointerDown={beginSelection}
                 onPointerMove={updateSelection}
                 onPointerUp={finishSelection}
+                onKeyDown={handleSelectionKeyDown}
               >
                 <img
                   ref={imageRef}
@@ -228,6 +321,30 @@ function ChatPage() {
                   />
                 )}
               </div>
+              <p className="sr-only" aria-live="polite">
+                {selectionNote}
+              </p>
+              {selection && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={cropSelection}
+                    className="rounded-md border border-emerald-400/40 px-2 py-1 text-[11px] text-emerald-200 hover:bg-emerald-400/10"
+                  >
+                    Crop to selection
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelection(undefined);
+                      setSelectionNote("Selection cleared. The whole screenshot will be sent.");
+                    }}
+                    className="rounded-md border border-white/15 px-2 py-1 text-[11px] text-zinc-200 hover:bg-white/5"
+                  >
+                    Clear selection
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
