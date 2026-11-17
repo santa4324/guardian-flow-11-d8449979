@@ -40,8 +40,13 @@ export function FixConfirmDialog({
             <AlertTriangle className="h-4 w-4 text-amber-400" />
             Confirm fix
           </div>
-          <button onClick={onCancel} className="text-zinc-400 hover:text-zinc-200">
-            <X className="h-4 w-4" />
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onCancel}
+            className="text-zinc-400 hover:text-zinc-200"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 

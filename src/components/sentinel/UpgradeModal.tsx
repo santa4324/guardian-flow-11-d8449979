@@ -20,8 +20,13 @@ export function UpgradeModal({
           <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
             <Sparkles className="h-4 w-4 text-emerald-400" /> Project limit reached
           </div>
-          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-200">
-            <X className="h-4 w-4" />
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="text-zinc-400 hover:text-zinc-200"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         <p className="text-sm text-zinc-300">
