@@ -82,13 +82,26 @@ export function UserMenu() {
 
       <div className="relative">
         <button
+          type="button"
+          aria-label="Account menu"
+          aria-expanded={open}
+          aria-controls="account-menu"
           onClick={() => setOpen((o) => !o)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && open) {
+              event.stopPropagation();
+              setOpen(false);
+            }
+          }}
           className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-zinc-900 text-xs text-zinc-200 hover:border-emerald-400/40"
         >
-          <UserIcon className="h-3.5 w-3.5" />
+          <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         {open && (
-          <div className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-md border border-white/10 bg-zinc-950 text-sm shadow-xl">
+          <div
+            id="account-menu"
+            className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-md border border-white/10 bg-zinc-950 text-sm shadow-xl"
+          >
             <div className="border-b border-white/5 px-3 py-2 text-xs text-zinc-400 truncate">
               {email ?? "—"}
             </div>
