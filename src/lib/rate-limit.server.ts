@@ -28,10 +28,8 @@ async function admin() {
 }
 
 /** Bound for one limiter DB round-trip. The Worker runtime has no default
- * fetch timeout, so a stalled Postgres call parks the request (and the
- * user's apply loop) indefinitely. On timeout we throw — every caller's
- * catch block already fails open, so the limiter stays a safety net, not a
- * gate. */
+ * fetch timeout, so a stalled Postgres call parks the request indefinitely.
+ * A timeout is treated like an unavailable limiter and the request is denied. */
 const DB_DEADLINE_MS = 5_000;
 
 async function withDbDeadline<T>(op: string, run: () => T | PromiseLike<T>): Promise<T> {
@@ -100,10 +98,16 @@ export async function checkRateLimit(
 
     return { ok: true, remaining: limit - (count + 1) };
   } catch (e) {
-    // Fail open: if the rate limiter is unavailable, let the request through
-    // rather than blocking all users. The limiter is a safety net, not a gate.
-    console.error("[rate-limit] check failed, allowing request through", e);
-    return { ok: true, remaining: limit };
+    // These guards sit before expensive scans, key validation and mutations.
+    // Failing open lets an attacker bypass every throttle by exhausting or
+    // disrupting the backing store, so protect the surface until it recovers.
+    console.error("[rate-limit] check failed, denying request", e);
+    return {
+      ok: false,
+      retryAfterSeconds: 60,
+      limit,
+      error: RATE_LIMITER_UNAVAILABLE,
+    };
   }
 }
 
@@ -129,9 +133,8 @@ export async function checkLockout(
     }
     return { locked: false };
   } catch (e) {
-    // Fail open: if we cannot read the lockout state, allow the request.
-    console.error("[rate-limit] lockout check failed, allowing request through", e);
-    return { locked: false };
+    console.error("[rate-limit] lockout check failed, denying request", e);
+    return { locked: true, retryAfterSeconds: 60, error: RATE_LIMITER_UNAVAILABLE };
   }
 }
 
@@ -263,9 +266,13 @@ export async function checkIpRateLimit(
 
     return { ok: true, remaining: limit - (count + 1) };
   } catch (e) {
-    // Fail open: if the IP rate limiter is unavailable, let the request through.
-    console.error("[rate-limit] IP check failed, allowing request through", e);
-    return { ok: true, remaining: limit };
+    console.error("[rate-limit] IP check failed, denying request", e);
+    return {
+      ok: false,
+      retryAfterSeconds: 60,
+      limit,
+      error: RATE_LIMITER_UNAVAILABLE,
+    };
   }
 }
 

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logInfo, logWarn } from "@/lib/observability";
+import { trustedAppOrigin } from "@/lib/trusted-origin.server";
 
 /**
  * Provider OAuth redirect target.
@@ -50,9 +51,7 @@ export const Route = createFileRoute("/api/public/oauth/callback")({
           if (providerParam && providerParam !== consumed.provider) {
             return fail("The provider redirect did not match the request.");
           }
-          const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-          const host = request.headers.get("x-forwarded-host") ?? url.host;
-          const origin = `${proto}://${host}`;
+          const origin = trustedAppOrigin();
           // Same URL string the authorize step registered.
           void callbackUrl(origin, consumed.provider);
 

@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   createIpRateLimitMiddleware,
@@ -8,6 +7,7 @@ import {
 } from "./rate-limit.server";
 import { logInfo } from "./observability";
 import { z } from "zod";
+import { trustedAppOrigin } from "./trusted-origin.server";
 
 /**
  * Client-facing surface for scoped provider sign-in (OAuth) connections.
@@ -16,13 +16,6 @@ import { z } from "zod";
  */
 
 const ProviderInput = z.object({ provider: z.enum(["supabase", "github", "vercel"]) });
-
-function requestOrigin(): string {
-  const req = getRequest();
-  const proto = req.headers.get("x-forwarded-proto") ?? "https";
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "localhost:8080";
-  return `${proto}://${host}`;
-}
 
 /** Which providers support secure sign-in right now, and what the user has connected. */
 export const getProviderConnections = createServerFn({ method: "GET" })
@@ -127,7 +120,7 @@ export const startProviderOAuth = createServerFn({ method: "POST" })
       const url = await createAuthorizeUrl({
         provider: data.provider,
         userId: context.userId,
-        origin: requestOrigin(),
+        origin: trustedAppOrigin(),
         redirectPath,
       });
       return { ok: true as const, url };

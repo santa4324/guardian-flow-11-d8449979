@@ -4,6 +4,7 @@ import { createIpRateLimitMiddleware, IP_BILLING_LIMIT, IP_BILLING_WINDOW_SECOND
 import { z } from "zod";
 import { isAdmin } from "./roles";
 import { logWarn } from "./observability";
+import { isTrustedAppOrigin, trustedAppOrigin } from "./trusted-origin.server";
 
 /** Paid tiers in ascending order, for upgrade detection. */
 const PLAN_RANK: Record<string, number> = { free: 0, starter: 1, pro: 2 };
@@ -147,6 +148,12 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // The browser controls this value. Do not let it choose where Polar sends
+    // a completed checkout, otherwise a crafted request becomes an open
+    // redirect under the StackShield payment flow.
+    if (!isTrustedAppOrigin(data.origin)) {
+      return { ok: false as const, error: "Checkout must be started from stackshield.org." };
+    }
     const {
       polarProductIdFor,
       polarCreateCheckout,
@@ -301,7 +308,7 @@ export const startPolarCheckout = createServerFn({ method: "POST" })
         productId,
         userId: context.userId,
         email,
-        successUrl: `${data.origin}/billing?polar=success&checkout_id={CHECKOUT_ID}`,
+        successUrl: `${trustedAppOrigin()}/billing?polar=success&checkout_id={CHECKOUT_ID}`,
       });
       return { ok: true as const, checkoutId: id, url, sandbox: polarIsSandbox() };
     } catch (e: any) {
