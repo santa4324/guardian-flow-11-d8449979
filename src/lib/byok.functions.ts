@@ -271,7 +271,8 @@ export const saveApiKey = createServerFn({ method: "POST" })
       return { ok: false as const, error: safeError(e, "Failed to secure the key.", [key]) };
     }
 
-    const { error } = await context.supabase.from("api_keys").upsert({
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("api_keys").upsert({
       user_id: context.userId,
       slot: data.slot,
       provider: data.provider,
@@ -298,7 +299,8 @@ export const setActiveModel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ model: z.string().min(1).max(200), slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
       .from("api_keys")
       .update({ model: data.model })
       .eq("user_id", context.userId)
@@ -314,7 +316,8 @@ export const listMyModels = createServerFn({ method: "POST" })
   ])
   .inputValidator((input) => z.object({ slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
   .handler(async ({ data: input, context }) => {
-    const { data } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
       .from("api_keys")
       .select("provider,key_encrypted")
       .eq("user_id", context.userId)
@@ -348,7 +351,8 @@ export const getApiKeyStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
   .handler(async ({ data: input, context }) => {
-    const { data } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
       .from("api_keys")
       .select("provider,last4,model,created_at")
       .eq("user_id", context.userId)
@@ -369,7 +373,8 @@ export const deleteApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ slot: z.enum(["fixes", "chatbot_agent"]).default("fixes") }).parse(input))
   .handler(async ({ data, context }) => {
-    await context.supabase.from("api_keys").delete().eq("user_id", context.userId).eq("slot", data.slot);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("api_keys").delete().eq("user_id", context.userId).eq("slot", data.slot);
     // Audit trail: provider disconnected (stored key destroyed).
     logInfo(
       { event: "audit.provider.disconnected", endpoint: "deleteApiKey", userId: context.userId },

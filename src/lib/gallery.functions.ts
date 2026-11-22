@@ -63,7 +63,13 @@ export const adminUploadGalleryItem = createServerFn({ method: "POST" })
     if (!(await isAdmin(context.supabase, context.userId))) {
       return { ok: false as const, error: "Admins only." };
     }
-    const { GALLERY_BUCKET, decodeBase64, isAllowedImageType } = await import("./gallery.server");
+    const {
+      GALLERY_BUCKET,
+      decodeBase64,
+      hasAllowedImageSignature,
+      imageExtensionForType,
+      isAllowedImageType,
+    } = await import("./gallery.server");
     if (!isAllowedImageType(data.contentType)) {
       return { ok: false as const, error: "Only PNG, JPEG, WEBP, GIF or AVIF images are allowed." };
     }
@@ -72,9 +78,13 @@ export const adminUploadGalleryItem = createServerFn({ method: "POST" })
     if (bytes.byteLength > 6 * 1024 * 1024) {
       return { ok: false as const, error: "Image is larger than 6 MB." };
     }
+    if (!hasAllowedImageSignature(data.contentType, bytes)) {
+      return { ok: false as const, error: "The file content does not match its image type." };
+    }
 
-    const ext = (data.filename.split(".").pop() ?? "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const path = `gallery/${crypto.randomUUID()}.${ext || "png"}`;
+    // Build the object name from the verified MIME type, never from an
+    // untrusted filename extension.
+    const path = `gallery/${crypto.randomUUID()}.${imageExtensionForType(data.contentType)}`;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const up = await supabaseAdmin.storage

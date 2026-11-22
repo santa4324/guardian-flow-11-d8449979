@@ -64,3 +64,44 @@ export function decodeBase64(input: string): Uint8Array | null {
 export function isAllowedImageType(contentType: string): boolean {
   return /^image\/(png|jpeg|webp|gif|avif)$/.test(contentType);
 }
+
+/**
+ * Do not trust the MIME type supplied by a browser. Confirm the decoded bytes
+ * have the expected image signature before they are written to Storage.
+ */
+export function hasAllowedImageSignature(contentType: string, bytes: Uint8Array): boolean {
+  const startsWith = (...expected: number[]) =>
+    bytes.length >= expected.length && expected.every((byte, index) => bytes[index] === byte);
+
+  switch (contentType) {
+    case "image/png":
+      return startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case "image/jpeg":
+      return startsWith(0xff, 0xd8, 0xff);
+    case "image/gif":
+      return (
+        startsWith(0x47, 0x49, 0x46, 0x38, 0x37, 0x61) ||
+        startsWith(0x47, 0x49, 0x46, 0x38, 0x39, 0x61)
+      );
+    case "image/webp":
+      return (
+        bytes.length >= 12 &&
+        String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+        String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+      );
+    case "image/avif":
+      // ISO Base Media files begin with a box length followed by `ftyp`. AVIF
+      // uses either the avif or avis compatible brand in that first box.
+      return (
+        bytes.length >= 16 &&
+        String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" &&
+        ["avif", "avis"].includes(String.fromCharCode(...bytes.slice(8, 12)))
+      );
+    default:
+      return false;
+  }
+}
+
+export function imageExtensionForType(contentType: string): string {
+  return contentType === "image/jpeg" ? "jpg" : contentType.slice("image/".length);
+}

@@ -11,6 +11,8 @@ export const Route = createFileRoute("/_authenticated/chat")({
 
 type Message = { role: "user" | "assistant"; content: string };
 type Selection = { x: number; y: number; width: number; height: number };
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 function ChatPage() {
   const prepare = useServerFn(prepareChatKnowledge);
@@ -67,6 +69,18 @@ function ChatPage() {
   function attachImage(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    // `accept` only guides the picker; validate before reading so a manually
+    // crafted file-selection event cannot send arbitrary data to the provider.
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setSelectionNote("Attach a PNG, JPEG, WEBP, GIF, or AVIF image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setSelectionNote("Images must be 4 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       setImage(String(reader.result));
@@ -355,7 +369,7 @@ function ChatPage() {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
             onChange={attachImage}
             className="hidden"
           />

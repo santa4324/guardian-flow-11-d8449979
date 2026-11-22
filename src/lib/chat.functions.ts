@@ -5,6 +5,38 @@ import { decryptStoredApiKey, type ApiKeySlot } from "./byok.functions";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
+const MAX_CHAT_IMAGE_BYTES = 4 * 1024 * 1024;
+const CHAT_IMAGE_DATA_URL = /^data:image\/(png|jpeg|webp|gif|avif);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+function hasImageSignature(contentType: string, bytes: Uint8Array): boolean {
+  const startsWith = (...expected: number[]) =>
+    bytes.length >= expected.length && expected.every((byte, index) => bytes[index] === byte);
+  if (contentType === "png") return startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  if (contentType === "jpeg") return startsWith(0xff, 0xd8, 0xff);
+  if (contentType === "gif") {
+    return startsWith(0x47, 0x49, 0x46, 0x38, 0x37, 0x61) || startsWith(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+  }
+  if (contentType === "webp") {
+    return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  }
+  return bytes.length >= 16 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" && ["avif", "avis"].includes(String.fromCharCode(...bytes.slice(8, 12)));
+}
+
+function validatedChatImage(dataUrl: string): string {
+  const match = CHAT_IMAGE_DATA_URL.exec(dataUrl);
+  if (!match) throw new Error("Attach a PNG, JPEG, WEBP, GIF, or AVIF image.");
+  let binary: string;
+  try {
+    binary = atob(match[2]);
+  } catch {
+    throw new Error("The image could not be decoded.");
+  }
+  if (binary.length > MAX_CHAT_IMAGE_BYTES) throw new Error("Image is larger than 4 MB.");
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  if (!hasImageSignature(match[1], bytes)) throw new Error("The file content does not match its image type.");
+  return dataUrl;
+}
+
 const knowledgeModules = import.meta.glob("../../knowledge/*.md", {
   eager: true,
   query: "?raw",
@@ -59,11 +91,12 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     const messages: any[] = [{ role: "system", content: system }];
     for (const message of data.messages) messages.push(message);
     if (data.imageDataUrl) {
+      const imageDataUrl = validatedChatImage(data.imageDataUrl);
       const last = messages[messages.length - 1];
       if (last?.role === "user") {
         last.content = [
           { type: "text", text: last.content },
-          { type: "image_url", image_url: { url: data.imageDataUrl } },
+          { type: "image_url", image_url: { url: imageDataUrl } },
         ];
       }
     }
