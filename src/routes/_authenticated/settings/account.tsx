@@ -16,6 +16,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { getAccount, updateProfile, deleteMyAccount } from "@/lib/account.functions";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { PASSWORD_REQUIREMENTS, passwordMeetsRequirements } from "@/lib/password-policy";
 
 export const Route = createFileRoute("/_authenticated/settings/account")({
   head: () => ({ meta: [{ title: "Account Settings — StackShield" }] }),
@@ -136,8 +137,8 @@ function AccountSettingsPage() {
   async function onChangePassword(e: React.FormEvent) {
     e.preventDefault();
     setPwMsg(null);
-    if (newPw.length < 8) {
-      setPwMsg({ kind: "err", text: "New password must be at least 8 characters." });
+    if (!passwordMeetsRequirements(newPw)) {
+      setPwMsg({ kind: "err", text: PASSWORD_REQUIREMENTS });
       return;
     }
     if (newPw !== confirmPw) {
@@ -304,7 +305,7 @@ function AccountSettingsPage() {
                     required
                   />
                 </Field>
-                <Field label="New password" hint="At least 8 characters.">
+                <Field label="New password" hint={PASSWORD_REQUIREMENTS}>
                   <input
                     type="password"
                     autoComplete="new-password"

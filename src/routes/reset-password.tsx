@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { PASSWORD_REQUIREMENTS, passwordMeetsRequirements } from "@/lib/password-policy";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -67,8 +68,8 @@ function ResetPasswordPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (password.length < 8) {
-      return setError("Password must be at least 8 characters.");
+    if (!passwordMeetsRequirements(password)) {
+      return setError(PASSWORD_REQUIREMENTS);
     }
     if (password !== confirm) {
       return setError("Passwords don't match.");

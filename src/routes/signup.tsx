@@ -6,6 +6,7 @@ import { reportAuthFailure } from "@/lib/auth-log";
 import { getSignupCapacity, isSignupCapError, joinWaitlist } from "@/lib/signup.functions";
 import { ShieldCheck, CheckCircle2, Users } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { PASSWORD_REQUIREMENTS, passwordMeetsRequirements } from "@/lib/password-policy";
 
 /**
  * Cloudflare Turnstile CAPTCHA helper.
@@ -129,6 +130,11 @@ function SignupPage() {
       return;
     }
 
+    if (!passwordMeetsRequirements(password)) {
+      setError(PASSWORD_REQUIREMENTS);
+      return;
+    }
+
     // Verify Turnstile token if configured
     if (TURNSTILE_SITE_KEY) {
       const token = turnstileRef.current?.dataset?.turnstileToken;
@@ -222,7 +228,7 @@ function SignupPage() {
                     className={inputCls}
                   />
                   <span className="mt-1 block text-[11px] text-zinc-400">
-                    Minimum 8 characters. We check against known leaked passwords.
+                    {PASSWORD_REQUIREMENTS} We also check against known leaked passwords.
                   </span>
                 </Field>
                 {TURNSTILE_SITE_KEY && (
