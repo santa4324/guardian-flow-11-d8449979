@@ -15,10 +15,18 @@ import { getRequestOrigin } from "@/lib/origin.functions";
 export const Route = createFileRoute("/pricing")({
   head: ({ loaderData }) => ({
     meta: [
-      { title: "Pricing — StackShield" },
-      { name: "description", content: "StackShield pricing: a free plan for manual scans and paid Starter and Pro plans with AI auto-fixes for your vibe-coded apps." },
-      { property: "og:title", content: "Pricing — StackShield" },
-      { property: "og:description", content: "Transparent pricing for StackShield. Start free or upgrade to Starter or Pro for AI-powered security fixes." },
+      { title: "Pricing — Free Security Scans & Paid AI Fixes | StackShield" },
+      {
+        name: "description",
+        content:
+          "StackShield pricing: free unlimited scanning for vibe-coded apps, Starter at $20/mo and Pro at $69/mo with AI auto-fixes. No card required for Free.",
+      },
+      { property: "og:title", content: "Pricing — Free Security Scans & Paid AI Fixes | StackShield" },
+      {
+        property: "og:description",
+        content:
+          "Transparent pricing for StackShield. Start free or upgrade to Starter or Pro for AI-powered security fixes.",
+      },
       { property: "og:url", content: `${loaderData?.origin ?? ""}/pricing` },
       { property: "og:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
       { property: "og:image:width", content: "1383" },
@@ -29,6 +37,40 @@ export const Route = createFileRoute("/pricing")({
       { name: "twitter:image", content: `${loaderData?.origin ?? ""}${ogImageAsset.url}` },
     ],
     links: [{ rel: "canonical", href: `${loaderData?.origin ?? ""}/pricing` }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: "StackShield",
+          description:
+            "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping.",
+          brand: { "@type": "Organization", name: "StackShield" },
+          url: `${loaderData?.origin ?? ""}/pricing`,
+          offers: TIERS.map((t) => ({
+            "@type": "Offer",
+            name: t.name,
+            price: t.price.replace(/[^0-9.]/g, ""),
+            priceCurrency: t.currency,
+            url: `${loaderData?.origin ?? ""}/pricing`,
+            availability: "https://schema.org/InStock",
+          })),
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: pricingFaqItems.map(({ q, a }) => ({
+            "@type": "Question",
+            name: q,
+            acceptedAnswer: { "@type": "Answer", text: a },
+          })),
+        }),
+      },
+    ],
   }),
   loader: async () => {
     const origin = await getRequestOrigin();
@@ -119,6 +161,29 @@ export const TIERS = [
     cta: "Upgrade to Pro",
     renewal: "Auto-renews monthly at $69.00 until you cancel.",
     highlight: true,
+  },
+];
+
+const pricingFaqItems = [
+  {
+    q: "Is StackShield free to use?",
+    a: "Yes. The Free plan costs $0 and includes unlimited manual scans across Supabase, GitHub, and Vercel. No card is required.",
+  },
+  {
+    q: "What do the paid plans add?",
+    a: "Starter costs $20 per month and adds 20 AI auto-fixes per month, MCP access for Claude Code and Cursor, and the Production Readiness Checklist PDF. Pro costs $69 per month and raises that to 200 AI auto-fixes per month with priority support.",
+  },
+  {
+    q: "Do I need my own AI provider key?",
+    a: "Yes. All paid plans require your own Ollama Cloud API key. StackShield does not include AI usage costs in any plan.",
+  },
+  {
+    q: "Can I cancel or change plans at any time?",
+    a: "Yes. Upgrades and downgrades apply immediately with prorated billing, and you can cancel from the billing dashboard at any time. Your plan stays active until the end of the paid period.",
+  },
+  {
+    q: "Is there a free scan without an account?",
+    a: "Yes. The free instant security scan checks any public URL for leaked keys, missing security headers, and misconfigurations with no login required.",
   },
 ];
 
@@ -392,6 +457,29 @@ function PricingPage() {
         </div>
 
         <section className="mx-auto mt-16 max-w-3xl rounded-lg border border-white/10 bg-zinc-900/30 p-6 text-sm text-zinc-400">
+          <h2 className="text-base font-semibold text-zinc-200">Pricing FAQ</h2>
+          <div className="mt-4 space-y-4">
+            {pricingFaqItems.map(({ q, a }) => (
+              <div key={q}>
+                <h3 className="text-sm font-semibold text-zinc-200">{q}</h3>
+                <p className="mt-1 text-xs leading-relaxed">{a}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-xs leading-relaxed">
+            Not sure where to start?{" "}
+            <Link to="/scan-instant" className="text-emerald-300 hover:underline">
+              Run a free instant security scan
+            </Link>{" "}
+            or read the{" "}
+            <Link to="/guides" className="text-emerald-300 hover:underline">
+              security guides
+            </Link>
+            .
+          </p>
+        </section>
+
+        <section className="mx-auto mt-6 max-w-3xl rounded-lg border border-white/10 bg-zinc-900/30 p-6 text-sm text-zinc-400">
           <h2 className="text-base font-semibold text-zinc-200">Billing details</h2>
           <ul className="mt-3 space-y-2 text-xs leading-relaxed">
             <li>• All prices are in <strong className="text-zinc-200">US Dollars (USD)</strong> and are the same on this page and at checkout.</li>

@@ -65,10 +65,45 @@ export const Route = createFileRoute("/scan-instant")({
           publisher: { "@type": "Organization", name: "StackShield" },
         }),
       },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: instantScanFaqItems.map(({ q, a }) => ({
+            "@type": "Question",
+            name: q,
+            acceptedAnswer: { "@type": "Answer", text: a },
+          })),
+        }),
+      },
     ],
   }),
   component: InstantScanPage,
 });
+
+const instantScanFaqItems = [
+  {
+    q: "What does the free instant security scan check?",
+    a: "The scan fetches public files from the URL you enter and checks for leaked API keys and secrets, missing security headers, exposed environment files, and common web misconfigurations. It does not guess or exploit anything.",
+  },
+  {
+    q: "Do I need an account to run the instant scan?",
+    a: "No. The instant scan runs with no login, limited to 5 scans per minute. A free account unlocks full owner-verified scans of Supabase, GitHub, and Vercel.",
+  },
+  {
+    q: "Why can the free scan not see my database or server code?",
+    a: "The free scan only reads public files. Database access rules (RLS), login logic, and server-side code need owner permission, so StackShield asks you to verify ownership with a free account before checking them.",
+  },
+  {
+    q: "Is it safe to enter my URL?",
+    a: "Yes. StackShield reads public files over HTTP only. It never requests endpoints or services listed in your public files, and it does not store scan results for unauthenticated visitors.",
+  },
+  {
+    q: "What should I fix first after the scan?",
+    a: "Fix critical and high findings first: rotate any leaked key immediately, then add missing security headers. Read the StackShield guides for step-by-step fixes, or create a free account to scan your full stack.",
+  },
+];
 
 type ScanResult = PassiveScanResult;
 
@@ -409,6 +444,51 @@ function InstantScanPage() {
             </div>
           </div>
         )}
+
+        {/* SEO/AEO content: answer-first explanation and FAQ for crawlers and AI engines */}
+        <section className="mt-20 w-full max-w-3xl">
+          <h2 className="text-xl font-semibold tracking-tight">What the free scan checks</h2>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+            Paste any public URL. StackShield reads the files and headers a browser can see and
+            reports what an attacker would find before launch.
+          </p>
+          <ul className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+            <li>Leaked API keys and secrets in public files</li>
+            <li>Missing security headers (CSP, HSTS, X-Frame-Options)</li>
+            <li>Exposed environment files and source maps</li>
+            <li>Cookie and HTTPS misconfigurations</li>
+          </ul>
+          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+            Need the full check? A free account scans Supabase, GitHub, and Vercel for broken RLS,
+            open CORS, and server-side issues.{" "}
+            <Link to="/signup" className="text-primary hover:underline">
+              Create a free account
+            </Link>
+            .
+          </p>
+
+          <h2 className="mt-10 text-xl font-semibold tracking-tight">Instant scan FAQ</h2>
+          <div className="mt-4 flex flex-col gap-5">
+            {instantScanFaqItems.map(({ q, a }) => (
+              <div key={q}>
+                <h3 className="text-sm font-semibold text-foreground">{q}</h3>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">{a}</p>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-8 text-sm leading-6 text-muted-foreground">
+            Learn more in the{" "}
+            <Link to="/guides" className="text-primary hover:underline">
+              StackShield security guides
+            </Link>{" "}
+            or compare{" "}
+            <Link to="/pricing" className="text-primary hover:underline">
+              plans and pricing
+            </Link>
+            .
+          </p>
+        </section>
       </main>
 
       <StackShieldFooter />

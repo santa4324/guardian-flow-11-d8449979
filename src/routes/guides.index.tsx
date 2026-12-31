@@ -6,14 +6,14 @@ export const Route = createFileRoute("/guides/")({
   head: () => ({
     meta: [
       {
-        title: "Security Guides — StackShield",
+        title: "Vibe-Coding Security Guides: RLS, Leaked Keys | StackShield",
       },
       {
         name: "description",
         content:
           "Practical security guides for vibe-coded apps: fix Supabase RLS, find leaked API keys, and run a pre-launch security check before your first real user.",
       },
-      { property: "og:title", content: "Security Guides — StackShield" },
+      { property: "og:title", content: "Vibe-Coding Security Guides | StackShield" },
       {
         property: "og:description",
         content:
@@ -39,6 +39,20 @@ export const Route = createFileRoute("/guides/")({
             headline: g.title,
             url: `${SITE_URL}/guides/${g.slug}`,
             dateModified: g.updated,
+          })),
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: "StackShield Security Guides",
+          itemListElement: GUIDES.map((g, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            url: `${SITE_URL}/guides/${g.slug}`,
+            name: g.title,
           })),
         }),
       },
@@ -90,7 +104,7 @@ function GuidesIndex() {
             drafts the fixes for your approval.
           </p>
           <Link
-            to="/"
+            to="/scan-instant"
             className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:translate-y-[-1px]"
           >
             Run a free scan

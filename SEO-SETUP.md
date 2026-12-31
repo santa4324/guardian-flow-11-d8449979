@@ -10,6 +10,7 @@ to add, and the copy-paste prompts that do the work.
 | --- | --- | --- |
 | GSC MCP | `.mcp.json` → `gsc` server | Reads Google Search Console: striking-distance keywords (positions 4–20), CTR opportunities, query/page analysis |
 | OpenSEO MCP | `.mcp.json` → `openseo` server | Keyword research, live SERPs, backlinks, competitor analysis, rank tracking (open-source Ahrefs/Semrush alternative) |
+| OpenSEO skills | `.agents/skills/` (`seo-audit`, `keyword-research`, `link-prospecting`, `competitor-analysis`, `seo-report`, `ai-visibility-audit`, `seo-project-setup`, and 5 more) | The 12 workflow skills from `github.com/every-app/open-seo` (`plugins/openseo/skills`). They guide an agent through the OpenSEO MCP tools. |
 | GEO Optimizer skill | `.agents/skills/seo-geo/` | Princeton GEO methods, schema templates, AI-bot audits, platform playbooks for ChatGPT/Perplexity/AI Overviews |
 
 Restart Claude Code (or run `/mcp`) after adding `.mcp.json` so the servers load.
@@ -59,6 +60,21 @@ Already usable. It ships helper scripts under `.agents/skills/seo-geo/scripts/`
   `WebApplication` JSON-LD block with a free offer — makes the free scan tool
   eligible for rich results and easily quotable by AI engines.
 - `llms.txt`: added the two missing public pages so LLM crawlers see the full site.
+
+## On-page fixes applied (OpenSEO pass, 2027-01-01)
+
+- `pricing.tsx`: keyword-led title and description; added `Product` schema with
+  all three tier `Offer`s, `FAQPage` schema, and a visible 5-question Pricing FAQ
+  with internal links to `/scan-instant` and `/guides`.
+- `scan-instant.tsx`: added `FAQPage` schema, a visible "What the free scan
+  checks" block and FAQ section, plus internal links to `/signup`, `/guides`,
+  and `/pricing`.
+- `guides.index.tsx`: title now names the topics (RLS, leaked keys); added
+  `ItemList` schema; CTA now links to `/scan-instant`.
+- `guides.$slug.tsx`: added `BreadcrumbList` schema; CTA now links to
+  `/scan-instant`.
+- `sitemap.xml`: refreshed `lastmod` for the changed pages.
+- Customer-growth tool research and setup steps: see `CUSTOMER-GROWTH-TOOLS.md`.
 
 ## Copy-paste prompts (the actual work)
 

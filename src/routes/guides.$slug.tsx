@@ -45,6 +45,33 @@ export const Route = createFileRoute("/guides/$slug")({
           type: "application/ld+json",
           children: JSON.stringify({
             "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Home",
+                item: `${SITE_URL}/`,
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: "Guides",
+                item: `${SITE_URL}/guides`,
+              },
+              {
+                "@type": "ListItem",
+                position: 3,
+                name: guide.title,
+                item: url,
+              },
+            ],
+          }),
+        },
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
             "@type": "FAQPage",
             mainEntity: [
               {
@@ -139,7 +166,7 @@ function GuideArticle() {
         <div className="glass-panel mt-14 rounded-2xl p-6">
           <p className="leading-7 text-foreground/90">{guide.conclusion}</p>
           <Link
-            to="/"
+            to="/scan-instant"
             className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:translate-y-[-1px]"
           >
             Run a free scan
