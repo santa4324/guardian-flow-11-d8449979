@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { reportAuthFailure } from "@/lib/auth-log";
 import { ShieldCheck } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 function clearSupabaseBrowserSessions() {
   if (typeof window === "undefined") return;
@@ -31,6 +32,9 @@ declare global {
 
 export const Route = createFileRoute("/login")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: typeof search.redirect === "string" && search.redirect.trim() ? search.redirect : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Sign in — StackShield" },
@@ -57,7 +61,10 @@ export const Route = createFileRoute("/login")({
       await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
     }
     const { data } = await supabase.auth.getSession();
-    if (data.session) throw redirect({ to: "/scan" });
+    if (data.session) {
+      const raw = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("redirect") : null;
+      throw redirect({ href: safeRedirectPath(raw) });
+    }
   },
   component: LoginPage,
 });
@@ -75,7 +82,9 @@ function LoginPage() {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) {
-        window.location.replace("/scan");
+        window.location.replace(
+          safeRedirectPath(new URLSearchParams(window.location.search).get("redirect")),
+        );
       }
     });
 
@@ -180,7 +189,9 @@ function LoginPage() {
     queryClient.clear();
 
     await router.invalidate();
-    window.location.replace("/scan");
+    window.location.replace(
+      safeRedirectPath(new URLSearchParams(window.location.search).get("redirect")),
+    );
   }
 
   return (

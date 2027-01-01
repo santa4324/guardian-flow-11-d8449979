@@ -25,6 +25,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReceiptGalleryRouteImport } from './routes/receipt-gallery'
 import { Route as RefundRouteImport } from './routes/refund'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SampleReportRouteImport } from './routes/sample-report'
 import { Route as ScanInstantRouteImport } from './routes/scan-instant'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SupabaseRlsCheckerRouteImport } from './routes/supabase-rls-checker'
@@ -126,6 +127,11 @@ const RefundRoute = RefundRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SampleReportRoute = SampleReportRouteImport.update({
+  id: '/sample-report',
+  path: '/sample-report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScanInstantRoute = ScanInstantRouteImport.update({
@@ -265,6 +271,7 @@ export interface FileRoutesByFullPath {
   '/receipt-gallery': typeof ReceiptGalleryRoute
   '/refund': typeof RefundRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sample-report': typeof SampleReportRoute
   '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
   '/supabase-rls-checker': typeof SupabaseRlsCheckerRoute
@@ -305,6 +312,7 @@ export interface FileRoutesByTo {
   '/receipt-gallery': typeof ReceiptGalleryRoute
   '/refund': typeof RefundRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sample-report': typeof SampleReportRoute
   '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
   '/supabase-rls-checker': typeof SupabaseRlsCheckerRoute
@@ -347,6 +355,7 @@ export interface FileRoutesById {
   '/receipt-gallery': typeof ReceiptGalleryRoute
   '/refund': typeof RefundRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sample-report': typeof SampleReportRoute
   '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
   '/supabase-rls-checker': typeof SupabaseRlsCheckerRoute
@@ -389,6 +398,7 @@ export interface FileRouteTypes {
     | '/receipt-gallery'
     | '/refund'
     | '/reset-password'
+    | '/sample-report'
     | '/scan-instant'
     | '/signup'
     | '/supabase-rls-checker'
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/receipt-gallery'
     | '/refund'
     | '/reset-password'
+    | '/sample-report'
     | '/scan-instant'
     | '/signup'
     | '/supabase-rls-checker'
@@ -470,6 +481,7 @@ export interface FileRouteTypes {
     | '/receipt-gallery'
     | '/refund'
     | '/reset-password'
+    | '/sample-report'
     | '/scan-instant'
     | '/signup'
     | '/supabase-rls-checker'
@@ -512,6 +524,7 @@ export interface RootRouteChildren {
   ReceiptGalleryRoute: typeof ReceiptGalleryRoute
   RefundRoute: typeof RefundRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SampleReportRoute: typeof SampleReportRoute
   ScanInstantRoute: typeof ScanInstantRoute
   SignupRoute: typeof SignupRoute
   SupabaseRlsCheckerRoute: typeof SupabaseRlsCheckerRoute
@@ -642,6 +655,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sample-report': {
+      id: '/sample-report'
+      path: '/sample-report'
+      fullPath: '/sample-report'
+      preLoaderRoute: typeof SampleReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scan-instant': {
@@ -848,6 +868,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReceiptGalleryRoute: ReceiptGalleryRoute,
   RefundRoute: RefundRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SampleReportRoute: SampleReportRoute,
   ScanInstantRoute: ScanInstantRoute,
   SignupRoute: SignupRoute,
   SupabaseRlsCheckerRoute: SupabaseRlsCheckerRoute,

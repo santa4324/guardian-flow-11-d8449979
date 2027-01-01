@@ -7,6 +7,7 @@ import { getSignupCapacity, isSignupCapError, joinWaitlist } from "@/lib/signup.
 import { ShieldCheck, CheckCircle2, Users } from "lucide-react";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import { PASSWORD_REQUIREMENTS, passwordMeetsRequirements } from "@/lib/password-policy";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 /**
  * Cloudflare Turnstile CAPTCHA helper.
@@ -32,6 +33,9 @@ const capacityQuery = queryOptions({
 });
 
 export const Route = createFileRoute("/signup")({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: typeof search.redirect === "string" && search.redirect.trim() ? search.redirect : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Create account — StackShield" },
@@ -51,7 +55,10 @@ export const Route = createFileRoute("/signup")({
   }),
   beforeLoad: async () => {
     const { data } = await supabase.auth.getSession();
-    if (data.session) throw redirect({ to: "/scan" });
+    if (data.session) {
+      const raw = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("redirect") : null;
+      throw redirect({ href: safeRedirectPath(raw) });
+    }
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(capacityQuery),
   component: SignupPage,
@@ -59,6 +66,11 @@ export const Route = createFileRoute("/signup")({
 
 function SignupPage() {
   const { data: capacity } = useSuspenseQuery(capacityQuery);
+  const search = Route.useSearch();
+  const redirectParam = search.redirect ?? null;
+  const loginHref = redirectParam
+    ? `/login?redirect=${encodeURIComponent(redirectParam)}`
+    : "/login";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -145,7 +157,9 @@ function SignupPage() {
     }
 
     setBusy(true);
-    const emailRedirectTo = "https://stackshield.org/login";
+    const emailRedirectTo = `https://stackshield.org/login?redirect=${encodeURIComponent(
+      safeRedirectPath(redirectParam),
+    )}`;
     const { error } = await supabase.auth.signUp({
       email,
       password,
@@ -193,12 +207,12 @@ function SignupPage() {
                 We sent a verification link to <strong>{email}</strong>. Click it to activate your
                 account, then sign in.
               </p>
-              <Link
-                to="/login"
+              <a
+                href={loginHref}
                 className="mt-4 inline-block rounded-md border border-emerald-400/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-400/10"
               >
                 Go to sign in
-              </Link>
+              </a>
             </div>
           ) : (
             <>

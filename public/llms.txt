@@ -16,6 +16,7 @@ StackShield is a safety net for apps built with vibe-coding tools like Lovable, 
 - [Supabase RLS Checker](/supabase-rls-checker): Free read-only check for Supabase tables open to anonymous readers.
 - [Receipt Gallery](/receipt-gallery): Redacted real-world examples of findings and approved fixes.
 - [About](/about): Our mission and the team behind StackShield.
+- [Sample Report](/sample-report): What the free scan shows, with example findings, fix steps, a copy-paste fix prompt and before/after scores.
 - [Guides](/guides): Practical security guides for vibe-coded apps.
 - [Contact](/contact): Reach the StackShield team.
 

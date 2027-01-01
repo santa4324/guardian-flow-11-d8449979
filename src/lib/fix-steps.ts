@@ -3,7 +3,7 @@
  * Kept free of framework imports so it can be reused by landing pages.
  */
 
-export type FixTarget = { ruleId?: string; category?: string };
+export type FixTarget = { ruleId?: string; category?: string; message?: string };
 
 const CONNECT_STEP = "Connect your project in StackShield to apply the fix automatically.";
 
@@ -125,4 +125,18 @@ export function fixStepsFor(finding: FixTarget): string[] {
     return ["Remove the exposed file from public access.", CONNECT_STEP];
   }
   return [CONNECT_STEP];
+}
+
+/**
+ * Copy-paste prompt for an AI builder (Lovable, Bolt, Cursor, v0, Claude Code).
+ * Uses only the finding message and fix steps, never the secret value.
+ */
+export function fixPromptFor(finding: FixTarget): string {
+  const problem = finding.message
+    ? `My web app has this security issue: ${finding.message}`
+    : "My web app has a security issue found by an external scan";
+  const steps = fixStepsFor(finding)
+    .map((step, i) => `${i + 1}. ${step}`)
+    .join("\n");
+  return `${problem}.\n\nPlease fix it:\n${steps}\n\nThen redeploy and tell me what you changed so I can run the scan again.`;
 }

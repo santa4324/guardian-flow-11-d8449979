@@ -91,7 +91,11 @@ export function ToolScanPage({
           </form>
           <p className="text-[11px] text-muted-foreground">
             Read-only. Up to 6 pages, all scripts, hidden files, headers, DNS, and a score out of
-            100. No signup.
+            100. No signup for your score.{" "}
+            <Link to="/sample-report" className="text-primary hover:underline">
+              See a sample report
+            </Link>
+            .
           </p>
         </div>
 

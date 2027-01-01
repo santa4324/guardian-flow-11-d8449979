@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { instantScan } from "@/lib/instant-scan.functions";
 import type { PassiveScanResult } from "@/lib/passive-scan";
-import { fixStepsFor } from "@/lib/fix-steps";
+import { fixPromptFor, fixStepsFor } from "@/lib/fix-steps";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
+import { supabase } from "@/integrations/supabase/client";
 import {
   ShieldCheck,
   Search,
@@ -19,6 +20,9 @@ import {
   ChevronDown,
   Bot,
   Plug,
+  Copy,
+  Check,
+  Lock,
 } from "lucide-react";
 
 export const Route = createFileRoute("/scan-instant")({
@@ -95,7 +99,7 @@ const instantScanFaqItems = [
   },
   {
     q: "Do I need an account to run the instant scan?",
-    a: "No. The instant scan runs with no login, limited to 5 scans per minute. A free account unlocks full owner-verified scans of Supabase, GitHub, and Vercel, with fixes you approve before anything changes.",
+    a: "No account is needed to run the scan or see your score. A free account shows the full report, lets you connect Supabase, GitHub and Vercel, run scheduled scans on your schedule, and get Telegram alerts. Fixes are applied only after you approve them.",
   },
   {
     q: "Does the free scan read my database?",
@@ -145,6 +149,16 @@ function InstantScanPage() {
   const [loading, setLoading] = useState(false);
   const scan = useServerFn(instantScan);
   const autoRan = useRef(false);
+  const gateShown = useRef(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [showGate, setShowGate] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)));
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   const runScan = async (raw?: string) => {
     const target = normalizeUrl(raw ?? url);
@@ -153,6 +167,8 @@ function InstantScanPage() {
     setLoading(true);
     setError(null);
     setResult(null);
+    gateShown.current = false;
+    setShowGate(false);
     try {
       const r = await scan({ data: { url: target } });
       if (r.ok) {
@@ -172,6 +188,29 @@ function InstantScanPage() {
     if (initialUrl) void runScan(initialUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Anonymous visitors see their score, then a sign-up prompt for the full report.
+  useEffect(() => {
+    if (!result || result.level === "notPerformed" || signedIn !== false) return;
+    if (gateShown.current) return;
+    gateShown.current = true;
+    setShowGate(true);
+  }, [result, signedIn]);
+
+  const copyFixPrompt = async (f: ScanResult["findings"][number]) => {
+    const text = fixPromptFor(f);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(f.id);
+      window.setTimeout(() => setCopiedId((id) => (id === f.id ? null : id)), 2000);
+    } catch {
+      // Clipboard may be blocked; the prompt is still visible to select.
+    }
+  };
+
+  const reportPath = result ? `/scan-instant?url=${encodeURIComponent(result.url)}` : "/scan-instant";
+  const signupHref = `/signup?redirect=${encodeURIComponent(reportPath)}`;
+  const loginHref = `/login?redirect=${encodeURIComponent(reportPath)}`;
 
   const severityColor = (s: string) => {
     switch (s) {
@@ -229,7 +268,7 @@ function InstantScanPage() {
         {/* Hero */}
         <div className="mt-12 flex flex-col items-center gap-6 text-center sm:mt-20">
           <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-surface/40 px-3 py-1 text-xs text-muted-foreground">
-            <Globe className="h-3 w-3" /> No login required
+            <Globe className="h-3 w-3" /> Free score in seconds · no signup to start
           </div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
             Instant Security Scan
@@ -263,9 +302,10 @@ function InstantScanPage() {
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            Limited to 5 scans per minute. For full scans,{" "}
-            <Link to="/signup" className="text-primary hover:underline">
-              create a free account
+            Limited to 5 scans per minute. By scanning, you confirm you own this site or have
+            permission to scan it.{" "}
+            <Link to="/sample-report" className="text-primary hover:underline">
+              See a sample report
             </Link>
             .
           </p>
@@ -301,28 +341,30 @@ function InstantScanPage() {
         {result && result.level !== "notPerformed" && (
           <div className="mt-10 w-full max-w-3xl space-y-6">
             {/* CTA */}
-            <div className="rounded-2xl border border-border/60 bg-surface/40 p-6 text-center">
-              <Plug className="mx-auto h-6 w-6 text-primary" />
-              <p className="mt-2 text-sm font-medium">Want StackShield to fix these for you?</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Connect Supabase, GitHub or Vercel. StackShield prepares each fix and applies it only
-                after you approve.
-              </p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  to="/signup"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-                >
-                  <Zap className="h-3 w-3" /> Connect your project
-                </Link>
-                <Link
-                  to="/pricing"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-4 py-2 text-xs font-semibold text-foreground hover:bg-white/5"
-                >
-                  See pricing
-                </Link>
+            {signedIn === true && (
+              <div className="rounded-2xl border border-border/60 bg-surface/40 p-6 text-center">
+                <Plug className="mx-auto h-6 w-6 text-primary" />
+                <p className="mt-2 text-sm font-medium">Want StackShield to fix these for you?</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Connect Supabase, GitHub or Vercel. StackShield prepares each fix and applies it
+                  only after you approve.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  <Link
+                    to="/signup"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                  >
+                    <Zap className="h-3 w-3" /> Connect your project
+                  </Link>
+                  <Link
+                    to="/pricing"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-4 py-2 text-xs font-semibold text-foreground hover:bg-white/5"
+                  >
+                    See pricing
+                  </Link>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Score, grade and verdict */}
             <div className="rounded-2xl border border-border/60 bg-surface/40 p-6">
@@ -408,6 +450,56 @@ function InstantScanPage() {
               </div>
             </div>
 
+            {signedIn === null && (
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-border/60 bg-surface/40 p-6 text-xs text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading your report…
+              </div>
+            )}
+
+            {signedIn === false && (
+              <div className="rounded-2xl border border-primary/30 bg-surface/40 p-6 text-center">
+                <Lock className="mx-auto h-6 w-6 text-primary" />
+                <p className="mt-2 text-base font-semibold">See the full report</p>
+                <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
+                  You have your score. Create a free account or log in to see every finding, the fix
+                  steps, and a copy-paste fix prompt.
+                </p>
+                <ul className="mx-auto mt-4 grid max-w-md gap-2 text-left text-xs text-muted-foreground">
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                    Connect your stack: Supabase, GitHub or Vercel.
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                    Run scheduled scans. You choose how often.
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                    Get a message on Telegram when something changes.
+                  </li>
+                </ul>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  <a
+                    href={signupHref}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                  >
+                    <Zap className="h-3 w-3" /> Create free account
+                  </a>
+                  <a
+                    href={loginHref}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-4 py-2 text-xs font-semibold text-foreground hover:bg-white/5"
+                  >
+                    Log in
+                  </a>
+                </div>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  Already have an account? Log in and you will return to this report.
+                </p>
+              </div>
+            )}
+
+            {signedIn === true && (
+              <>
             {/* Findings */}
             {result.findings.length > 0 && (
               <div className="rounded-2xl border border-border/60 bg-surface/40">
@@ -457,6 +549,21 @@ function InstantScanPage() {
                               <li key={step}>{step}</li>
                             ))}
                           </ol>
+                          <button
+                            type="button"
+                            onClick={() => copyFixPrompt(f)}
+                            className="mt-2 inline-flex items-center gap-1 rounded-md border border-border/60 px-2 py-1 text-[11px] font-medium text-foreground hover:bg-white/5"
+                          >
+                            {copiedId === f.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-400" /> Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" /> Copy fix prompt for your AI builder
+                              </>
+                            )}
+                          </button>
                         </details>
                       </div>
                     </div>
@@ -580,6 +687,8 @@ function InstantScanPage() {
                 </p>
               </div>
             )}
+              </>
+            )}
 
           </div>
         )}
@@ -635,6 +744,61 @@ function InstantScanPage() {
       </main>
 
       <StackShieldFooter />
+
+      {/* Sign-up popup for anonymous visitors after a scan */}
+      {showGate && result && result.level !== "notPerformed" && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gate-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border/60 bg-background p-6 text-center shadow-2xl">
+            <Lock className="mx-auto h-6 w-6 text-primary" />
+            <h2 id="gate-title" className="mt-2 text-lg font-semibold tracking-tight">
+              See the full report
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Your score is ready. Sign up free or log in to see every finding and fix.
+            </p>
+            <ul className="mx-auto mt-4 grid gap-2 text-left text-xs text-muted-foreground">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                Connect your stack: Supabase, GitHub or Vercel.
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                Run scheduled scans. You choose how often.
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                Get a message on Telegram when something changes.
+              </li>
+            </ul>
+            <div className="mt-5 flex flex-col gap-2">
+              <a
+                href={signupHref}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+              >
+                <Zap className="h-4 w-4" /> Create free account
+              </a>
+              <a
+                href={loginHref}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/60 px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-white/5"
+              >
+                Log in
+              </a>
+              <button
+                type="button"
+                onClick={() => setShowGate(false)}
+                className="mt-1 text-xs text-muted-foreground hover:text-foreground"
+              >
+                Not now, show my score
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
