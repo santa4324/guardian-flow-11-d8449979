@@ -16,14 +16,16 @@ export const Route = createFileRoute("/terms")({
   component: TermsPage,
 });
 
-const UPDATED = "October 30, 2026";
+const UPDATED = "January 1, 2027";
 
 function TermsPage() {
   return (
     <LegalShell title="Terms of Service" updated={UPDATED}>
       <p>
         These Terms of Service ("Terms") are an agreement between you and Santa Singh Sehra, an
-        individual operator based in Kenya ("StackShield," "we," "us," or "our"). They govern your
+        individual operator based at 5th Parklands, Parklands, Nairobi, Kenya ("StackShield," "we,"
+        "us," or "our"). StackShield has no company registration number and is not registered for
+        VAT. They govern your
         use of stackshield.org and the StackShield security scanning and remediation service (the
         "Service"). By creating an account — which requires accepting these Terms, accepting our{" "}
         <Link to="/privacy">Privacy Policy</Link>, and confirming that you are at least 18 — or by
@@ -382,6 +384,18 @@ function TermsPage() {
       <p>
         Questions about these Terms:{" "}
         <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>
+      </p>
+      <p>
+        <strong>Operator:</strong> Santa Singh Sehra, trading as StackShield, 5th Parklands,
+        Parklands, Nairobi, Kenya. No company registration number; not VAT-registered.
+      </p>
+      <p>
+        <strong>Reporting abuse or illegal content.</strong> StackShield does not host public
+        user-generated content: only the operator can upload to the public receipt gallery, and
+        users cannot post content that other users see. To report abuse of the Service or a
+        problem with a scan result, email{" "}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>. We review every report
+        and may remove content or suspend accounts that break these Terms.
       </p>
     </LegalShell>
   );

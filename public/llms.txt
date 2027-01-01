@@ -8,7 +8,12 @@ StackShield is a safety net for apps built with vibe-coding tools like Lovable, 
 
 - [Home](/): Product overview and how StackShield works.
 - [Pricing](/pricing): Free, Starter, and Pro plans.
-- [Instant Security Scan](/scan-instant): Free no-login scan of any public URL for leaked keys, missing security headers, and misconfigurations.
+- [Instant Security Scan](/scan-instant): Free no-login deep read-only scan of any public URL: leaked keys, headers, hidden files, source maps, DNS, Supabase public tables, and findability, with a score out of 100.
+- [Lovable Security Scan](/lovable-security-scan): Free security check for Lovable apps.
+- [Bolt Security Scan](/bolt-security-scan): Free security check for Bolt apps.
+- [v0 Security Scan](/v0-security-scan): Free security check for v0 apps.
+- [Cursor Security Scan](/cursor-security-scan): Free security check for Cursor-built apps.
+- [Supabase RLS Checker](/supabase-rls-checker): Free read-only check for Supabase tables open to anonymous readers.
 - [Receipt Gallery](/receipt-gallery): Redacted real-world examples of findings and approved fixes.
 - [About](/about): Our mission and the team behind StackShield.
 - [Guides](/guides): Practical security guides for vibe-coded apps.

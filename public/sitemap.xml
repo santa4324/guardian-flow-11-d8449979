@@ -10,6 +10,11 @@
   <url><loc>https://stackshield.org/guides/supabase-security-checklist</loc><lastmod>2026-09-17</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://stackshield.org/guides/vibe-coding-security-risks</loc><lastmod>2026-09-17</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://stackshield.org/scan-instant</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://stackshield.org/lovable-security-scan</loc><lastmod>2027-01-01</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://stackshield.org/bolt-security-scan</loc><lastmod>2027-01-01</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://stackshield.org/v0-security-scan</loc><lastmod>2027-01-01</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://stackshield.org/cursor-security-scan</loc><lastmod>2027-01-01</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://stackshield.org/supabase-rls-checker</loc><lastmod>2027-01-01</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://stackshield.org/receipt-gallery</loc><lastmod>2026-09-24</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://stackshield.org/contact</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://stackshield.org/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>

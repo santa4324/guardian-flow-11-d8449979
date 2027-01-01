@@ -1,6 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { useState, useRef, useEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +15,7 @@ import { getMySubscription } from "@/lib/billing.functions";
 import logoAsset from "../assets/stackshield-logo.png.asset.json";
 import ogImageAsset from "../assets/stackshield-og.jpg.asset.json";
 import { getRequestOrigin } from "../lib/origin.functions";
+import { openCookieSettings } from "@/components/sentinel/CookieBanner";
 import {
   ShieldCheck,
   Zap,
@@ -18,6 +25,7 @@ import {
   CheckCircle2,
   Terminal,
   Loader2,
+  Globe,
 } from "lucide-react";
 
 /* ── asset paths (public/) ── */
@@ -121,6 +129,7 @@ export const Route = createFileRoute("/")({
               contactType: "customer support",
             },
           ],
+          sameAs: ["https://www.instagram.com/stackshield.org_official"],
         }),
       },
       {
@@ -255,6 +264,12 @@ function FloatingNav() {
             </span>
           </Link>
           <div className="hidden md:flex gap-1 items-center">
+            <Link
+              to="/scan-instant"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
+            >
+              Free scan
+            </Link>
             <a
               href="#how"
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
@@ -280,6 +295,12 @@ function FloatingNav() {
         {/* Right: Auth + CTA */}
         <div className="flex gap-3 items-center">
           <Link
+            to="/scan-instant"
+            className="md:hidden inline-flex items-center rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary"
+          >
+            Free scan
+          </Link>
+          <Link
             to="/login"
             className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
           >
@@ -301,6 +322,17 @@ function FloatingNav() {
 /* ═══════════════════════ Hero ═══════════════════════ */
 
 function HeroSection() {
+  const navigate = useNavigate();
+  const [heroUrl, setHeroUrl] = useState("");
+
+  const submitHeroScan = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const v = heroUrl.trim();
+    if (!v) return;
+    const target = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+    navigate({ to: "/scan-instant", search: { url: target } });
+  };
+
   return (
     <section className="flex flex-col gap-20 items-center max-w-[1312px] mx-auto pt-32 px-8 w-full isolate">
       {/* Badge */}
@@ -334,6 +366,37 @@ function HeroSection() {
           Replit. Catch leaked keys, broken RLS, and open CORS before your first
           real user does.
         </p>
+
+        {/* Free URL scan */}
+        <div className="w-full max-w-xl flex flex-col gap-3 items-center">
+          <form
+            onSubmit={submitHeroScan}
+            className="w-full flex flex-col sm:flex-row gap-2 items-stretch"
+          >
+            <div className="relative flex-1">
+              <Globe className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={heroUrl}
+                onChange={(e) => setHeroUrl(e.target.value)}
+                placeholder="https://your-app.com"
+                aria-label="Your app URL"
+                className="w-full rounded-xl border border-border/60 bg-surface/60 pl-10 pr-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!heroUrl.trim()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_4px_18px_-6px_oklch(0.85_0.18_165/0.6)] transition-all hover:translate-y-[-1px] disabled:opacity-50"
+            >
+              <Zap className="h-4 w-4" />
+              Scan free
+            </button>
+          </form>
+          <p className="text-xs text-muted-foreground text-center">
+            Free, no signup. Read-only scan: leaked keys, headers, hidden files, DNS, Supabase
+            table access, and a score out of 100.
+          </p>
+        </div>
 
 
       </div>
@@ -1320,11 +1383,13 @@ function FAQSection() {
                   }`}
                 />
               </button>
-              {open === i && (
-                <p id={`faq-answer-${i}`} className="text-muted-foreground text-sm leading-6 mt-3 w-full">
-                  {a}
-                </p>
-              )}
+              <p
+                id={`faq-answer-${i}`}
+                hidden={open !== i}
+                className="text-muted-foreground text-sm leading-6 mt-3 w-full"
+              >
+                {a}
+              </p>
             </div>
           ))}
         </div>
@@ -1389,6 +1454,12 @@ function Footer() {
           <div className="flex flex-col gap-3 items-start min-w-[120px]">
             <p className="font-semibold text-foreground text-sm">Product</p>
             <Link
+              to="/scan-instant"
+              className="text-primary text-sm font-medium hover:underline transition-colors"
+            >
+              Free URL scan
+            </Link>
+            <Link
               to="/"
               className="text-muted-foreground text-sm hover:text-foreground transition-colors"
             >
@@ -1438,6 +1509,36 @@ function Footer() {
             >
               Vibe Coding Risks
             </Link>
+            <Link
+              to="/lovable-security-scan"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Lovable security scan
+            </Link>
+            <Link
+              to="/bolt-security-scan"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Bolt security scan
+            </Link>
+            <Link
+              to="/v0-security-scan"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              v0 security scan
+            </Link>
+            <Link
+              to="/cursor-security-scan"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Cursor security scan
+            </Link>
+            <Link
+              to="/supabase-rls-checker"
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
+            >
+              Supabase RLS checker
+            </Link>
           </div>
 
           {/* Company */}
@@ -1473,16 +1574,12 @@ function Footer() {
               Pricing
             </Link>
             <a
-              href="#"
+              href="https://www.instagram.com/stackshield.org_official"
+              target="_blank"
+              rel="noopener noreferrer"
               className="text-muted-foreground text-sm hover:text-foreground transition-colors"
             >
-              Discord
-            </a>
-            <a
-              href="#"
-              className="text-muted-foreground text-sm hover:text-foreground transition-colors"
-            >
-              Twitter
+              Instagram
             </a>
           </div>
 
@@ -1513,6 +1610,13 @@ function Footer() {
             >
               Cookies
             </Link>
+            <button
+              type="button"
+              onClick={openCookieSettings}
+              className="text-muted-foreground text-sm hover:text-foreground transition-colors text-left"
+            >
+              Cookie settings
+            </button>
             <Link
               to="/refund"
               className="text-muted-foreground text-sm hover:text-foreground transition-colors"

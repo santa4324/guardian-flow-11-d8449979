@@ -2,12 +2,21 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 const KEY = "sentinel:cookie-consent";
+const OPEN_EVENT = "sentinel:open-cookie-settings";
+
+/** Reopen the cookie banner so a visitor can change their choice. */
+export function openCookieSettings() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(OPEN_EVENT));
+}
 
 export function CookieBanner() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!localStorage.getItem(KEY)) setShow(true);
+    const onOpen = () => setShow(true);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
   if (!show) return null;
   const set = (v: "accepted" | "declined") => {

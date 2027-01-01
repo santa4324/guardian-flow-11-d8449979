@@ -162,8 +162,9 @@ function RootShell({ children }: { children: ReactNode }) {
         >
           Skip to main content
         </a>
-        <div id="main-content" tabIndex={-1} />
-        {children}
+        <div id="main-content" tabIndex={-1}>
+          {children}
+        </div>
         <Scripts />
       </body>
     </html>

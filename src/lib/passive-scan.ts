@@ -1,11 +1,13 @@
 /**
- * Coverage-aware passive scanner behind `/scan-instant`.
+ * Deep, read-only scanner behind `/scan-instant`.
  *
- * Everything this module does is something a normal visitor's browser could do:
- * it reads the public page, downloads the scripts that page references, asks for
- * two well-known paths, and sends one CORS probe. It never probes databases,
- * never uses a discovered key or token, never talks to a detected backend, and
- * never sends exploit payloads.
+ * It reads the public pages a visitor can see, the scripts those pages load,
+ * source maps, a small set of well-known sensitive paths, security headers,
+ * cookies, CORS, DNS email records, domain expiry, search/AI findability, and
+ * — when the page ships a Supabase URL and publishable key — a read-only row
+ * count of publicly readable tables (no row is downloaded, no table name is
+ * shown without ownership proof). It never sends exploit payloads and never
+ * changes anything on the target.
  *
  * Every outbound request goes through `./ssrf-guard.ts`.
  *
@@ -14,6 +16,7 @@
  */
 import {
   checkSecurityHeaders,
+  decodeJwtPayload,
   findSecretFindings,
   isPlatformHost,
   type Finding,
@@ -41,7 +44,39 @@ export const MAX_SCRIPTS = 15;
 export const MAX_SCRIPT_BYTES = 2 * 1024 * 1024; // 2 MB per bundle
 export const MAX_TOTAL_SCRIPT_BYTES = 10 * 1024 * 1024; // 10 MB of bundles
 export const MAX_HTML_BYTES = 2 * 1024 * 1024;
-export const MAX_REQUESTS_PER_SCAN = 40;
+export const MAX_REQUESTS_PER_SCAN = 60;
+/** Maximum pages read in one scan (the first page plus same-site links). */
+export const MAX_PAGES = 6;
+/** Maximum publicly readable tables counted in the Supabase check. */
+export const MAX_SUPABASE_TABLES = 8;
+
+/** Extra sensitive paths checked besides `/.env` and `/.git/HEAD`. */
+const EXTRA_PATHS: Array<{
+  path: string;
+  kind: "git_config" | "dotenv" | "api_spec" | "sql_dump";
+}> = [
+  { path: "/.git/config", kind: "git_config" },
+  { path: "/.env.local", kind: "dotenv" },
+  { path: "/.env.production", kind: "dotenv" },
+  { path: "/.env.development", kind: "dotenv" },
+  { path: "/swagger.json", kind: "api_spec" },
+  { path: "/openapi.json", kind: "api_spec" },
+  { path: "/api-docs", kind: "api_spec" },
+  { path: "/backup.sql", kind: "sql_dump" },
+];
+
+/** Crawlers whose block in robots.txt can hide a site from AI search. */
+const AI_BOT_NAMES = [
+  "GPTBot",
+  "ClaudeBot",
+  "CCBot",
+  "Google-Extended",
+  "anthropic-ai",
+  "meta-externalagent",
+  "PerplexityBot",
+  "Bytespider",
+  "Applebot-Extended",
+];
 
 /** Fake origin used for the single CORS probe. Never reachable. */
 export const PROBE_ORIGIN = "https://example.invalid";
@@ -67,6 +102,15 @@ export const ALWAYS_NOT_CHECKED = [
 /*  Result types                                                              */
 /* -------------------------------------------------------------------------- */
 
+export type VisibilityInfo = {
+  robotsTxt: boolean;
+  robotsBlocksAi: string[];
+  sitemap: boolean;
+  noindex: boolean;
+  title: string | null;
+  description: string | null;
+};
+
 export type PassiveScanResult = {
   ok: true;
   url: string;
@@ -79,11 +123,42 @@ export type PassiveScanResult = {
   notChecked: string[];
   endpoints: string[];
   badge: { text: string } | null;
+  /** 0–100 health score from the findings. */
+  score: number;
+  /** Letter grade for the score (A–F). */
+  grade: string;
+  /** One-line verdict shown next to the score. */
+  verdict: string;
+  /** Search and AI crawler view of the page. Null when not measured. */
+  visibility: VisibilityInfo | null;
   /** Set when `level` is `notPerformed`: why nothing could be scanned. */
   message?: string;
   requestsMade: number;
   scannedAt: string;
 };
+
+/** Score and grade from the findings. Info findings never cost points. */
+export function scoreFindings(findings: Finding[]): { score: number; grade: string } {
+  const weights: Record<Severity, number> = { critical: 25, high: 10, medium: 4, low: 2, info: 0 };
+  let penalty = 0;
+  for (const f of findings) {
+    if (f.severity === "info") continue;
+    let w = weights[f.severity];
+    if (f.confidence === "low") w = w / 2;
+    penalty += w;
+  }
+  const score = Math.max(0, Math.min(100, Math.round(100 - penalty)));
+  const hasConfirmedCritical = findings.some(
+    (f) => f.severity === "critical" && f.confidence !== "low",
+  );
+  let grade = "F";
+  if (hasConfirmedCritical) grade = "F";
+  else if (score >= 90) grade = "A";
+  else if (score >= 75) grade = "B";
+  else if (score >= 60) grade = "C";
+  else if (score >= 40) grade = "D";
+  return { score, grade };
+}
 
 export type PassiveScanOutcome = PassiveScanResult | { ok: false; error: string };
 
@@ -405,6 +480,233 @@ async function safeGet(
 }
 
 /* -------------------------------------------------------------------------- */
+/*  Deep-check helpers                                                        */
+/* -------------------------------------------------------------------------- */
+
+const SKIP_LINK_RE =
+  /\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|eot|pdf|zip|mp4|mp3|webm)(?:\?|$)/i;
+const LOGIN_PATH_RE = /(?:^|\/)(?:login|signin|sign-in|sign_up|signup|logout|auth|sso)(?:\/|$)/i;
+
+/** Same-origin page links worth a quick read (cap by caller). */
+export function extractLinkUrls(html: string, baseUrl: string): string[] {
+  let base: URL;
+  try {
+    base = new URL(baseUrl);
+  } catch {
+    return [];
+  }
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi)) {
+    const raw = m[1].trim();
+    if (!raw || raw.startsWith("#") || /^(?:mailto|tel|javascript):/i.test(raw)) continue;
+    let url: URL;
+    try {
+      url = new URL(raw, base);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
+    if (url.origin !== base.origin) continue;
+    if (SKIP_LINK_RE.test(url.pathname)) continue;
+    if (LOGIN_PATH_RE.test(url.pathname)) continue;
+    url.hash = "";
+    const value = url.toString();
+    if (value === baseUrl) continue;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
+export function looksLikeGitConfig(body: string): boolean {
+  return /\[core\]/i.test(body) && /repositoryformatversion/i.test(body) && !/<html/i.test(body);
+}
+
+export function looksLikeSqlDump(body: string): boolean {
+  if (!body || body.length > 500_000 || /<html|<!doctype/i.test(body)) return false;
+  return /CREATE TABLE/i.test(body) && /INSERT INTO/i.test(body);
+}
+
+export function looksLikeApiSpec(body: string): boolean {
+  const text = body.trim();
+  if (!text) return false;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && ("openapi" in parsed || "swagger" in parsed)) {
+      return true;
+    }
+  } catch {
+    // not JSON; fall through to the HTML check
+  }
+  return /<html/i.test(text) && /swagger-ui|redoc/i.test(text) && text.length < 400_000;
+}
+
+/** Names of crawler groups that get `Disallow: /` in a robots.txt. */
+export function parseRobotsBlockedAgents(robots: string): string[] {
+  const blocked = new Set<string>();
+  let agents: string[] = [];
+  let disallowAll = false;
+  let allowAll = false;
+  const flush = () => {
+    if (disallowAll && !allowAll) for (const a of agents) blocked.add(a);
+    agents = [];
+    disallowAll = false;
+    allowAll = false;
+  };
+  for (const raw of robots.split(/\r?\n/)) {
+    const line = raw.replace(/#.*$/, "").trim();
+    if (!line) {
+      if (agents.length > 0) flush();
+      continue;
+    }
+    const m = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    const value = m[2].trim();
+    if (key === "user-agent") {
+      if (disallowAll || allowAll) flush();
+      agents.push(value);
+    } else if (key === "disallow") {
+      if (value === "/") disallowAll = true;
+    } else if (key === "allow") {
+      if (value === "/") allowAll = true;
+    }
+  }
+  if (agents.length > 0) flush();
+  return [...blocked];
+}
+
+/** DNS TXT records through DNS-over-HTTPS. Null means the lookup failed. */
+async function dohTxtRecords(ctx: Context, hostname: string): Promise<string[] | null> {
+  try {
+    const url = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=TXT`;
+    const res = await safeGet(ctx, url, 64 * 1024, { accept: "application/dns-json" });
+    if (res.status >= 400) return null;
+    const parsed = JSON.parse(res.html) as {
+      Status?: number;
+      Answer?: Array<{ type?: number; data?: string }>;
+    };
+    if (parsed.Status === 3) return []; // NXDOMAIN: no record exists
+    if (parsed.Status !== undefined && parsed.Status !== 0) return null;
+    return (parsed.Answer ?? [])
+      .filter((a) => a.type === 16 && typeof a.data === "string")
+      .map((a) =>
+        a
+          .data!.replace(/^"|"$/g, "")
+          .replace(/"\s+"/g, "")
+          .trim(),
+      );
+  } catch {
+    return null;
+  }
+}
+
+/** Domain registration expiry through RDAP. Null means the lookup failed. */
+async function fetchDomainExpiry(ctx: Context, domain: string): Promise<Date | null> {
+  try {
+    const res = await safeGet(
+      ctx,
+      `https://rdap.org/domain/${encodeURIComponent(domain)}`,
+      256 * 1024,
+      { accept: "application/rdap+json, application/json" },
+    );
+    if (res.status >= 400) return null;
+    const parsed = JSON.parse(res.html) as {
+      events?: Array<{ eventAction?: string; eventDate?: string }>;
+    };
+    const ev = (parsed.events ?? []).find(
+      (e) => (e.eventAction ?? "").toLowerCase() === "expiration" && e.eventDate,
+    );
+    if (!ev?.eventDate) return null;
+    const date = new Date(ev.eventDate);
+    return Number.isNaN(date.getTime()) ? null : date;
+  } catch {
+    return null;
+  }
+}
+
+const SUPABASE_PUBLISHABLE_RE = /\bsb_publishable_[A-Za-z0-9_-]{16,}/g;
+const JWT_CANDIDATE_RE = /eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g;
+
+/** Public Supabase key shipped in the page or its bundles (publishable or anon). */
+export function findSupabasePublishableKey(texts: string[]): string | null {
+  for (const text of texts) {
+    const m = text.match(SUPABASE_PUBLISHABLE_RE);
+    if (m && m[0]) return m[0];
+  }
+  for (const text of texts) {
+    for (const m of text.matchAll(JWT_CANDIDATE_RE)) {
+      const payload = decodeJwtPayload(m[0]);
+      const role = typeof payload?.role === "string" ? payload.role : "";
+      if ((role === "anon" || role === "authenticated") && payload?.iss === "supabase") return m[0];
+    }
+  }
+  return null;
+}
+
+/**
+ * Read-only Supabase check: list public tables and ask for a row count with
+ * `limit=0`, so no row is downloaded. Table names are never returned here.
+ */
+async function checkSupabasePublicAccess(
+  ctx: Context,
+  refs: Set<string>,
+  key: string | null,
+): Promise<{ tablesTested: number; openTables: number } | null> {
+  if (refs.size === 0 || !key) return null;
+  let queried = false;
+  let tablesTested = 0;
+  let openTables = 0;
+  for (const ref of [...refs].slice(0, 1)) {
+    const base = `https://${ref}.supabase.co/rest/v1`;
+    let tables: string[] = [];
+    try {
+      const res = await safeGet(ctx, `${base}/`, MAX_SCRIPT_BYTES, {
+        apikey: key,
+        authorization: `Bearer ${key}`,
+        accept: "application/openapi+json, application/json",
+      });
+      if (res.status >= 400) continue;
+      const parsed = JSON.parse(res.html) as { paths?: Record<string, unknown> };
+      tables = Object.keys(parsed.paths ?? {})
+        .filter((p) => /^\/[A-Za-z0-9_]+$/.test(p))
+        .map((p) => p.slice(1))
+        .slice(0, MAX_SUPABASE_TABLES);
+      queried = true;
+    } catch {
+      continue;
+    }
+    for (const table of tables) {
+      try {
+        const res = await safeGet(
+          ctx,
+          `${base}/${encodeURIComponent(table)}?select=id&limit=0`,
+          16 * 1024,
+          {
+            apikey: key,
+            authorization: `Bearer ${key}`,
+            prefer: "count=exact",
+            accept: "application/json",
+          },
+        );
+        if (res.status >= 400) continue;
+        tablesTested += 1;
+        const range = res.headers["content-range"] ?? "";
+        const countPart = range.includes("/") ? range.split("/")[1] : "";
+        const count = Number(countPart);
+        if (Number.isFinite(count) && count > 0) openTables += 1;
+      } catch {
+        continue;
+      }
+    }
+  }
+  if (!queried) return null;
+  return { tablesTested, openTables };
+}
+
+/* -------------------------------------------------------------------------- */
 /*  The scan                                                                  */
 /* -------------------------------------------------------------------------- */
 
@@ -478,6 +780,10 @@ export async function runPassiveScan(
       notChecked: [],
       endpoints: [],
       badge: null,
+      score: 0,
+      grade: "—",
+      verdict: "Scan not performed",
+      visibility: null,
       requestsMade: ctx.used,
       scannedAt: now.toISOString(),
     };
@@ -495,9 +801,58 @@ export async function runPassiveScan(
   for (const m of page.html.matchAll(SUPABASE_URL_RE)) supabaseRefs.add(m[1]);
   for (const m of page.html.matchAll(FIREBASE_URL_RE)) firebaseRefs.add(m[1]);
 
+  /* ---- linked pages (multi-page crawl) --------------------------------- */
+
+  const pages: Array<{ url: string; html: string }> = [{ url: page.finalUrl, html: page.html }];
+  const seenPages = new Set<string>([page.finalUrl]);
+
+  const crawlTargets: string[] = [];
+  for (const link of extractLinkUrls(page.html, page.finalUrl)) {
+    if (seenPages.has(link) || crawlTargets.includes(link)) continue;
+    crawlTargets.push(link);
+    if (crawlTargets.length >= MAX_PAGES - 1) break;
+  }
+
+  let pageFailures = 0;
+  for (const link of crawlTargets) {
+    try {
+      const res = await safeGet(ctx, link, MAX_HTML_BYTES);
+      if (res.status >= 400) {
+        pageFailures += 1;
+        continue;
+      }
+      if (seenPages.has(res.finalUrl) || !isSameSite(res.finalUrl, page.finalUrl)) continue;
+      seenPages.add(res.finalUrl);
+      pages.push({ url: res.finalUrl, html: res.html });
+      for (const draft of findSecretFindings(res.html)) add(draft, res.finalUrl);
+      for (const endpoint of extractEndpoints(res.html)) endpoints.add(endpoint);
+      for (const m of res.html.matchAll(SUPABASE_URL_RE)) supabaseRefs.add(m[1]);
+      for (const m of res.html.matchAll(FIREBASE_URL_RE)) firebaseRefs.add(m[1]);
+    } catch {
+      pageFailures += 1;
+    }
+  }
+  if (pages.length > 1) {
+    ctx.checked.push(`Pages scanned (${pages.length})`);
+  }
+  if (pageFailures > 0) {
+    ctx.notChecked.push(`${pageFailures} linked page(s) could not be fetched`);
+  }
+  if (pages.length >= MAX_PAGES) {
+    ctx.notChecked.push(`Linked pages beyond ${MAX_PAGES} were not read`);
+  }
+
   /* ---- JavaScript bundles ---------------------------------------------- */
 
-  const discoveredScripts = extractScriptUrls(page.html, page.finalUrl);
+  const discoveredScripts: string[] = [];
+  const seenScripts = new Set<string>();
+  for (const p of pages) {
+    for (const scriptUrl of extractScriptUrls(p.html, p.url)) {
+      if (seenScripts.has(scriptUrl)) continue;
+      seenScripts.add(scriptUrl);
+      discoveredScripts.push(scriptUrl);
+    }
+  }
   const localScripts: string[] = [];
   let thirdPartyScripts = 0;
   for (const scriptUrl of discoveredScripts) {
@@ -514,29 +869,34 @@ export async function runPassiveScan(
   }
 
   const bundles: Array<{ url: string; text: string }> = [];
+  const fetchedBundleUrls = new Set<string>();
   const plannedScripts = localScripts.slice(0, MAX_SCRIPTS);
+  const lazyQueue: string[] = [];
+  const MAX_LAZY_CHUNKS = 5;
   let bundleFailures = 0;
   let totalBytes = 0;
 
-  for (const scriptUrl of plannedScripts) {
+  const fetchBundle = async (scriptUrl: string): Promise<string | null> => {
+    if (fetchedBundleUrls.has(scriptUrl)) return null;
+    fetchedBundleUrls.add(scriptUrl);
     try {
       const res = await safeGet(ctx, scriptUrl, MAX_SCRIPT_BYTES);
       if (res.status >= 400) {
         bundleFailures += 1;
         ctx.notChecked.push(`Bundle ${scriptUrl} returned HTTP ${res.status}`);
-        continue;
+        return null;
       }
 
       const declared = Number(res.headers["content-length"] ?? 0);
       if ((declared && declared > MAX_SCRIPT_BYTES) || res.html.length >= MAX_SCRIPT_BYTES) {
         bundleFailures += 1;
         ctx.notChecked.push(`Bundle ${scriptUrl} was skipped (larger than the 2 MB size limit)`);
-        continue;
+        return null;
       }
       if (totalBytes + res.html.length > MAX_TOTAL_SCRIPT_BYTES) {
         bundleFailures += 1;
         ctx.notChecked.push(`Bundle ${scriptUrl} was skipped (10 MB total bundle limit reached)`);
-        continue;
+        return null;
       }
 
       totalBytes += res.html.length;
@@ -546,6 +906,39 @@ export async function runPassiveScan(
       for (const endpoint of extractEndpoints(res.html)) endpoints.add(endpoint);
       for (const m of res.html.matchAll(SUPABASE_URL_RE)) supabaseRefs.add(m[1]);
       for (const m of res.html.matchAll(FIREBASE_URL_RE)) firebaseRefs.add(m[1]);
+
+      // Lazy-loaded chunks referenced inside this bundle (one level).
+      if (lazyQueue.length < MAX_LAZY_CHUNKS) {
+        for (const m of res.html.matchAll(/["'`]([^"'`\s]+\.js(?:\?[^"'`\s]*)?)["'`]/g)) {
+          const raw = m[1];
+          let value: string;
+          try {
+            if (raw.startsWith("/")) {
+              value = new URL(raw, page.finalUrl).toString();
+            } else {
+              const viaBundle = new URL(raw, scriptUrl);
+              const root = new URL(`/${raw.replace(/^\.\//, "")}`, page.finalUrl);
+              const segs = viaBundle.pathname.split("/").filter(Boolean);
+              let doubled = false;
+              for (let i = 0; i + 1 < segs.length; i += 1) {
+                if (segs[i] === segs[i + 1]) doubled = true;
+              }
+              // Vite writes bare `assets/chunk.js`; resolve it from the site root
+              // instead of doubling the folder (`assets/assets/chunk.js`).
+              value = doubled ? root.toString() : viaBundle.toString();
+            }
+          } catch {
+            continue;
+          }
+          if (!isSameSite(value, page.finalUrl)) continue;
+          if (value === scriptUrl || fetchedBundleUrls.has(value) || lazyQueue.includes(value)) {
+            continue;
+          }
+          lazyQueue.push(value);
+          if (lazyQueue.length >= MAX_LAZY_CHUNKS) break;
+        }
+      }
+      return res.html;
     } catch (e) {
       bundleFailures += 1;
       const blocked = e instanceof SsrfError && /block|internal|metadata/i.test(e.message);
@@ -554,81 +947,116 @@ export async function runPassiveScan(
           ? `Bundle ${scriptUrl} was blocked (internal address)`
           : `Bundle ${scriptUrl} could not be fetched`,
       );
+      return null;
     }
+  };
+
+  for (const scriptUrl of plannedScripts) {
+    await fetchBundle(scriptUrl);
+  }
+  while (lazyQueue.length > 0) {
+    const next = lazyQueue.shift()!;
+    await fetchBundle(next);
   }
 
   if (plannedScripts.length === 0) {
     ctx.checked.push("JavaScript bundles (none referenced)");
   } else if (bundleFailures === 0) {
-    ctx.checked.push(`JavaScript bundles (${bundles.length} of ${plannedScripts.length})`);
+    ctx.checked.push(`JavaScript bundles (${bundles.length} read)`);
   }
 
-  /* ---- source maps (one request at most) ------------------------------- */
+  /* ---- source maps ------------------------------------------------------ */
 
-  const mapReference = bundles
-    .map((b) => {
-      const m = b.text.match(/\/\/#\s*sourceMappingURL=([^\s'"]+)/);
-      if (!m || m[1].startsWith("data:")) return null;
-      try {
-        return new URL(m[1], b.url).toString();
-      } catch {
-        return null;
-      }
-    })
-    .find((u): u is string => u !== null);
-
-  if (!mapReference) {
-    ctx.checked.push("Source maps: none referenced");
-  } else if (!isSameSite(mapReference, page.finalUrl)) {
-    ctx.notChecked.push("Source maps (the referenced map is hosted on another domain)");
-  } else {
+  const mapReferences: string[] = [];
+  for (const b of bundles) {
+    const m = b.text.match(/\/\/#\s*sourceMappingURL=([^\s'"]+)/);
+    if (!m || m[1].startsWith("data:")) continue;
+    let ref: string;
     try {
-      const res = await safeGet(ctx, mapReference, MAX_SCRIPT_BYTES);
-      if (res.status < 400 && looksLikeSourceMap(res.html)) {
-        add(
-          {
-            severity: "medium",
-            confidence: "high",
-            category: "exposure",
-            ruleId: "bundle.source_map",
-            message: "Source code is publicly readable",
-            detail: `A valid source map is served at ${mapReference}.`,
-          },
-          mapReference,
-        );
-      }
-      ctx.checked.push("Source maps");
+      ref = new URL(m[1], b.url).toString();
     } catch {
-      ctx.notChecked.push("Source maps (the referenced map could not be fetched)");
+      continue;
+    }
+    if (!mapReferences.includes(ref)) mapReferences.push(ref);
+    if (mapReferences.length >= 3) break;
+  }
+
+  if (mapReferences.length === 0) {
+    ctx.checked.push("Source maps: none referenced");
+  } else {
+    const sameSiteMaps = mapReferences.filter((u) => isSameSite(u, page.finalUrl));
+    if (sameSiteMaps.length === 0) {
+      ctx.notChecked.push("Source maps (the referenced map is hosted on another domain)");
+    } else {
+      let mapsChecked = 0;
+      for (const mapReference of sameSiteMaps) {
+        try {
+          const res = await safeGet(ctx, mapReference, MAX_SCRIPT_BYTES);
+          if (res.status < 400 && looksLikeSourceMap(res.html)) {
+            add(
+              {
+                severity: "medium",
+                confidence: "high",
+                category: "exposure",
+                ruleId: "bundle.source_map",
+                message: "Source code is publicly readable",
+                detail: `A valid source map is served at ${mapReference}.`,
+              },
+              mapReference,
+            );
+            mapsChecked += 1;
+            // Scan the bundled source text inside the map for secrets too.
+            try {
+              const parsed = JSON.parse(res.html) as { sourcesContent?: unknown };
+              if (Array.isArray(parsed.sourcesContent)) {
+                const sourceText = parsed.sourcesContent
+                  .filter((s): s is string => typeof s === "string")
+                  .join("\n");
+                if (sourceText) {
+                  for (const draft of findSecretFindings(sourceText)) add(draft, mapReference);
+                }
+              }
+            } catch {
+              // map body was already validated; ignore unexpected content
+            }
+          }
+        } catch {
+          ctx.notChecked.push(`Source map ${mapReference} could not be fetched`);
+        }
+      }
+      if (mapsChecked > 0) ctx.checked.push("Source maps");
     }
   }
 
-  /* ---- two well-known sensitive paths ---------------------------------- */
+  /* ---- sensitive paths -------------------------------------------------- */
 
   const origin = new URL(page.finalUrl).origin;
   let envRequested = false;
   let gitRequested = false;
+  let extraPathsChecked = 0;
+  let pathBudgetHit = false;
+
+  const dotenvFinding = (path: string, body: string) => {
+    const credentialLike = /(SECRET|TOKEN|PASSWORD|PRIVATE|SERVICE_ROLE|DATABASE_URL)/i.test(body);
+    add(
+      {
+        severity: credentialLike ? "critical" : "high",
+        confidence: "high",
+        category: "exposure",
+        ruleId: "exposure.dotenv",
+        message: `${path} is publicly readable`,
+        detail: "Environment files often hold credentials. Remove it from the web root.",
+      },
+      `${origin}${path}`,
+    );
+  };
 
   try {
     const res = await safeGet(ctx, `${origin}/.env`, MAX_SCRIPT_BYTES);
     envRequested = true;
-    if (res.status < 400 && looksLikeDotenv(res.html)) {
-      const credentialLike = /(SECRET|TOKEN|PASSWORD|PRIVATE|SERVICE_ROLE|DATABASE_URL)/i.test(
-        res.html,
-      );
-      add(
-        {
-          severity: credentialLike ? "critical" : "high",
-          confidence: "high",
-          category: "exposure",
-          ruleId: "exposure.dotenv",
-          message: "/.env is publicly readable",
-          detail: "Environment files often hold credentials. Remove it from the web root.",
-        },
-        `${origin}/.env`,
-      );
-    }
+    if (res.status < 400 && looksLikeDotenv(res.html)) dotenvFinding("/.env", res.html);
   } catch {
+    if (ctx.used >= MAX_REQUESTS_PER_SCAN) pathBudgetHit = true;
     ctx.notChecked.push("/.env (the request was blocked or failed)");
   }
 
@@ -649,12 +1077,112 @@ export async function runPassiveScan(
       );
     }
   } catch {
+    if (ctx.used >= MAX_REQUESTS_PER_SCAN) pathBudgetHit = true;
     ctx.notChecked.push("/.git/HEAD (the request was blocked or failed)");
   }
 
   if (envRequested && gitRequested) ctx.checked.push("/.env and /.git/HEAD");
 
-  /* ---- managed backend usage (detected, never contacted) ---------------- */
+  for (const { path, kind } of EXTRA_PATHS) {
+    if (ctx.used >= MAX_REQUESTS_PER_SCAN) {
+      pathBudgetHit = true;
+      break;
+    }
+    try {
+      const res = await safeGet(ctx, `${origin}${path}`, MAX_SCRIPT_BYTES);
+      extraPathsChecked += 1;
+      if (res.status >= 400) continue;
+      if (kind === "git_config" && looksLikeGitConfig(res.html)) {
+        add(
+          {
+            severity: "medium",
+            confidence: "high",
+            category: "exposure",
+            ruleId: "exposure.git_config",
+            message: "/.git/config is publicly readable",
+            detail: "Repository config can show remote URLs and credentials. Block the .git directory.",
+          },
+          `${origin}${path}`,
+        );
+      } else if (kind === "dotenv" && looksLikeDotenv(res.html)) {
+        dotenvFinding(path, res.html);
+      } else if (kind === "api_spec" && looksLikeApiSpec(res.html)) {
+        add(
+          {
+            severity: "low",
+            confidence: "high",
+            category: "exposure",
+            ruleId: "exposure.api_spec",
+            message: "API documentation is publicly readable",
+            detail: `An API description is served at ${path}. Hide it or require a key before launch.`,
+          },
+          `${origin}${path}`,
+        );
+      } else if (kind === "sql_dump" && looksLikeSqlDump(res.html)) {
+        add(
+          {
+            severity: "high",
+            confidence: "high",
+            category: "exposure",
+            ruleId: "exposure.sql_dump",
+            message: "Database backup is publicly downloadable",
+            detail: `A SQL dump with table data is served at ${path}. Remove it from the web root.`,
+          },
+          `${origin}${path}`,
+        );
+      }
+    } catch {
+      if (ctx.used >= MAX_REQUESTS_PER_SCAN) {
+        pathBudgetHit = true;
+        break;
+      }
+      // blocked or failed path requests are not listed one by one
+    }
+  }
+  if (extraPathsChecked > 0) {
+    ctx.checked.push(`Sensitive paths (${extraPathsChecked + (envRequested ? 1 : 0) + (gitRequested ? 1 : 0)} checked)`);
+  }
+  if (pathBudgetHit) {
+    ctx.notChecked.push("Some sensitive paths were skipped (request limit reached)");
+  }
+
+  /* ---- Supabase public table count (read-only, no rows downloaded) ------ */
+
+  const publicSupabaseKey = findSupabasePublishableKey([
+    page.html,
+    ...bundles.map((b) => b.text),
+  ]);
+  let supabaseDeep: { tablesTested: number; openTables: number } | null = null;
+  if (supabaseRefs.size > 0) {
+    if (!publicSupabaseKey) {
+      ctx.notChecked.push("Supabase table access (no publishable key found in public files)");
+    } else {
+      supabaseDeep = await checkSupabasePublicAccess(ctx, supabaseRefs, publicSupabaseKey);
+      if (!supabaseDeep) {
+        ctx.notChecked.push("Supabase table access (the read-only check could not run)");
+      } else {
+        ctx.checked.push(
+          `Supabase anonymous table access (${supabaseDeep.tablesTested} tables counted)`,
+        );
+        if (supabaseDeep.openTables > 0) {
+          add(
+            {
+              severity: "high",
+              confidence: "high",
+              category: "exposure",
+              ruleId: "exposure.supabase_open_table",
+              message: `${supabaseDeep.openTables} Supabase table${supabaseDeep.openTables === 1 ? "" : "s"} can be read by anonymous visitors`,
+              detail:
+                "A read-only row count with the publishable key returned rows without a login. Connect your Supabase project to see which tables and turn on RLS.",
+            },
+            page.finalUrl,
+          );
+        }
+      }
+    }
+  }
+
+  /* ---- managed backend usage ------------------------------------------- */
 
   if (supabaseRefs.size > 0) {
     add(
@@ -665,7 +1193,9 @@ export async function runPassiveScan(
         ruleId: "info.supabase_usage",
         message:
           "Uses Supabase. Database access rules (RLS) cannot be checked without owner permission.",
-        detail: `Found ${supabaseRefs.size} Supabase project URL(s) in public files. Nothing was requested from them.`,
+        detail: supabaseDeep
+          ? `Found ${supabaseRefs.size} Supabase project URL(s) in public files. Public table access was counted read-only.`
+          : `Found ${supabaseRefs.size} Supabase project URL(s) in public files. Nothing was requested from them.`,
       },
       page.finalUrl,
     );
@@ -686,6 +1216,136 @@ export async function runPassiveScan(
       },
       page.finalUrl,
     );
+  }
+
+  /* ---- search and AI crawler visibility -------------------------------- */
+
+  let robotsFound = false;
+  let robotsBlocksAi: string[] = [];
+  let sitemapFound = false;
+
+  try {
+    const res = await safeGet(ctx, `${origin}/robots.txt`, 128 * 1024);
+    if (res.status < 400 && /user-agent\s*:/i.test(res.html)) {
+      robotsFound = true;
+      const blocked = parseRobotsBlockedAgents(res.html);
+      robotsBlocksAi = blocked.filter(
+        (b) => b === "*" || AI_BOT_NAMES.some((n) => n.toLowerCase() === b.toLowerCase()),
+      );
+    }
+  } catch {
+    ctx.notChecked.push("robots.txt (could not be fetched)");
+  }
+
+  try {
+    const res = await safeGet(ctx, `${origin}/sitemap.xml`, 512 * 1024);
+    if (res.status < 400 && /<(?:urlset|sitemapindex)\b/i.test(res.html)) sitemapFound = true;
+  } catch {
+    ctx.notChecked.push("sitemap.xml (could not be fetched)");
+  }
+
+  const titleMatch = page.html.match(/<title[^>]*>([^<]*)<\/title>/i);
+  const visibilityTitle = titleMatch ? titleMatch[1].trim().slice(0, 200) || null : null;
+  let visibilityDescription: string | null = null;
+  for (const re of [
+    /<meta\b[^>]*\bname\s*=\s*["']description["'][^>]*\bcontent\s*=\s*["']([^"']*)["'][^>]*>/i,
+    /<meta\b[^>]*\bcontent\s*=\s*["']([^"']*)["'][^>]*\bname\s*=\s*["']description["'][^>]*>/i,
+  ]) {
+    const m = page.html.match(re);
+    if (m && m[1].trim()) {
+      visibilityDescription = m[1].trim().slice(0, 300);
+      break;
+    }
+  }
+  const metaRobots =
+    page.html.match(
+      /<meta\b[^>]*\bname\s*=\s*["']robots["'][^>]*\bcontent\s*=\s*["']([^"']*)["'][^>]*>/i,
+    )?.[1] ??
+    page.html.match(
+      /<meta\b[^>]*\bcontent\s*=\s*["']([^"']*)["'][^>]*\bname\s*=\s*["']robots["'][^>]*>/i,
+    )?.[1] ??
+    "";
+  const visibilityNoindex =
+    /noindex/i.test(metaRobots) || /noindex/i.test(page.headers["x-robots-tag"] ?? "");
+
+  const visibility: VisibilityInfo = {
+    robotsTxt: robotsFound,
+    robotsBlocksAi,
+    sitemap: sitemapFound,
+    noindex: visibilityNoindex,
+    title: visibilityTitle,
+    description: visibilityDescription,
+  };
+  ctx.checked.push("Search and AI visibility (robots.txt, sitemap, meta tags)");
+
+  /* ---- email DNS records (SPF, DMARC) ----------------------------------- */
+
+  const apex = registrableDomain(hostname);
+  if (!isIpLiteral(hostname)) {
+    const apexTxt = await dohTxtRecords(ctx, apex);
+    const dmarcTxt = await dohTxtRecords(ctx, `_dmarc.${apex}`);
+    if (apexTxt === null && dmarcTxt === null) {
+      ctx.notChecked.push("Email DNS records (SPF, DMARC) (lookup failed)");
+    } else {
+      ctx.checked.push("Email DNS records (SPF, DMARC)");
+      const hasSpf = (apexTxt ?? []).some((t) => /^v=spf1\b/i.test(t));
+      const hasDmarc = (dmarcTxt ?? []).some((t) => /^v=DMARC1/i.test(t));
+      if (!hasSpf) {
+        add(
+          {
+            severity: "low",
+            confidence: "high",
+            category: "config",
+            ruleId: "dns.missing_spf",
+            message: `No SPF record found for ${apex}`,
+            detail:
+              "Add a TXT record starting with v=spf1 to limit who can send email in your name.",
+          },
+          page.finalUrl,
+        );
+      }
+      if (!hasDmarc) {
+        add(
+          {
+            severity: "low",
+            confidence: "high",
+            category: "config",
+            ruleId: "dns.missing_dmarc",
+            message: `No DMARC record found for ${apex}`,
+            detail: `Add a TXT record at _dmarc.${apex} starting with v=DMARC1 to tell inboxes what to do with spoofed mail.`,
+          },
+          page.finalUrl,
+        );
+      }
+    }
+  }
+
+  /* ---- domain registration expiry -------------------------------------- */
+
+  if (!isIpLiteral(hostname)) {
+    const expiry = await fetchDomainExpiry(ctx, apex);
+    if (!expiry) {
+      ctx.notChecked.push("Domain registration expiry (lookup failed)");
+    } else {
+      const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / 86_400_000);
+      if (daysLeft <= 30) {
+        add(
+          {
+            severity: daysLeft <= 0 ? "high" : "medium",
+            confidence: "high",
+            category: "config",
+            ruleId: "domain.expiring",
+            message:
+              daysLeft <= 0
+                ? "Domain registration has expired"
+                : `Domain registration expires in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`,
+            detail: "Renew the domain before it lapses so visitors do not lose access.",
+          },
+          page.finalUrl,
+        );
+      }
+      ctx.checked.push("Domain registration expiry");
+    }
   }
 
   /* ---- HTTPS redirect -------------------------------------------------- */
@@ -811,7 +1471,9 @@ export async function runPassiveScan(
 
   const levelLabel =
     level === "none" && unverifiedBackend
-      ? `${LEVEL_LABELS.none}. Database rules not verified.`
+      ? supabaseDeep
+        ? `${LEVEL_LABELS.none}. Public table access checked.`
+        : `${LEVEL_LABELS.none}. Database rules not verified.`
       : LEVEL_LABELS[level];
 
   const keyChecksRan = bundleFailures === 0;
@@ -819,6 +1481,20 @@ export async function runPassiveScan(
     level === "none" && keyChecksRan && !unverifiedBackend
       ? { text: `No exposed secrets found in passive scan - ${formatDate(now)}` }
       : null;
+
+  const { score, grade } = scoreFindings(findings);
+  const verdict =
+    summary.critical > 0
+      ? "Fix critical issues first"
+      : summary.high > 0
+        ? "Fix high issues before launch"
+        : needsReview || coverageIncomplete
+          ? "Review recommended"
+          : score < 90
+            ? "Review recommended"
+            : unverifiedBackend
+              ? "Connect to check database rules"
+              : "Ready to launch";
 
   return {
     ok: true,
@@ -832,6 +1508,10 @@ export async function runPassiveScan(
     notChecked: ctx.notChecked,
     endpoints: [...endpoints],
     badge,
+    score,
+    grade,
+    verdict,
+    visibility,
     requestsMade: ctx.used,
     scannedAt: now.toISOString(),
   };

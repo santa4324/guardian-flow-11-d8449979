@@ -23,7 +23,7 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
-const UPDATED = "November 17, 2026";
+const UPDATED = "January 1, 2027";
 
 function PrivacyPage() {
   return (
@@ -31,7 +31,8 @@ function PrivacyPage() {
       <p>
         StackShield (&quot;StackShield,&quot; &quot;we,&quot; &quot;us,&quot; or &quot;our&quot;) is
         a security scanning and remediation service for Supabase, GitHub, and Vercel projects. It is
-        operated by Santa Singh Sehra, an individual operator based in Kenya. This Privacy Policy
+        operated by Santa Singh Sehra, an individual operator based in Nairobi, Kenya. StackShield
+        has no company registration number and is not registered for VAT. This Privacy Policy
         explains what personal information we collect, why we collect it, who we share it with, how
         long we keep it, and what you can ask us to do with it.
       </p>
@@ -152,9 +153,10 @@ function PrivacyPage() {
       <h2 id="who-we-are">1. Who we are, and our role</h2>
       <p>
         The Service is operated by <strong>Santa Singh Sehra</strong>, an individual operator based
-        in Kenya, trading as StackShield (&quot;StackShield,&quot; &quot;we,&quot; &quot;us,&quot;
-        &quot;our&quot;). StackShield is currently offered as a limited beta. This policy describes
-        the beta Service and will be updated as the product changes.
+        at 5th Parklands, Parklands, Nairobi, Kenya, trading as StackShield (&quot;StackShield,&quot;
+        &quot;we,&quot; &quot;us,&quot; &quot;our&quot;). StackShield has no company registration number
+        and is not registered for VAT. StackShield is currently offered as a limited beta. This
+        policy describes the beta Service and will be updated as the product changes.
       </p>
       <p>
         <strong>We wear two hats, and it matters which one applies.</strong>
@@ -938,7 +940,10 @@ function PrivacyPage() {
         <strong>Rights you can ask us to exercise.</strong> Wherever you live, you can ask us to:
       </p>
       <ul>
-        <li>Confirm whether we hold personal information about you and give you a copy.</li>
+        <li>
+          Access your information (the &quot;right to access&quot;): confirm whether we hold personal
+          information about you and give you a copy.
+        </li>
         <li>Tell you the categories, sources, purposes, and recipients involved.</li>
         <li>Correct information that is inaccurate or incomplete.</li>
         <li>Delete information we no longer have a lawful reason to keep.</li>
@@ -964,6 +969,15 @@ function PrivacyPage() {
         authority, the UK Information Commissioner&apos;s Office, or — if you are in Kenya — the
         Office of the Data Protection Commissioner. We would appreciate the chance to resolve your
         concern first.
+      </p>
+      <h3 id="complaints">How to complain to us</h3>
+      <p>
+        If you have a concern about how we handle your personal information, email{" "}
+        <a href="mailto:contact@stackshield.org">contact@stackshield.org</a> with the subject line
+        &quot;Privacy complaint&quot;. We will acknowledge your complaint within 30 days and respond
+        without undue delay. If you are not happy with our response, you can then complain to your
+        local supervisory authority, the UK Information Commissioner&apos;s Office, or — if you are in
+        Kenya — the Office of the Data Protection Commissioner.
       </p>
 
       <h2 id="us-rights">15. U.S. state privacy rights notice</h2>
@@ -1275,7 +1289,8 @@ function PrivacyPage() {
           <a href="mailto:contact@stackshield.org">contact@stackshield.org</a>
         </li>
         <li>
-          <strong>Operator:</strong> Santa Singh Sehra, trading as StackShield, Kenya
+          <strong>Operator:</strong> Santa Singh Sehra, trading as StackShield, 5th Parklands,
+          Parklands, Nairobi, Kenya. No company registration number; not VAT-registered.
         </li>
         <li>
           <strong>Subject line for requests:</strong> &quot;Privacy request&quot; or &quot;Security

@@ -13,10 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccessibilityRouteImport } from './routes/accessibility'
+import { Route as BoltSecurityScanRouteImport } from './routes/bolt-security-scan'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CookiesRouteImport } from './routes/cookies'
+import { Route as CursorSecurityScanRouteImport } from './routes/cursor-security-scan'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LovableSecurityScanRouteImport } from './routes/lovable-security-scan'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReceiptGalleryRouteImport } from './routes/receipt-gallery'
@@ -24,7 +27,9 @@ import { Route as RefundRouteImport } from './routes/refund'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScanInstantRouteImport } from './routes/scan-instant'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SupabaseRlsCheckerRouteImport } from './routes/supabase-rls-checker'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as V0SecurityScanRouteImport } from './routes/v0-security-scan'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
@@ -63,6 +68,11 @@ const AccessibilityRoute = AccessibilityRouteImport.update({
   path: '/accessibility',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoltSecurityScanRoute = BoltSecurityScanRouteImport.update({
+  id: '/bolt-security-scan',
+  path: '/bolt-security-scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -73,6 +83,11 @@ const CookiesRoute = CookiesRouteImport.update({
   path: '/cookies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CursorSecurityScanRoute = CursorSecurityScanRouteImport.update({
+  id: '/cursor-security-scan',
+  path: '/cursor-security-scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -81,6 +96,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LovableSecurityScanRoute = LovableSecurityScanRouteImport.update({
+  id: '/lovable-security-scan',
+  path: '/lovable-security-scan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PricingRoute = PricingRouteImport.update({
@@ -118,9 +138,19 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupabaseRlsCheckerRoute = SupabaseRlsCheckerRouteImport.update({
+  id: '/supabase-rls-checker',
+  path: '/supabase-rls-checker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V0SecurityScanRoute = V0SecurityScanRouteImport.update({
+  id: '/v0-security-scan',
+  path: '/v0-security-scan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
@@ -223,10 +253,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/accessibility': typeof AccessibilityRoute
+  '/bolt-security-scan': typeof BoltSecurityScanRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
+  '/cursor-security-scan': typeof CursorSecurityScanRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/lovable-security-scan': typeof LovableSecurityScanRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/receipt-gallery': typeof ReceiptGalleryRoute
@@ -234,7 +267,9 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
+  '/supabase-rls-checker': typeof SupabaseRlsCheckerRoute
   '/terms': typeof TermsRoute
+  '/v0-security-scan': typeof V0SecurityScanRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
@@ -258,10 +293,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/accessibility': typeof AccessibilityRoute
+  '/bolt-security-scan': typeof BoltSecurityScanRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
+  '/cursor-security-scan': typeof CursorSecurityScanRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/lovable-security-scan': typeof LovableSecurityScanRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/receipt-gallery': typeof ReceiptGalleryRoute
@@ -269,7 +307,9 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
+  '/supabase-rls-checker': typeof SupabaseRlsCheckerRoute
   '/terms': typeof TermsRoute
+  '/v0-security-scan': typeof V0SecurityScanRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/chat': typeof AuthenticatedChatRoute
   '/scan': typeof AuthenticatedScanRoute
@@ -295,10 +335,13 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/accessibility': typeof AccessibilityRoute
+  '/bolt-security-scan': typeof BoltSecurityScanRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
+  '/cursor-security-scan': typeof CursorSecurityScanRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/lovable-security-scan': typeof LovableSecurityScanRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/receipt-gallery': typeof ReceiptGalleryRoute
@@ -306,7 +349,9 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/scan-instant': typeof ScanInstantRoute
   '/signup': typeof SignupRoute
+  '/supabase-rls-checker': typeof SupabaseRlsCheckerRoute
   '/terms': typeof TermsRoute
+  '/v0-security-scan': typeof V0SecurityScanRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/scan': typeof AuthenticatedScanRoute
@@ -332,10 +377,13 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/accessibility'
+    | '/bolt-security-scan'
     | '/contact'
     | '/cookies'
+    | '/cursor-security-scan'
     | '/forgot-password'
     | '/login'
+    | '/lovable-security-scan'
     | '/pricing'
     | '/privacy'
     | '/receipt-gallery'
@@ -343,7 +391,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/scan-instant'
     | '/signup'
+    | '/supabase-rls-checker'
     | '/terms'
+    | '/v0-security-scan'
     | '/billing'
     | '/chat'
     | '/scan'
@@ -367,10 +417,13 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/accessibility'
+    | '/bolt-security-scan'
     | '/contact'
     | '/cookies'
+    | '/cursor-security-scan'
     | '/forgot-password'
     | '/login'
+    | '/lovable-security-scan'
     | '/pricing'
     | '/privacy'
     | '/receipt-gallery'
@@ -378,7 +431,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/scan-instant'
     | '/signup'
+    | '/supabase-rls-checker'
     | '/terms'
+    | '/v0-security-scan'
     | '/billing'
     | '/chat'
     | '/scan'
@@ -403,10 +458,13 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/about'
     | '/accessibility'
+    | '/bolt-security-scan'
     | '/contact'
     | '/cookies'
+    | '/cursor-security-scan'
     | '/forgot-password'
     | '/login'
+    | '/lovable-security-scan'
     | '/pricing'
     | '/privacy'
     | '/receipt-gallery'
@@ -414,7 +472,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/scan-instant'
     | '/signup'
+    | '/supabase-rls-checker'
     | '/terms'
+    | '/v0-security-scan'
     | '/_authenticated/billing'
     | '/_authenticated/chat'
     | '/_authenticated/scan'
@@ -440,10 +500,13 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
   AccessibilityRoute: typeof AccessibilityRoute
+  BoltSecurityScanRoute: typeof BoltSecurityScanRoute
   ContactRoute: typeof ContactRoute
   CookiesRoute: typeof CookiesRoute
+  CursorSecurityScanRoute: typeof CursorSecurityScanRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
+  LovableSecurityScanRoute: typeof LovableSecurityScanRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   ReceiptGalleryRoute: typeof ReceiptGalleryRoute
@@ -451,7 +514,9 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ScanInstantRoute: typeof ScanInstantRoute
   SignupRoute: typeof SignupRoute
+  SupabaseRlsCheckerRoute: typeof SupabaseRlsCheckerRoute
   TermsRoute: typeof TermsRoute
+  V0SecurityScanRoute: typeof V0SecurityScanRoute
   ApiMcpRoute: typeof ApiMcpRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
@@ -495,6 +560,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccessibilityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bolt-security-scan': {
+      id: '/bolt-security-scan'
+      path: '/bolt-security-scan'
+      fullPath: '/bolt-security-scan'
+      preLoaderRoute: typeof BoltSecurityScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -509,6 +581,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CookiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cursor-security-scan': {
+      id: '/cursor-security-scan'
+      path: '/cursor-security-scan'
+      fullPath: '/cursor-security-scan'
+      preLoaderRoute: typeof CursorSecurityScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
@@ -521,6 +600,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable-security-scan': {
+      id: '/lovable-security-scan'
+      path: '/lovable-security-scan'
+      fullPath: '/lovable-security-scan'
+      preLoaderRoute: typeof LovableSecurityScanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pricing': {
@@ -572,11 +658,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/supabase-rls-checker': {
+      id: '/supabase-rls-checker'
+      path: '/supabase-rls-checker'
+      fullPath: '/supabase-rls-checker'
+      preLoaderRoute: typeof SupabaseRlsCheckerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v0-security-scan': {
+      id: '/v0-security-scan'
+      path: '/v0-security-scan'
+      fullPath: '/v0-security-scan'
+      preLoaderRoute: typeof V0SecurityScanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/billing': {
@@ -736,10 +836,13 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   AccessibilityRoute: AccessibilityRoute,
+  BoltSecurityScanRoute: BoltSecurityScanRoute,
   ContactRoute: ContactRoute,
   CookiesRoute: CookiesRoute,
+  CursorSecurityScanRoute: CursorSecurityScanRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
+  LovableSecurityScanRoute: LovableSecurityScanRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   ReceiptGalleryRoute: ReceiptGalleryRoute,
@@ -747,7 +850,9 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ScanInstantRoute: ScanInstantRoute,
   SignupRoute: SignupRoute,
+  SupabaseRlsCheckerRoute: SupabaseRlsCheckerRoute,
   TermsRoute: TermsRoute,
+  V0SecurityScanRoute: V0SecurityScanRoute,
   ApiMcpRoute: ApiMcpRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   GuidesIndexRoute: GuidesIndexRoute,

@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { instantScan } from "@/lib/instant-scan.functions";
 import type { PassiveScanResult } from "@/lib/passive-scan";
+import { fixStepsFor } from "@/lib/fix-steps";
 import { StackShieldFooter } from "@/components/sentinel/Footer";
 import {
   ShieldCheck,
@@ -11,14 +12,19 @@ import {
   AlertTriangle,
   XCircle,
   CheckCircle2,
-  ExternalLink,
   Zap,
   Globe,
-  Lock,
   Eye,
+  Wrench,
+  ChevronDown,
+  Bot,
+  Plug,
 } from "lucide-react";
 
 export const Route = createFileRoute("/scan-instant")({
+  validateSearch: (search: Record<string, unknown>): { url?: string } => ({
+    url: typeof search.url === "string" && search.url.trim() ? search.url : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Free Instant Security Scan — Check Any URL in Seconds | StackShield" },
@@ -85,42 +91,70 @@ export const Route = createFileRoute("/scan-instant")({
 const instantScanFaqItems = [
   {
     q: "What does the free instant security scan check?",
-    a: "The scan fetches public files from the URL you enter and checks for leaked API keys and secrets, missing security headers, exposed environment files, and common web misconfigurations. It does not guess or exploit anything.",
+    a: "The scan reads up to six public pages, every script they load, source maps, common hidden files such as /.env and /.git, security headers, cookies, CORS, email DNS records, domain expiry, and the checks Google and AI crawlers see. It also counts publicly readable Supabase tables, read-only. It does not guess or exploit anything.",
   },
   {
     q: "Do I need an account to run the instant scan?",
-    a: "No. The instant scan runs with no login, limited to 5 scans per minute. A free account unlocks full owner-verified scans of Supabase, GitHub, and Vercel.",
+    a: "No. The instant scan runs with no login, limited to 5 scans per minute. A free account unlocks full owner-verified scans of Supabase, GitHub, and Vercel, with fixes you approve before anything changes.",
   },
   {
-    q: "Why can the free scan not see my database or server code?",
-    a: "The free scan only reads public files. Database access rules (RLS), login logic, and server-side code need owner permission, so StackShield asks you to verify ownership with a free account before checking them.",
+    q: "Does the free scan read my database?",
+    a: "Only for Supabase apps, and only a count. The scan finds your public project URL and publishable key in your page files, then asks Supabase which tables exist and how many rows an anonymous visitor could see, with zero rows downloaded. It does not show table names unless you connect your project.",
   },
   {
     q: "Is it safe to enter my URL?",
-    a: "Yes. StackShield reads public files over HTTP only. It never requests endpoints or services listed in your public files, and it does not store scan results for unauthenticated visitors.",
+    a: "Yes. StackShield only reads public files over HTTP and sends read-only requests. It never changed anything on your site and does not store scan results for unauthenticated visitors.",
   },
   {
     q: "What should I fix first after the scan?",
-    a: "Fix critical and high findings first: rotate any leaked key immediately, then add missing security headers. Read the StackShield guides for step-by-step fixes, or create a free account to scan your full stack.",
+    a: "Fix critical and high findings first: rotate any leaked key immediately, then turn on RLS for open tables and add missing security headers. Each finding shows short fix steps, or create a free account to apply the fixes from StackShield.",
   },
 ];
 
 type ScanResult = PassiveScanResult;
 
+function normalizeUrl(value: string): string {
+  const v = value.trim();
+  if (!v) return "";
+  return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+}
+
+function scoreColor(grade: string): string {
+  switch (grade) {
+    case "A":
+      return "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30";
+    case "B":
+      return "bg-teal-500/15 text-teal-300 ring-1 ring-teal-500/30";
+    case "C":
+      return "bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30";
+    case "D":
+      return "bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30";
+    case "F":
+      return "bg-red-500/15 text-red-400 ring-1 ring-red-500/30";
+    default:
+      return "bg-slate-500/15 text-slate-300 ring-1 ring-slate-500/30";
+  }
+}
+
 function InstantScanPage() {
-  const [url, setUrl] = useState("");
+  const search = Route.useSearch();
+  const initialUrl = typeof search.url === "string" ? normalizeUrl(search.url) : "";
+  const [url, setUrl] = useState(initialUrl);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const scan = useServerFn(instantScan);
+  const autoRan = useRef(false);
 
-  const handleScan = async () => {
-    if (!url.trim()) return;
+  const runScan = async (raw?: string) => {
+    const target = normalizeUrl(raw ?? url);
+    if (!target) return;
+    setUrl(target);
     setLoading(true);
     setError(null);
     setResult(null);
     try {
-      const r = await scan({ data: { url: url.trim() } });
+      const r = await scan({ data: { url: target } });
       if (r.ok) {
         setResult(r);
       } else {
@@ -131,6 +165,13 @@ function InstantScanPage() {
     }
     setLoading(false);
   };
+
+  useEffect(() => {
+    if (autoRan.current) return;
+    autoRan.current = true;
+    if (initialUrl) void runScan(initialUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const severityColor = (s: string) => {
     switch (s) {
@@ -194,8 +235,8 @@ function InstantScanPage() {
             Instant Security Scan
           </h1>
           <p className="max-w-lg text-sm text-muted-foreground">
-            Paste any URL and we'll check for leaked secrets, missing security headers, and common
-            misconfigurations — instantly.
+            Paste any URL. We read the public pages, scripts, hidden files, headers, DNS records and
+            Supabase table access — read-only, no signup.
           </p>
 
           {/* Input */}
@@ -205,14 +246,14 @@ function InstantScanPage() {
               <input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleScan()}
+                onKeyDown={(e) => e.key === "Enter" && runScan()}
                 placeholder="https://example.com"
                 className="w-full rounded-lg border border-border/60 bg-surface/40 pl-9 pr-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
                 disabled={loading}
               />
             </div>
             <button
-              onClick={handleScan}
+              onClick={() => runScan()}
               disabled={loading || !url.trim()}
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-all hover:translate-y-[-1px] disabled:opacity-50"
             >
@@ -250,7 +291,7 @@ function InstantScanPage() {
                 to="/signup"
                 className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
               >
-                <Zap className="h-3 w-3" /> Verify ownership
+                <Zap className="h-3 w-3" /> Create free account
               </Link>
             </div>
           </div>
@@ -259,24 +300,70 @@ function InstantScanPage() {
         {/* Results */}
         {result && result.level !== "notPerformed" && (
           <div className="mt-10 w-full max-w-3xl space-y-6">
-            {/* Coverage-aware result */}
-            <div className="rounded-2xl border border-border/60 bg-surface/40 p-6">
-              <div className="min-w-0">
-                <p className={`text-sm font-semibold ${levelColor(result.level)}`}>
-                  {result.levelLabel}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">{result.summaryLine}</p>
-                <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
-                  {result.url}
-                </p>
-                {result.badge && (
-                  <p className="mt-3 inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-400 ring-1 ring-emerald-500/30">
-                    {result.badge.text}
-                  </p>
-                )}
+            {/* CTA */}
+            <div className="rounded-2xl border border-border/60 bg-surface/40 p-6 text-center">
+              <Plug className="mx-auto h-6 w-6 text-primary" />
+              <p className="mt-2 text-sm font-medium">Want StackShield to fix these for you?</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Connect Supabase, GitHub or Vercel. StackShield prepares each fix and applies it only
+                after you approve.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/signup"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                >
+                  <Zap className="h-3 w-3" /> Connect your project
+                </Link>
+                <Link
+                  to="/pricing"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-4 py-2 text-xs font-semibold text-foreground hover:bg-white/5"
+                >
+                  See pricing
+                </Link>
               </div>
+            </div>
+
+            {/* Score, grade and verdict */}
+            <div className="rounded-2xl border border-border/60 bg-surface/40 p-6">
+              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-4">
+                  <div
+                    className={`flex size-20 shrink-0 flex-col items-center justify-center rounded-2xl ${scoreColor(result.grade)}`}
+                  >
+                    <span className="text-3xl font-semibold leading-none">{result.score}</span>
+                    <span className="mt-1 text-[10px] text-muted-foreground">out of 100</span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex rounded-lg px-2 py-0.5 text-sm font-bold ${scoreColor(result.grade)}`}
+                      >
+                        Grade {result.grade}
+                      </span>
+                      <p className={`text-sm font-semibold ${levelColor(result.level)}`}>
+                        {result.verdict}
+                      </p>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{result.levelLabel}</p>
+                    <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
+                      {result.url}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-border/60">
+                    {result.summaryLine}
+                  </span>
+                </div>
+              </div>
+              {result.badge && (
+                <p className="mt-4 inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-400 ring-1 ring-emerald-500/30">
+                  {result.badge.text}
+                </p>
+              )}
               <div className="flex-1">
-                <div className="mt-3 flex flex-wrap gap-3">
+                <div className="mt-4 flex flex-wrap gap-3">
                   {result.summary.critical > 0 && (
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${severityColor("critical")}`}
@@ -360,10 +447,79 @@ function InstantScanPage() {
                             {f.fileUrl}
                           </p>
                         )}
+                        <details className="group mt-2">
+                          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-primary hover:underline">
+                            <Wrench className="h-3 w-3" /> How to fix
+                            <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
+                          </summary>
+                          <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
+                            {fixStepsFor(f).map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ol>
+                        </details>
                       </div>
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Search and AI visibility */}
+            {result.visibility && (
+              <div className="rounded-2xl border border-border/60 bg-surface/40">
+                <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3">
+                  <Bot className="h-4 w-4 text-muted-foreground" />
+                  <p className="text-sm font-medium">Search and AI visibility</p>
+                </div>
+                <dl className="grid gap-x-6 gap-y-3 px-5 py-4 text-xs sm:grid-cols-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-muted-foreground">robots.txt</dt>
+                    <dd className={result.visibility.robotsTxt ? "text-emerald-400" : "text-amber-400"}>
+                      {result.visibility.robotsTxt ? "Found" : "Not found"}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-muted-foreground">sitemap.xml</dt>
+                    <dd className={result.visibility.sitemap ? "text-emerald-400" : "text-amber-400"}>
+                      {result.visibility.sitemap ? "Found" : "Not found"}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-muted-foreground">Page title</dt>
+                    <dd className={result.visibility.title ? "text-emerald-400" : "text-amber-400"}>
+                      {result.visibility.title ? "Found" : "Missing"}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-muted-foreground">Meta description</dt>
+                    <dd className={result.visibility.description ? "text-emerald-400" : "text-amber-400"}>
+                      {result.visibility.description ? "Found" : "Missing"}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-muted-foreground">Search indexing</dt>
+                    <dd className={result.visibility.noindex ? "text-red-400" : "text-emerald-400"}>
+                      {result.visibility.noindex ? "Blocked with noindex" : "Allowed"}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-muted-foreground">AI crawlers in robots.txt</dt>
+                    <dd
+                      className={result.visibility.robotsBlocksAi.length ? "text-right text-amber-400" : "text-right text-emerald-400"}
+                    >
+                      {result.visibility.robotsBlocksAi.length
+                        ? result.visibility.robotsBlocksAi.join(", ")
+                        : "None blocked"}
+                    </dd>
+                  </div>
+                </dl>
+                {result.visibility.robotsBlocksAi.length > 0 && (
+                  <p className="px-5 pb-4 text-[11px] text-muted-foreground">
+                    Your robots.txt blocks these crawlers. If you host on Cloudflare, turn off the
+                    managed robots.txt under AI Crawl Control to allow them.
+                  </p>
+                )}
               </div>
             )}
 
@@ -425,23 +581,6 @@ function InstantScanPage() {
               </div>
             )}
 
-            {/* CTA */}
-            {/* TODO(domain-verification): wire the ownership verification flow before offering deep scans. */}
-            <div className="rounded-2xl border border-border/60 bg-surface/40 p-6 text-center">
-              <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
-              <p className="mt-2 text-sm font-medium">
-                Verify you own this site to check what a passive scan cannot see.
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Database access rules, login logic, and server-side code need owner permission.
-              </p>
-              <Link
-                to="/signup"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-              >
-                <Zap className="h-3 w-3" /> Verify ownership
-              </Link>
-            </div>
           </div>
         )}
 
@@ -453,10 +592,14 @@ function InstantScanPage() {
             reports what an attacker would find before launch.
           </p>
           <ul className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-            <li>Leaked API keys and secrets in public files</li>
-            <li>Missing security headers (CSP, HSTS, X-Frame-Options)</li>
-            <li>Exposed environment files and source maps</li>
-            <li>Cookie and HTTPS misconfigurations</li>
+            <li>Leaked API keys and secrets in public files and scripts</li>
+            <li>Up to 6 pages, all scripts, and full source maps</li>
+            <li>Hidden files: /.env, /.git, API docs, database backups</li>
+            <li>Missing security headers, cookie flags, CORS and HTTPS</li>
+            <li>Read-only count of Supabase tables open to anonymous readers</li>
+            <li>Email DNS records (SPF, DMARC) and domain expiry</li>
+            <li>Search and AI visibility: robots.txt, sitemap, noindex, title</li>
+            <li>Each finding comes with short fix steps and a score out of 100</li>
           </ul>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
             Need the full check? A free account scans Supabase, GitHub, and Vercel for broken RLS,

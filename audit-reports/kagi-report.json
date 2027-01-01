@@ -1,0 +1,1966 @@
+{
+  "tool": {
+    "name": "kagicyber",
+    "version": "1.1.2",
+    "rules": "2026.12.2"
+  },
+  "target": {
+    "input": "stackshield.org",
+    "url": "https://stackshield.org/",
+    "finalUrl": "https://stackshield.org/",
+    "host": "stackshield.org",
+    "status": 200
+  },
+  "startedAt": "2027-01-01T09:46:48.665Z",
+  "durationMs": 6115,
+  "requests": 52,
+  "profile": "balanced",
+  "repo": null,
+  "siteTypes": [
+    "saas"
+  ],
+  "siteTypeSignals": {
+    "saas": [
+      "pricing link /pricing",
+      "monthly prices"
+    ]
+  },
+  "tech": [
+    {
+      "name": "React",
+      "category": "JS library",
+      "version": null,
+      "evidence": "first-party JavaScript"
+    },
+    {
+      "name": "Cloudflare",
+      "category": "CDN",
+      "version": null,
+      "evidence": "header cf-ray: a7309957ae6cef2a-JNB"
+    }
+  ],
+  "stack": "React, Cloudflare",
+  "jurisdictions": {
+    "list": [],
+    "hints": [],
+    "eu": false,
+    "global": true,
+    "note": "No clear country signals: audited against the EU/GDPR baseline only; no national law applied. Add --include (for example --include US,GB) to check national rules."
+  },
+  "penaltyJurisdiction": "EU",
+  "scores": {
+    "compliance": 85,
+    "complianceCoverage": 82,
+    "complianceCore": 86,
+    "security": 94,
+    "grade": "A",
+    "seo": 92,
+    "seoCoverage": 100,
+    "risk": "low"
+  },
+  "compliance": {
+    "checks": [
+      {
+        "id": "C-01",
+        "key": "operator-identity",
+        "title": "Operator identity: geographic address, e-mail, registration/VAT number",
+        "weight": 3,
+        "status": "fail",
+        "evidence": "Found: e-mail. Missing: a geographic address, a registration or VAT number (required where the business is registered or VAT-registered).",
+        "basis": "Directive 2000/31/EC art. 5(1)(a)-(c), and (d) and (g) where applicable; Directive (EU) 2017/1132 art. 26 (company websites); national law (e.g. § 5 DDG, art. 5 ust. 2 UŚUDE)",
+        "fix": "Publish the full business name as registered, a street address and an e-mail address, plus the register and VAT numbers if the business has them, in the footer or on a legal-notice page.",
+        "maxPenalty": "Set nationally (Directive 2000/31/EC art. 20), e.g. Germany up to EUR 50,000 (§ 33 DDG), France up to EUR 375,000 for legal entities (LCEN art. 1-2)",
+        "fingerprint": "2eda40648dfa5c96"
+      },
+      {
+        "id": "C-02",
+        "key": "privacy-linked",
+        "title": "Privacy policy linked from the homepage",
+        "weight": 3,
+        "status": "pass",
+        "evidence": "Link \"Privacy\" to https://stackshield.org/privacy",
+        "basis": "GDPR art. 12(1), 13; Article 29 WP Guidelines on transparency (WP260 rev.01) para. 11 (a link on every page)",
+        "fix": "",
+        "maxPenalty": "GDPR art. 83(5)(b) (art. 12-14): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "b17c875b5a109095"
+      },
+      {
+        "id": "C-03",
+        "key": "privacy-readable",
+        "title": "Privacy policy loads and is readable",
+        "weight": 3,
+        "status": "pass",
+        "evidence": "42,189 characters, HTTP 200, clean encoding.",
+        "basis": "GDPR art. 12(1)",
+        "fix": "",
+        "maxPenalty": "GDPR art. 83(5)(b) (art. 12-14): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "90bc16ec7ae1de49"
+      },
+      {
+        "id": "C-04",
+        "key": "privacy-content",
+        "title": "Privacy policy covers the core GDPR art. 13 information",
+        "weight": 3,
+        "status": "pass",
+        "evidence": "7/7 elements found (source: page HTML).",
+        "basis": "GDPR art. 13(1)(a)-(f), 13(2)(a)-(f)",
+        "fix": "Name the controller with address, each purpose with its legal basis (and the legitimate interest where used), recipients (incl. hosting, form and analytics providers), transfers outside the EEA with the safeguard, retention, all rights and the right to complain to the supervisory authority.",
+        "maxPenalty": "GDPR art. 83(5)(b) (art. 12-14): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "6dc567b4124e1a4a"
+      },
+      {
+        "id": "C-05",
+        "key": "form-notice",
+        "title": "Forms explain how data is used (notice at collection)",
+        "weight": 2,
+        "status": "na",
+        "evidence": "No data-collection forms found.",
+        "basis": "GDPR art. 13",
+        "fix": "",
+        "maxPenalty": "GDPR art. 83(5)(b) (art. 12-14): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "c19b606c6722e95e"
+      },
+      {
+        "id": "C-06",
+        "key": "consent-mechanism",
+        "title": "Cookie consent with a reject option on the first layer",
+        "weight": 3,
+        "status": "na",
+        "evidence": "No non-essential trackers or embeds detected in the page or its scripts.",
+        "basis": "ePrivacy Directive art. 5(3), 2(f); GDPR art. 4(11), 7; reject option on the first layer: regulator guidance (EDPB Cookie Banner Taskforce report, 18 Jan 2023)",
+        "fix": "",
+        "maxPenalty": "Set nationally under the ePrivacy Directive (art. 15a); no EU-wide cap. Where tracking means processing personal data without a legal basis, GDPR art. 83(5) applies: administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "539b31051426059b"
+      },
+      {
+        "id": "C-07",
+        "key": "trackers-before-consent",
+        "title": "No trackers load before consent",
+        "weight": 3,
+        "status": "manual",
+        "evidence": "No trackers in the page, but 41 referenced script(s) were not downloaded, so trackers injected by JavaScript cannot be ruled out. Run with --browser.",
+        "basis": "ePrivacy Directive art. 5(3); CJEU C-673/17 Planet49",
+        "fix": "",
+        "maxPenalty": "Set nationally under the ePrivacy Directive (art. 15a); no EU-wide cap. Where tracking means processing personal data without a legal basis, GDPR art. 83(5) applies: administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "aa1c077bc1b7437d"
+      },
+      {
+        "id": "C-08",
+        "key": "tracking-cookies-first-response",
+        "title": "No tracking cookies set before consent",
+        "weight": 3,
+        "status": "pass",
+        "evidence": "0 cookie(s) in the HTTP response, none used for tracking (cookies set by JavaScript need --browser).",
+        "basis": "ePrivacy Directive art. 5(3)",
+        "fix": "",
+        "maxPenalty": "Set nationally under the ePrivacy Directive (art. 15a); no EU-wide cap. Where tracking means processing personal data without a legal basis, GDPR art. 83(5) applies: administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "1809e3517b1d3106"
+      },
+      {
+        "id": "C-09",
+        "key": "cookie-info",
+        "title": "Cookie information is available and accurate",
+        "weight": 1,
+        "status": "na",
+        "evidence": "No cookies or trackers detected.",
+        "basis": "ePrivacy Directive art. 5(3)",
+        "fix": "",
+        "maxPenalty": "Set nationally under the ePrivacy Directive (art. 15a); no EU-wide cap. Where tracking means processing personal data without a legal basis, GDPR art. 83(5) applies: administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "fb2a59f28ac37f84"
+      },
+      {
+        "id": "C-10",
+        "key": "embeds-before-consent",
+        "title": "Third-party embeds wait for consent",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "No eager third-party embeds.",
+        "basis": "GDPR art. 6(1); ePrivacy Directive art. 5(3); CJEU C-40/17 Fashion ID",
+        "fix": "",
+        "maxPenalty": "GDPR art. 83(5)(a) and (c) (art. 6, 44-49): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+        "fingerprint": "80778d18ca4c5381"
+      },
+      {
+        "id": "C-11",
+        "key": "terms-linked",
+        "title": "Terms of service published",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "Terms link found (https://stackshield.org/terms).",
+        "basis": "Directive 2000/31/EC art. 10(1), 10(3) (contracts concluded online); Directive 2011/83/EU art. 6(1), 8 (B2C distance contracts)",
+        "fix": "",
+        "maxPenalty": "Set nationally. For widespread infringements handled in a coordinated CPC action (Regulation (EU) 2017/2394 art. 21), national law must set a MAXIMUM fine of at least 4% of annual turnover in the member states concerned, or at least EUR 2M where turnover is unknown (UCPD art. 13(3)-(4), CRD art. 24(3)-(4), from 28 May 2022)",
+        "fingerprint": "414e656fb42e8707"
+      },
+      {
+        "id": "C-12",
+        "key": "reviews",
+        "title": "Reviews and testimonials: genuine and verification stated",
+        "weight": 2,
+        "status": "na",
+        "evidence": "No reviews or testimonials found.",
+        "basis": "Directive 2005/29/EC art. 7(6) and Annex I points 23b-23c (Omnibus)",
+        "fix": "",
+        "maxPenalty": "Set nationally. For widespread infringements handled in a coordinated CPC action (Regulation (EU) 2017/2394 art. 21), national law must set a MAXIMUM fine of at least 4% of annual turnover in the member states concerned, or at least EUR 2M where turnover is unknown (UCPD art. 13(3)-(4), CRD art. 24(3)-(4), from 28 May 2022)",
+        "fingerprint": "4e63dba9da5d33f9"
+      },
+      {
+        "id": "C-13",
+        "key": "ai-disclosure",
+        "title": "AI chatbot tells users they are talking to AI",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "AI disclosure wording found.",
+        "basis": "Regulation (EU) 2024/1689 (AI Act) art. 50(1), 50(5), applies from 2 Aug 2026; the duty is on the provider of the AI system, so a site using a vendor's chat should check that the vendor shows it",
+        "fix": "",
+        "maxPenalty": "AI Act art. 99(4)(g): administrative fine up to EUR 15M or 3% of worldwide annual turnover, whichever is higher; for SMEs and start-ups whichever is lower (art. 99(6))",
+        "fingerprint": "cc3baf6133d3fa3a"
+      },
+      {
+        "id": "C-14",
+        "key": "a11y-basics",
+        "title": "Accessibility basics",
+        "weight": 0,
+        "status": "pass",
+        "evidence": "lang set, images have alt text, fields labelled, zoom allowed.",
+        "basis": "Good practice, not a legal requirement for this site: WCAG 2.1 AA. A legal duty applies to consumer e-commerce and other EAA services (Directive (EU) 2019/882) and to the public sector (Directive (EU) 2016/2102)",
+        "fix": "",
+        "maxPenalty": null,
+        "fingerprint": "b27a2cc1acc79867"
+      }
+    ],
+    "sets": [
+      {
+        "code": "EU",
+        "name": "European Union (extended checklist)",
+        "kind": "eu",
+        "results": [
+          {
+            "id": "EU-A1a",
+            "set": "EU",
+            "title": "Operator name (for companies also the legal form)",
+            "weight": 2,
+            "status": "partial",
+            "evidence": "No operator name with a legal form, and no sole-trader details (owner's name and tax or register number), found.",
+            "basis": "Directive 2000/31/EC art. 5(1)(a) (name); Directive (EU) 2017/1132 art. 26 (legal form of companies)",
+            "fix": "Give the operator's name. Companies: the full legal name including the legal form (e.g. \"Example sp. z o.o.\", \"Example AB\", \"Example d.o.o.\"). Sole traders: the owner's first and last name with the business name; no legal form is needed.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32000L0031",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32017L1132"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "E-Commerce Directive art. 5 (national law): set nationally (Directive 2000/31/EC art. 20), e.g. Germany up to EUR 50,000 (§ 33 DDG), France up to EUR 375,000 for legal entities (LCEN art. 1-2)",
+            "fingerprint": "191542e42c16d76e"
+          },
+          {
+            "id": "EU-A1g",
+            "set": "EU",
+            "title": "Supervisory authority named where the activity needs an authorisation",
+            "weight": 1,
+            "status": "na",
+            "evidence": "Not applicable: no trigger found on the site.",
+            "basis": "Directive 2000/31/EC art. 5(1)(e)",
+            "fix": "Where the activity is subject to an authorisation scheme, name the competent supervisory authority.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32000L0031"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "E-Commerce Directive art. 5 (national law): set nationally (Directive 2000/31/EC art. 20), e.g. Germany up to EUR 50,000 (§ 33 DDG), France up to EUR 375,000 for legal entities (LCEN art. 1-2)",
+            "fingerprint": "264421899c225628"
+          },
+          {
+            "id": "EU-A1h",
+            "set": "EU",
+            "title": "Regulated profession: professional body, title and rules",
+            "weight": 1,
+            "status": "na",
+            "evidence": "Not applicable: no trigger found on the site.",
+            "basis": "Directive 2000/31/EC art. 5(1)(f)",
+            "fix": "For a regulated profession, name the professional body or institution, the professional title and the Member State where it was granted, and refer to the applicable professional rules with a way to access them.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32000L0031"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "E-Commerce Directive art. 5 (national law): set nationally (Directive 2000/31/EC art. 20), e.g. Germany up to EUR 50,000 (§ 33 DDG), France up to EUR 375,000 for legal entities (LCEN art. 1-2)",
+            "fingerprint": "28a1ce96e89ed3cf"
+          },
+          {
+            "id": "EU-A2b",
+            "set": "EU",
+            "title": "Privacy notice: recipients and international transfers",
+            "weight": 2,
+            "status": "pass",
+            "evidence": "2/2 elements found (recipients, transfers / safeguards).",
+            "basis": "GDPR art. 13(1)(e); art. 13(1)(f) where applicable",
+            "fix": "List recipients (incl. processors such as hosting, analytics, form tools). Where data goes outside the EEA (e.g. Google, Meta, US form tools), explain the transfer and the safeguard used.",
+            "verify": true,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"
+            ],
+            "maxPenalty": "GDPR art. 83(5): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "601fe8de336641f8"
+          },
+          {
+            "id": "EU-A2e",
+            "set": "EU",
+            "title": "Privacy notice: DPO contact and automated decisions (where applicable)",
+            "weight": 1,
+            "status": "pass",
+            "evidence": "Found (privacy): \"oss other sites or services. Opt out of profiling. We do not use Personal Information for\"",
+            "basis": "GDPR art. 13(1)(b) where a DPO is designated; art. 13(2)(f) only where decisions under art. 22 are made",
+            "fix": "Confirm whether a DPO is designated and whether decisions under art. 22 GDPR are made. If so, give the DPO contact details, and describe the automated decision-making with the logic involved and its consequences.",
+            "verify": true,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"
+            ],
+            "maxPenalty": "GDPR art. 83(5): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "2a0779a30a50391c"
+          },
+          {
+            "id": "EU-A2f",
+            "set": "EU",
+            "title": "Privacy notice in the language of the targeted users",
+            "weight": 2,
+            "status": "pass",
+            "evidence": "privacy page language: en.",
+            "basis": "Regulator guidance: GDPR art. 12(1) as interpreted by the Article 29 Working Party Guidelines on transparency (WP260 rev.01): a translation where the controller targets speakers of that language",
+            "fix": "Provide the privacy notice in the language of the users the site targets. National language laws are checked in the country modules.",
+            "verify": false,
+            "note": null,
+            "kind": "guidance",
+            "source": [
+              "https://ec.europa.eu/newsroom/article29/items/622227"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "GDPR art. 83(5): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "6e38a5ae279b4a4b"
+          },
+          {
+            "id": "EU-A3e",
+            "set": "EU",
+            "title": "Persistent way to change or withdraw cookie consent",
+            "weight": 2,
+            "status": "na",
+            "evidence": "No trackers, embeds or consent manager detected: no cookie consent to withdraw.",
+            "basis": "GDPR art. 7(3)",
+            "fix": "Add a footer link or a floating consent-manager icon that reopens the consent settings.",
+            "verify": true,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"
+            ],
+            "maxPenalty": "ePrivacy Directive art. 5(3) (national law): set nationally (art. 15a); no EU-wide cap. Where tracking means processing personal data without a legal basis, GDPR art. 83(5) applies: administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "deeb8ebb3c3b2658"
+          },
+          {
+            "id": "EU-A3g",
+            "set": "EU",
+            "title": "Cookieless pings (e.g. Google Consent Mode) not sent before consent",
+            "weight": 1,
+            "status": "na",
+            "evidence": "Google Consent Mode not detected.",
+            "basis": "Regulator guidance: Directive 2002/58/EC art. 5(3) as interpreted by EDPB Guidelines 2/2023 v2.0 (7 Oct 2024), paras 47-56",
+            "fix": "Pings sent from the browser before consent in \"cookieless\" mode likely fall under art. 5(3): block the tags until consent or document the exemption relied on.",
+            "verify": false,
+            "note": "Not confirmed whether the EDPB guidelines name Google Consent Mode explicitly.",
+            "kind": "guidance",
+            "source": [
+              "https://edpb.europa.eu/system/files/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "ePrivacy Directive art. 5(3) (national law): set nationally (art. 15a); no EU-wide cap. Where tracking means processing personal data without a legal basis, GDPR art. 83(5) applies: administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "81573232fd1a357f"
+          },
+          {
+            "id": "EU-A4b",
+            "set": "EU",
+            "title": "Marketing consent is separate and not pre-ticked",
+            "weight": 2,
+            "status": "manual",
+            "evidence": "Open each sign-up/contact form: marketing consent must be a separate, unticked checkbox.",
+            "basis": "GDPR art. 4(11), art. 7(2), art. 7(4), recital 32; CJEU C-673/17 Planet49",
+            "fix": "Use a separate, unticked checkbox for marketing.",
+            "verify": true,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://curia.europa.eu/juris/liste.jsf?num=C-673/17"
+            ],
+            "maxPenalty": "GDPR art. 83(5): administrative fine up to EUR 20M or 4% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "84698cf830601a22"
+          },
+          {
+            "id": "EU-A5",
+            "set": "EU",
+            "title": "E-mail marketing: prior consent, sender identified, unsubscribe in every message",
+            "weight": 1,
+            "status": "manual",
+            "evidence": "Subscribe with a test address and check the consent, the sender and the unsubscribe link in the footer.",
+            "basis": "Directive 2002/58/EC art. 13(1), 13(2) (soft opt-in), 13(4); Directive 2000/31/EC art. 6",
+            "fix": "Send marketing e-mail only with prior consent, or to existing customers for similar products under the soft opt-in with an easy opt-out; identify the sender and include an unsubscribe link in every message. Double opt-in is good evidence of consent (GDPR art. 7(1)), not an EU legal requirement.",
+            "verify": false,
+            "note": "Poland: art. 398 of the Electronic Communications Law (art. 10 of the e-services act was repealed), also for B2B lists. Ireland: reg. 13(11)-(12) of S.I. 336/2011.",
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02002L0058-20091219",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32000L0031"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "ePrivacy Directive art. 13 (unsolicited marketing): set nationally (art. 13 and 15a)",
+            "fingerprint": "10a0db2f9240e778"
+          },
+          {
+            "id": "EU-A8a",
+            "set": "EU",
+            "title": "Product search across sellers: main ranking parameters disclosed",
+            "weight": 2,
+            "status": "na",
+            "evidence": "Not applicable: no trigger found on the site.",
+            "basis": "Directive 2005/29/EC art. 7(4a); Directive 2011/83/EU art. 6a(1)(a) (online marketplaces)",
+            "fix": "Where consumers can search for products offered by different traders, explain the main parameters that determine the ranking of results and their relative importance.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20220528",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20220528"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "Consumer law (UCPD, CRD; Omnibus Directive): set nationally. For widespread infringements handled in a coordinated CPC action (Regulation (EU) 2017/2394 art. 21), national law must set a MAXIMUM fine of at least 4% of annual turnover in the member states concerned, or at least EUR 2M where turnover is unknown (UCPD art. 13(3)-(4), CRD art. 24(3)-(4), from 28 May 2022)",
+            "fingerprint": "63077134dd9980c3"
+          },
+          {
+            "id": "EU-A8b",
+            "set": "EU",
+            "title": "Product search across sellers: paid placement in results disclosed",
+            "weight": 2,
+            "status": "na",
+            "evidence": "Not applicable: no trigger found on the site.",
+            "basis": "Directive 2005/29/EC Annex I point 11a",
+            "fix": "Clearly disclose paid advertisement or payment made specifically to achieve a higher ranking of products in the search results.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20220528"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "Consumer law (UCPD, CRD; Omnibus Directive): set nationally. For widespread infringements handled in a coordinated CPC action (Regulation (EU) 2017/2394 art. 21), national law must set a MAXIMUM fine of at least 4% of annual turnover in the member states concerned, or at least EUR 2M where turnover is unknown (UCPD art. 13(3)-(4), CRD art. 24(3)-(4), from 28 May 2022)",
+            "fingerprint": "70d482e93b2ca5f7"
+          },
+          {
+            "id": "EU-A8c",
+            "set": "EU",
+            "title": "Sponsored and affiliate content recognisable as such",
+            "weight": 2,
+            "status": "na",
+            "evidence": "Not applicable: no trigger found on the site.",
+            "basis": "Directive 2005/29/EC art. 7(2), Annex I point 11; Directive 2000/31/EC art. 6",
+            "fix": "Label sponsored content and affiliate links as advertising where they appear, and disclose that you earn a commission on them.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20220528",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32000L0031"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "Consumer law (UCPD, CRD; Omnibus Directive): set nationally. For widespread infringements handled in a coordinated CPC action (Regulation (EU) 2017/2394 art. 21), national law must set a MAXIMUM fine of at least 4% of annual turnover in the member states concerned, or at least EUR 2M where turnover is unknown (UCPD art. 13(3)-(4), CRD art. 24(3)-(4), from 28 May 2022)",
+            "fingerprint": "86a2ff17e6caf413"
+          },
+          {
+            "id": "EU-A9",
+            "set": "EU",
+            "title": "EU representative named (non-EU controllers targeting the EU)",
+            "weight": 1,
+            "status": "na",
+            "evidence": "Operator appears to be in the EU (or the site does not target the EU).",
+            "basis": "GDPR art. 27 and art. 13(1)(a) (controllers outside the EU covered by art. 3(2)); DSA art. 13(1), 13(4) only for intermediary services",
+            "fix": "Confirm where the operator is established and whether the art. 27(2) GDPR exemption applies. A non-EU controller covered by art. 3(2) must designate an EU representative and name it in the privacy notice. DSA art. 13 applies only to intermediary services, not to a shop selling its own goods.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022R2065"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "GDPR art. 83(4): up to EUR 10M or 2% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "5bfaa452b14424b1"
+          },
+          {
+            "id": "EU-A10",
+            "set": "EU",
+            "title": "Accessibility statement (public sector body)",
+            "weight": 1,
+            "status": "na",
+            "evidence": "Not applicable: no trigger found on the site.",
+            "basis": "Directive (EU) 2016/2102 art. 7 (public sector bodies); for e-commerce services under the European Accessibility Act see SHOP-10",
+            "fix": "Public sector bodies must publish an accessibility statement for their website. Other sites: not applicable here (see SHOP-10 for e-commerce).",
+            "verify": true,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/eli/dir/2016/2102/oj/eng",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882"
+            ],
+            "maxPenalty": "Set nationally (EAA art. 30), e.g. Germany up to EUR 100,000 (§ 37 BFSG); service microenterprises are exempt and brochure sites without consumer e-commerce are usually out of scope (approximate)",
+            "fingerprint": "8a814101653c7523"
+          },
+          {
+            "id": "EU-A11",
+            "set": "EU",
+            "title": "security.txt with a security contact",
+            "weight": 0,
+            "status": "partial",
+            "evidence": "Recommended (not a legal requirement). S-A01: No security.txt.",
+            "basis": "Good practice, not a legal requirement: No legal duty for websites. Good practice: RFC 9116. Regulation (EU) 2024/2847 (CRA) Annex I Part II points 5-6 bind only manufacturers of products with digital elements, from 11 Dec 2027; Directive (EU) 2022/2555 (NIS2) art. 21(2)(e) prescribes no format",
+            "fix": "Publish /.well-known/security.txt with a security contact.",
+            "verify": false,
+            "note": null,
+            "kind": "practice",
+            "source": [
+              "https://www.rfc-editor.org/rfc/rfc9116",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R2847",
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022L2555"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": null,
+            "fingerprint": "20951e779a069b38"
+          }
+        ],
+        "score": 86,
+        "coverage": 71
+      },
+      {
+        "code": "type:saas",
+        "name": "SaaS and platform checklist (DSA, account deletion, Data Act)",
+        "kind": "site-type",
+        "results": [
+          {
+            "id": "SAAS-01",
+            "set": "type:saas",
+            "title": "DSA point of contact for users and authorities",
+            "weight": 2,
+            "status": "pass",
+            "evidence": "Found: \". If you are in Europe and want a local point of contact, email us and we will respond directly.\"",
+            "basis": "Regulation (EU) 2022/2065 (DSA) art. 11(1)-(3), art. 12(1); applies from 17 Feb 2024",
+            "fix": "Intermediary services of any size (a SaaS that stores customer content is hosting) must publish a single point of contact for authorities and users and the languages accepted. A pure tool without third-party content is probably out of scope.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022R2065"
+            ],
+            "checked": "2026-12-07",
+            "effectiveFrom": "2024-02-17",
+            "maxPenalty": "DSA: up to 6% of worldwide annual turnover (national cap, art. 52(3)); 1% for incorrect information or refusing an inspection",
+            "fingerprint": "e66f23439bd266f8"
+          },
+          {
+            "id": "SAAS-02",
+            "set": "type:saas",
+            "title": "Notice-and-action channel for illegal content",
+            "weight": 2,
+            "status": "partial",
+            "evidence": "Not found in homepage or legal pages.",
+            "basis": "DSA art. 16(1)-(6), art. 17 (hosting services; no exemption for small providers)",
+            "fix": "Offer an easy electronic way to report illegal content; acknowledge receipt, notify the reporter of the decision (art. 16(4)-(5)) and give affected users a statement of reasons (art. 17).",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022R2065"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "DSA: up to 6% of worldwide annual turnover (national cap, art. 52(3)); 1% for incorrect information or refusing an inspection",
+            "fingerprint": "11dd89d7c328be45"
+          },
+          {
+            "id": "SAAS-03",
+            "set": "type:saas",
+            "title": "How to delete an account is explained",
+            "weight": 0,
+            "status": "pass",
+            "evidence": "Found: \"t for 30 days to detect security drift. Delete your account to remove all data. We need to update t\"",
+            "basis": "Good practice, not a legal requirement: GDPR art. 12(2), 13(2)(b), 17: the duty is to inform about the right to erasure (checked in EU-A2d); an account-deletion guide is good practice",
+            "fix": "Explain how users delete their account and what happens to their data.",
+            "verify": false,
+            "note": null,
+            "kind": "practice",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": null,
+            "fingerprint": "ea861764dfe2c499"
+          },
+          {
+            "id": "SAAS-04",
+            "set": "type:saas",
+            "title": "Minimum age / parental consent addressed (services for children)",
+            "weight": 1,
+            "status": "na",
+            "evidence": "Not applicable: no trigger found on the site.",
+            "basis": "GDPR art. 8(1)-(2): consent-based information society services offered directly to a child; national age 13-16",
+            "fix": "If the service is offered directly to children and relies on consent, state the minimum age and how parental consent is collected below the national digital-consent age (13-16). Not applicable to B2B services.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "GDPR art. 83(4)(a): up to EUR 10M or 2% of worldwide annual turnover, whichever is higher",
+            "fingerprint": "6f6739fbfb907c5a"
+          },
+          {
+            "id": "SAAS-05",
+            "set": "type:saas",
+            "title": "Data export / switching information (data processing services)",
+            "weight": 1,
+            "status": "pass",
+            "evidence": "Found: \"onal Information we collected from you. Portability. Receive a copy in a portable format, w\"",
+            "basis": "Regulation (EU) 2023/2854 (Data Act) art. 25(2), 26(a)-(b), 29(1)-(3); applies from 12 Sep 2025 (art. 50); exemptions in art. 31",
+            "fix": "Describe how customers export their data and switch provider, and keep an online register of the data structures and formats (art. 26(b)). Switching charges may only cover costs until 12 Jan 2027 and are banned from 12 Jan 2027.",
+            "verify": false,
+            "note": null,
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32023R2854"
+            ],
+            "checked": "2026-12-07",
+            "effectiveFrom": "2025-09-12",
+            "maxPenalty": "Data Act art. 40: set by each member state; data protection authorities impose GDPR-level fines only for chapters II, III and V (switching duties fall under national penalties)",
+            "fingerprint": "4838a62cbef28092"
+          },
+          {
+            "id": "SAAS-06",
+            "set": "type:saas",
+            "title": "Changes to the digital service notified with a right to terminate",
+            "weight": 1,
+            "status": "manual",
+            "evidence": "Check the terms: modifications beyond what is needed must be notified with a right to terminate.",
+            "basis": "Directive (EU) 2019/770 art. 19(1)-(2), as transposed nationally (consumer contracts)",
+            "fix": "Commit to notify material changes in advance and allow consumers to terminate.",
+            "verify": false,
+            "note": "Consumer contracts only. Penalties are national (art. 21 sets no amount).",
+            "kind": "law",
+            "source": [
+              "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0770"
+            ],
+            "checked": "2026-12-07",
+            "maxPenalty": "Digital Content Directive (EU) 2019/770 art. 21: set nationally (no EU amount)",
+            "fingerprint": "fdacd4af03c2fa9e"
+          }
+        ],
+        "score": 80,
+        "coverage": 80
+      }
+    ]
+  },
+  "security": {
+    "findings": [
+      {
+        "domain": "H",
+        "severity": "low",
+        "title": "Content-Security-Policy is weak",
+        "evidence": "'unsafe-inline' in script-src; 'unsafe-eval' in script-src",
+        "fix": "Use nonces or hashes instead of 'unsafe-inline', drop 'unsafe-eval', and add object-src 'none' and base-uri 'self'.",
+        "cwe": "CWE-693",
+        "owasp": "Security Misconfiguration",
+        "effort": "S",
+        "key": null,
+        "id": "S-H01",
+        "fingerprint": "420d2dc42594324c"
+      },
+      {
+        "domain": "X",
+        "severity": "low",
+        "title": "Internal or staging URLs in public code",
+        "evidence": "http://localhost:9999, http://localhost:3000",
+        "fix": "Remove development endpoints from production builds; make sure staging hosts are not publicly reachable.",
+        "cwe": "CWE-200",
+        "owasp": "Security Misconfiguration",
+        "effort": "S",
+        "key": null,
+        "id": "S-X01",
+        "fingerprint": "2644d3e544848613"
+      },
+      {
+        "domain": "M",
+        "severity": "low",
+        "title": "DMARC policy is p=none (monitoring only)",
+        "evidence": "v=DMARC1; p=none; pct=100; rua=mailto:dmarcreports@lovable.dev",
+        "fix": "Move to p=quarantine, then p=reject, once reports look clean.",
+        "cwe": null,
+        "owasp": "E-mail security",
+        "effort": "S",
+        "key": "dmarc",
+        "id": "S-M01",
+        "fingerprint": "32fc670f7ba3ac4c"
+      },
+      {
+        "domain": "A",
+        "severity": "info",
+        "title": "No security.txt",
+        "evidence": "/.well-known/security.txt not found.",
+        "fix": "Publish /.well-known/security.txt (RFC 9116) with Contact and Expires so researchers can report issues.",
+        "cwe": null,
+        "owasp": null,
+        "effort": "S",
+        "key": null,
+        "id": "S-A01",
+        "fingerprint": "16a58a5741af470b"
+      },
+      {
+        "domain": "M",
+        "severity": "info",
+        "title": "No CAA record",
+        "evidence": "Any certificate authority may issue certificates for stackshield.org.",
+        "fix": "Add a CAA record naming your CA, e.g. stackshield.org. CAA 0 issue \"letsencrypt.org\".",
+        "cwe": null,
+        "owasp": null,
+        "effort": "S",
+        "key": null,
+        "id": "S-M02",
+        "fingerprint": "f3297922c7186af5"
+      },
+      {
+        "domain": "M",
+        "severity": "info",
+        "title": "MTA-STS not configured",
+        "evidence": "No _mta-sts.stackshield.org record.",
+        "fix": "Publish MTA-STS (TXT + policy file) to enforce TLS for inbound mail.",
+        "owasp": "E-mail security",
+        "effort": "S",
+        "id": "S-M03",
+        "fingerprint": "27796c3798bb1a0d"
+      },
+      {
+        "domain": "M",
+        "severity": "info",
+        "title": "TLS-RPT not configured",
+        "evidence": "No _smtp._tls.stackshield.org record.",
+        "fix": "Add a TLS-RPT record to receive SMTP TLS failure reports.",
+        "owasp": "E-mail security",
+        "effort": "S",
+        "id": "S-M04",
+        "fingerprint": "231a269d95820397"
+      },
+      {
+        "domain": "M",
+        "severity": "info",
+        "title": "DNSSEC not enabled",
+        "evidence": "Resolver did not return the AD flag.",
+        "fix": "Enable DNSSEC at the registrar/DNS provider.",
+        "owasp": "E-mail security",
+        "effort": "S",
+        "id": "S-M05",
+        "fingerprint": "0e2fa09fe757fda5"
+      }
+    ],
+    "tiles": {
+      "T": {
+        "name": "Transport & TLS",
+        "count": 0,
+        "worst": "none",
+        "status": "green"
+      },
+      "H": {
+        "name": "Browser hardening",
+        "count": 1,
+        "worst": "low",
+        "status": "green"
+      },
+      "K": {
+        "name": "Cookies & sessions",
+        "count": 0,
+        "worst": "none",
+        "status": "green"
+      },
+      "X": {
+        "name": "Code & secret exposure",
+        "count": 1,
+        "worst": "low",
+        "status": "green"
+      },
+      "D": {
+        "name": "Components & supply chain",
+        "count": 0,
+        "worst": "none",
+        "status": "green"
+      },
+      "A": {
+        "name": "Attack surface",
+        "count": 1,
+        "worst": "info",
+        "status": "green"
+      },
+      "M": {
+        "name": "E-mail & DNS",
+        "count": 5,
+        "worst": "low",
+        "status": "green"
+      },
+      "F": {
+        "name": "Forms & abuse",
+        "count": 0,
+        "worst": "none",
+        "status": "green"
+      },
+      "R": {
+        "name": "Repository, CI/CD & infrastructure",
+        "count": 0,
+        "worst": "none",
+        "status": "untested"
+      }
+    }
+  },
+  "seo": {
+    "checks": [
+      {
+        "id": "SEO-01",
+        "key": "title",
+        "title": "Title tag",
+        "weight": 3,
+        "status": "pass",
+        "evidence": "60 characters: \"StackShield — Pre-launch security checks for vibe-coded apps\".",
+        "why": "",
+        "fix": "",
+        "fingerprint": "faa6904fdb9e0d16"
+      },
+      {
+        "id": "SEO-02",
+        "key": "meta-description",
+        "title": "Meta description",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "148 characters.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "abce5075ede0e5dc"
+      },
+      {
+        "id": "SEO-03",
+        "key": "h1",
+        "title": "One H1 heading",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "\"Vibe-coded it fast? StackShield checks it before launch.\".",
+        "why": "",
+        "fix": "",
+        "fingerprint": "cfc26d9db94bfe50"
+      },
+      {
+        "id": "SEO-04",
+        "key": "img-alt",
+        "title": "Image alt text",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "27/27 images have alt.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "4eab6ebf26158845"
+      },
+      {
+        "id": "SEO-05",
+        "key": "canonical",
+        "title": "Canonical URL",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "https://stackshield.org/",
+        "why": "",
+        "fix": "",
+        "fingerprint": "82c5da30d8e823c2"
+      },
+      {
+        "id": "SEO-06",
+        "key": "indexable",
+        "title": "Homepage is indexable",
+        "weight": 3,
+        "status": "pass",
+        "evidence": "No noindex in meta robots or X-Robots-Tag.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "bfa0f65cc881b4cc"
+      },
+      {
+        "id": "SEO-07",
+        "key": "lang",
+        "title": "Language declared (lang, hreflang)",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "lang=\"en\", single language version.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "5e641dfae21747a2"
+      },
+      {
+        "id": "SEO-08",
+        "key": "social",
+        "title": "Open Graph and Twitter cards",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "og:title, og:description, og:image present, twitter:card=summary_large_image.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "057a30aeb5e4fa65"
+      },
+      {
+        "id": "SEO-09",
+        "key": "technical-basics",
+        "title": "Mobile viewport, doctype, charset, favicon",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "Viewport, doctype, charset and favicon present.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "925e06e23b487c89"
+      },
+      {
+        "id": "SEO-10",
+        "key": "structured-data",
+        "title": "Structured data (schema.org JSON-LD)",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "4 block(s), types: Organization, WebSite, SoftwareApplication, FAQPage.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "6fbbcc681ceee5b2"
+      },
+      {
+        "id": "SEO-11",
+        "key": "robots-txt",
+        "title": "robots.txt",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "Present, allows search engines, references the sitemap.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "3352283d444f966b"
+      },
+      {
+        "id": "SEO-12",
+        "key": "sitemap",
+        "title": "XML sitemap",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "17 URL(s) at https://stackshield.org/sitemap.xml.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "bbe98b0d9e668b99"
+      },
+      {
+        "id": "SEO-13",
+        "key": "soft-404",
+        "title": "Missing pages return HTTP 404",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "Unknown URL returned 404.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "d70f0abcdcd68cf8"
+      },
+      {
+        "id": "SEO-14",
+        "key": "canonical-host",
+        "title": "One canonical host (www vs non-www, http vs https)",
+        "weight": 2,
+        "status": "partial",
+        "evidence": "www.stackshield.org answers 200 without redirecting.",
+        "why": "Two hosts serving the same content split ranking signals.",
+        "fix": "Redirect www.stackshield.org to stackshield.org with a 301.",
+        "fingerprint": "1117eb252b9e48f2"
+      },
+      {
+        "id": "SEO-15",
+        "key": "broken-links",
+        "title": "Internal links work",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "8/8 sampled internal links return 2xx/3xx.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "d10e0f7ff6d0e393"
+      },
+      {
+        "id": "SEO-16",
+        "key": "ttfb",
+        "title": "Server response time",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "Time to first byte 316 ms (measured from the scanner).",
+        "why": "",
+        "fix": "",
+        "fingerprint": "3899a319803760ed"
+      },
+      {
+        "id": "SEO-17",
+        "key": "compression",
+        "title": "Compression",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "HTML served with br.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "fa23e276ba30f471"
+      },
+      {
+        "id": "SEO-18",
+        "key": "page-weight",
+        "title": "Page weight (HTML and first-party JavaScript)",
+        "weight": 2,
+        "status": "partial",
+        "evidence": "HTML 59 KB, first-party JavaScript 646 KB uncompressed in 30 files.",
+        "why": "Heavy JavaScript delays rendering and interaction (LCP, INP).",
+        "fix": "Split code per route, remove unused libraries, defer non-critical scripts.",
+        "fingerprint": "08a33f68f5c6fa9b"
+      },
+      {
+        "id": "SEO-19",
+        "key": "render-blocking",
+        "title": "No render-blocking scripts",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "Scripts in <head> are async, deferred or modules.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "76462baa2bc7b35c"
+      },
+      {
+        "id": "SEO-20",
+        "key": "caching",
+        "title": "Static assets are cached",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "/assets/index-WPMlKHzt.js: Cache-Control public, max-age=31536000, immutable.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "45b3d81d09719a3c"
+      },
+      {
+        "id": "SEO-21",
+        "key": "images",
+        "title": "Images: dimensions and modern formats",
+        "weight": 1,
+        "status": "partial",
+        "evidence": "27 images: 26 without width/height, 27 WebP/AVIF/SVG, 0 lazy-loaded.",
+        "why": "Missing dimensions cause layout shift (CLS).",
+        "fix": "Add width and height to every image; serve WebP/AVIF.",
+        "fingerprint": "dc55872a93914835"
+      },
+      {
+        "id": "GEO-01",
+        "key": "ai-crawlers",
+        "title": "AI search crawlers may access the site",
+        "weight": 2,
+        "status": "pass",
+        "evidence": "Search bots allowed; training bots blocked: GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, meta-externalagent.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "9aa3f85f7817e25c"
+      },
+      {
+        "id": "GEO-02",
+        "key": "no-js-content",
+        "title": "Content readable without JavaScript",
+        "weight": 3,
+        "status": "pass",
+        "evidence": "700 words in the HTML.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "7c569b4c242b6885"
+      },
+      {
+        "id": "GEO-03",
+        "key": "llms-txt",
+        "title": "llms.txt for AI assistants",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "/llms.txt present (1954 bytes).",
+        "why": "",
+        "fix": "",
+        "fingerprint": "4574ab62ce5a5c8a"
+      },
+      {
+        "id": "GEO-04",
+        "key": "entity",
+        "title": "Entity data (Organization with contact and sameAs)",
+        "weight": 2,
+        "status": "partial",
+        "evidence": "Organization \"StackShield\"; missing: sameAs, address.",
+        "why": "Complete entity data lets assistants connect the site to its profiles and location.",
+        "fix": "Fill the missing properties (sameAs = list of your official profile URLs).",
+        "fingerprint": "ec045d68985c6e36"
+      },
+      {
+        "id": "GEO-05",
+        "key": "faq",
+        "title": "Question-and-answer content marked up",
+        "weight": 1,
+        "status": "pass",
+        "evidence": "FAQPage schema present.",
+        "why": "",
+        "fix": "",
+        "fingerprint": "259742c35daee732"
+      }
+    ]
+  },
+  "inventory": {
+    "trackers": [],
+    "dynamicTrackers": [],
+    "consentManagers": [],
+    "customBanner": null,
+    "consentHints": [
+      "a cookie policy link"
+    ],
+    "consentModeDenied": false,
+    "embeds": [],
+    "googleFonts": false,
+    "formProcessors": [],
+    "privacyFriendlyAnalytics": [],
+    "thirdPartyScripts": []
+  },
+  "browser": null,
+  "examined": [
+    "homepage (HTTP 200, 59 KB)",
+    "6 legal/contact pages: privacy (200), cookies (200), terms (200), contact (200), accessibility (200), returns (200)",
+    "30 first-party JavaScript files",
+    "robots.txt (200)",
+    "sitemap (17 URLs)",
+    "security.txt (absent)",
+    "llms.txt (present)",
+    "one random 404 path",
+    "8 internal links",
+    "www.stackshield.org (200)",
+    "TLS (TLSv1.3, certificate valid to Feb  4 11:46:57 2027 GMT)",
+    "DNS (MX, SPF, DMARC, CAA)"
+  ],
+  "notRun": [
+    "Real-browser test (cookies set by JavaScript, banner buttons, Core Web Vitals): run with --browser.",
+    "Certificate-transparency subdomain discovery: run with --subdomains.",
+    "Repository scan (secrets in git history, dependencies, code patterns, CI/CD, IaC): run kagicyber scan <dir> or add --repo <dir>."
+  ],
+  "fixFirst": [
+    {
+      "pillar": "Compliance",
+      "id": "C-01",
+      "rank": 1,
+      "level": "FAIL",
+      "title": "Operator identity: geographic address, e-mail, registration/VAT number",
+      "why": "Found: e-mail. Missing: a geographic address, a registration or VAT number (required where the business is registered or VAT-registered).",
+      "fix": "Publish the full business name as registered, a street address and an e-mail address, plus the register and VAT numbers if the business has them, in the footer or on a legal-notice page.",
+      "penalty": "Set nationally (Directive 2000/31/EC art. 20), e.g. Germany up to EUR 50,000 (§ 33 DDG), France up to EUR 375,000 for legal entities (LCEN art. 1-2)"
+    },
+    {
+      "pillar": "Compliance",
+      "id": "EU-A1a",
+      "rank": 3.5,
+      "level": "PARTIAL",
+      "title": "Operator name (for companies also the legal form)",
+      "why": "No operator name with a legal form, and no sole-trader details (owner's name and tax or register number), found.",
+      "fix": "Give the operator's name. Companies: the full legal name including the legal form (e.g. \"Example sp. z o.o.\", \"Example AB\", \"Example d.o.o.\"). Sole traders: the owner's first and last name with the business name; no legal form is needed.",
+      "penalty": "E-Commerce Directive art. 5 (national law): set nationally (Directive 2000/31/EC art. 20), e.g. Germany up to EUR 50,000 (§ 33 DDG), France up to EUR 375,000 for legal entities (LCEN art. 1-2)"
+    },
+    {
+      "pillar": "Compliance",
+      "id": "SAAS-02",
+      "rank": 3.5,
+      "level": "PARTIAL",
+      "title": "Notice-and-action channel for illegal content",
+      "why": "Not found in homepage or legal pages.",
+      "fix": "Offer an easy electronic way to report illegal content; acknowledge receipt, notify the reporter of the decision (art. 16(4)-(5)) and give affected users a statement of reasons (art. 17).",
+      "penalty": "DSA: up to 6% of worldwide annual turnover (national cap, art. 52(3)); 1% for incorrect information or refusing an inspection"
+    },
+    {
+      "pillar": "SEO/GEO",
+      "id": "SEO-14",
+      "rank": 4.5,
+      "level": "PARTIAL",
+      "title": "One canonical host (www vs non-www, http vs https)",
+      "why": "www.stackshield.org answers 200 without redirecting.",
+      "fix": "Redirect www.stackshield.org to stackshield.org with a 301."
+    },
+    {
+      "pillar": "SEO/GEO",
+      "id": "SEO-18",
+      "rank": 4.5,
+      "level": "PARTIAL",
+      "title": "Page weight (HTML and first-party JavaScript)",
+      "why": "HTML 59 KB, first-party JavaScript 646 KB uncompressed in 30 files.",
+      "fix": "Split code per route, remove unused libraries, defer non-critical scripts."
+    },
+    {
+      "pillar": "SEO/GEO",
+      "id": "GEO-04",
+      "rank": 4.5,
+      "level": "PARTIAL",
+      "title": "Entity data (Organization with contact and sameAs)",
+      "why": "Organization \"StackShield\"; missing: sameAs, address.",
+      "fix": "Fill the missing properties (sameAs = list of your official profile URLs)."
+    }
+  ],
+  "strengths": [
+    "Valid HTTPS certificate (Google Trust Services, TLSv1.3)",
+    "No public source maps",
+    "Security headers present: strict-transport-security, content-security-policy, x-frame-options, x-content-type-options, referrer-policy, permissions-policy",
+    "Privacy policy linked from the homepage",
+    "Privacy policy loads and is readable",
+    "Privacy policy covers the core GDPR art. 13 information",
+    "No tracking cookies set before consent",
+    "Valid SPF record"
+  ],
+  "ignored": [],
+  "fixPack": [
+    {
+      "title": "Security headers - Netlify / Cloudflare Pages (_headers)",
+      "lang": "text",
+      "code": "/*\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy-Report-Only: default-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+    },
+    {
+      "title": "Roll-out note",
+      "lang": "text",
+      "code": "Start CSP in Report-Only mode, watch the browser console/report endpoint for a week, then switch to Content-Security-Policy. Add HSTS \"preload\" only when every subdomain serves HTTPS."
+    },
+    {
+      "title": "DMARC record",
+      "lang": "dns",
+      "code": "_dmarc.stackshield.org.  TXT  \"v=DMARC1; p=quarantine; rua=mailto:dmarc@stackshield.org; adkim=s; aspf=s\"",
+      "note": "Start with p=none for 2-4 weeks if unsure, read the reports, then move to quarantine and reject."
+    },
+    {
+      "title": "/.well-known/security.txt",
+      "lang": "text",
+      "code": "Contact: mailto:security@stackshield.org\nExpires: 2028-01-01T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://stackshield.org/.well-known/security.txt"
+    }
+  ],
+  "limitations": [
+    "Scanned 30 first-party scripts; 41 more were referenced but not downloaded (request budget)."
+  ],
+  "links": {
+    "monitoring": "https://kagicyber.com/monitoring",
+    "site": "https://kagicyber.com"
+  },
+  "evidence": {
+    "host": "stackshield.org",
+    "apex": "stackshield.org",
+    "https": true,
+    "home": {
+      "finalUrl": "https://stackshield.org/",
+      "status": 200,
+      "headers": {
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "cf-cache-status": "DYNAMIC",
+        "cf-ray": "a7309957ae6cef2a-JNB",
+        "connection": "keep-alive",
+        "content-encoding": "br",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.polar.sh https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co https://api.vercel.com https://api.github.com https://ollama.com https://api.polar.sh https://challenges.cloudflare.com; frame-src 'self' https://js.stripe.com https://checkout.polar.sh https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Fri, 01 Jan 2027 09:46:48 GMT",
+        "nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "report-to": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://b.nel.cloudflare.com/report?s=v2%3AA%2FJosgaFeoj%2BcKcI3u9DpDcOomRE6JmKzQDE1e1pdfkUN44JyMTOPNcWE22%2FtRv7yzkQbouiEkS3%2FSY%2B3uBFTK0M7zcnzkW9uQzMf2t7WDoOdvXTBBkMmsGy5oRGEbHN2EU%3D\"}]}",
+        "server": "cloudflare",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "transfer-encoding": "chunked",
+        "vary": "accept-encoding",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-xss-protection": "1; mode=block"
+      },
+      "setCookies": [],
+      "ttfb": 316
+    },
+    "httpRedirect": {
+      "status": 301,
+      "location": "https://stackshield.org/",
+      "error": null
+    },
+    "twin": {
+      "host": "www.stackshield.org",
+      "status": 200,
+      "location": null,
+      "error": null
+    },
+    "html": {
+      "lang": "en",
+      "title": "StackShield — Pre-launch security checks for vibe-coded apps",
+      "metas": {
+        "viewport": "width=device-width, initial-scale=1",
+        "author": "StackShield",
+        "google-site-verification": "PljdtsLvVUBwq5MkCk5iURdyzU4H_zg9W8iwyj5sAwU",
+        "og:site_name": "StackShield",
+        "twitter:site": "@StackShield",
+        "twitter:title": "StackShield — Pre-launch security checks for vibe-coded apps",
+        "twitter:description": "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship.",
+        "description": "Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping.",
+        "og:title": "StackShield — Pre-launch security checks for vibe-coded apps",
+        "og:description": "Catch leaked keys, broken RLS, and open CORS in vibe-coded apps before you ship. Connect Supabase, GitHub, or Vercel.",
+        "og:url": "https://stackshield.org/",
+        "og:image": "https://stackshield.org/__l5e/assets-v1/cf70dafa-bfc3-4ce0-9586-3a4817e6ebd0/stackshield-og.jpg",
+        "og:image:width": "1383",
+        "og:image:height": "564",
+        "og:image:alt": "StackShield — Pre-launch security for vibe-coded apps",
+        "og:type": "website",
+        "twitter:card": "summary_large_image",
+        "twitter:image": "https://stackshield.org/__l5e/assets-v1/cf70dafa-bfc3-4ce0-9586-3a4817e6ebd0/stackshield-og.jpg"
+      },
+      "hreflang": [],
+      "canonical": {
+        "href": "https://stackshield.org/",
+        "raw": "https://stackshield.org/"
+      },
+      "headings": [
+        {
+          "level": 1,
+          "text": "Vibe-coded it fast? StackShield checks it before launch."
+        },
+        {
+          "level": 2,
+          "text": "Ship secure apps, faster."
+        },
+        {
+          "level": 2,
+          "text": "Everything you need. Nothing you don't."
+        },
+        {
+          "level": 2,
+          "text": "Simple, transparent pricing."
+        },
+        {
+          "level": 2,
+          "text": "Questions and Answers"
+        },
+        {
+          "level": 2,
+          "text": "Start building"
+        }
+      ],
+      "links": [
+        {
+          "href": "https://stackshield.org/#main-content",
+          "text": "Skip to main content"
+        },
+        {
+          "href": "https://stackshield.org/",
+          "text": "StackShield"
+        },
+        {
+          "href": "https://stackshield.org/#how",
+          "text": "Pre-launch checkup"
+        },
+        {
+          "href": "https://stackshield.org/#how",
+          "text": "How it works"
+        },
+        {
+          "href": "https://stackshield.org/#fixes",
+          "text": "What it fixes"
+        },
+        {
+          "href": "https://stackshield.org/login",
+          "text": "Sign in"
+        },
+        {
+          "href": "https://stackshield.org/signup",
+          "text": "Get started"
+        },
+        {
+          "href": "https://stackshield.org/",
+          "text": "Learn more"
+        },
+        {
+          "href": "https://stackshield.org/",
+          "text": "Changelog"
+        },
+        {
+          "href": "https://stackshield.org/receipt-gallery",
+          "text": "Receipts"
+        },
+        {
+          "href": "https://stackshield.org/guides",
+          "text": "Security Guides"
+        },
+        {
+          "href": "https://stackshield.org/guides/supabase-rls-not-working",
+          "text": "Fix Supabase RLS"
+        },
+        {
+          "href": "https://stackshield.org/guides/leaked-api-keys-vibe-coded-app",
+          "text": "Leaked API Keys"
+        },
+        {
+          "href": "https://stackshield.org/guides/vibe-coding-security-risks",
+          "text": "Vibe Coding Risks"
+        },
+        {
+          "href": "https://stackshield.org/about",
+          "text": "About"
+        },
+        {
+          "href": "https://stackshield.org/guides",
+          "text": "Blog"
+        },
+        {
+          "href": "https://stackshield.org/pricing",
+          "text": "Pricing"
+        },
+        {
+          "href": "https://stackshield.org/contact",
+          "text": "Contact"
+        },
+        {
+          "href": "https://stackshield.org/terms",
+          "text": "Terms"
+        },
+        {
+          "href": "https://stackshield.org/privacy",
+          "text": "Privacy"
+        },
+        {
+          "href": "https://stackshield.org/cookies",
+          "text": "Cookies"
+        },
+        {
+          "href": "https://stackshield.org/refund",
+          "text": "Refund"
+        },
+        {
+          "href": "https://stackshield.org/accessibility",
+          "text": "Accessibility"
+        },
+        {
+          "href": "https://stackshield.org/privacy",
+          "text": "Privacy Policy"
+        },
+        {
+          "href": "https://stackshield.org/terms",
+          "text": "Terms of Service"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "Connect your integrations Link Supabase, GitHub, and Vercel in one click using s",
+          "label": "Connect your integrations",
+          "id": "how-tab-0",
+          "cls": "flex gap-3 items-start pl-3 pr-5 py-3 rounded-xl w-full text-left transition-all glass-panel"
+        },
+        {
+          "text": "Run a scan StackShield sweeps your stack for leaked keys, broken RLS, open CORS,",
+          "label": "Run a scan",
+          "id": "how-tab-1",
+          "cls": "flex gap-3 items-start pl-3 pr-5 py-3 rounded-xl w-full text-left transition-all hover:bg-surface/40"
+        },
+        {
+          "text": "Review & apply fixes Each finding gets an AI-generated fix. Approve the ones you",
+          "label": "Review & apply fixes",
+          "id": "how-tab-2",
+          "cls": "flex gap-3 items-start pl-3 pr-5 py-3 rounded-xl w-full text-left transition-all hover:bg-surface/40"
+        }
+      ],
+      "scripts": [
+        {
+          "src": "https://stackshield.org/assets/index-WPMlKHzt.js",
+          "gated": false,
+          "integrity": false
+        }
+      ],
+      "iframes": [],
+      "forms": [],
+      "images": {
+        "total": 27,
+        "missingAlt": 0,
+        "noDimensions": 26,
+        "modern": 27,
+        "lazy": 0
+      },
+      "inputs": {
+        "total": 0,
+        "unlabeled": 0
+      },
+      "jsonLd": [
+        "{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"StackShield\",\"url\":\"https://stackshield.org/\",\"logo\":\"https://stackshield.org/__l5e/assets-v1/7c06bd57-a32f-4485-8ccd-6ba4f58c7467/stackshield-logo.png\",\"contactPoint\":[{\"@type\":\"ContactPoint\",\"email\":\"contact@stackshield.org\",\"contactType\":\"customer support\"}]}",
+        "{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"StackShield\",\"url\":\"https://stackshield.org/\"}",
+        "{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":\"StackShield\",\"applicationCategory\":\"SecurityApplication\",\"operatingSystem\":\"Web\",\"url\":\"https://stackshield.org/\",\"description\":\"Pre-launch security checks for vibe-coded apps built with Lovable, Bolt, v0, Cursor, or Replit. Scans Supabase, GitHub, and Vercel for leaked keys, broken RLS, and open CORS.\",\"featureList\":\"Supabase RLS audits, GitHub secrets sweep, Vercel env inspection, CORS misconfiguration, AI-powered auto-fixes, Production Readiness PDF, Works with any AI provider, Full audit receipt\",\"offers\":{\"@type\":\"AggregateOffer\",\"lowPrice\":\"0\",\"highPrice\":\"69\",\"priceCurrency\":\"USD\",\"offerCount\":\"3\"}}",
+        "{\"@context\":\"https://schema.org\",\"@type\":\"FAQPage\",\"mainEntity\":[{\"@type\":\"Question\",\"name\":\"Is StackShield easy to set up?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes — connect Supabase, GitHub, or Vercel using secure sign-in. No API keys to manage, no config files. You can run your first scan in under two minutes.\"}},{\"@type\":\"Question\",\"name\":\"Does StackShield modify my code directly?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Only when you approve it. Every fix is proposed by the AI and shown to you before anything is applied. You control what gets changed.\"}},{\"@type\":\"Question\",\"name\":\"How does StackShield compare to a full pentest?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"A pentest covers a much broader surface area and requires a human expert. StackShield focuses specifically on the automated, repeatable checks that catch the most common vibe-coding vulnerabilities — leaked keys, broken RLS, open CORS — and does it in seconds.\"}},{\"@type\":\"Question\",\"name\":\"What AI providers does it support?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"You bring your own key. StackShield works with Ollama Cloud, OpenAI, and Anthropic. AI usage costs go directly to your provider account — StackShield doesn't bundle or mark up AI costs.\"}},{\"@type\":\"Question\",\"name\":\"Can I cancel my plan anytime?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes. You can cancel from your billing dashboard at any time. Your plan stays active until the end of the billing period.\"}},{\"@type\":\"Question\",\"name\":\"What's included in the Production Readiness Checklist PDF?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"A step-by-step guide to hardening your app beyond automated scanning — covering areas like auth, rate limiting, error handling, and monitoring. Included in Starter and Pro plans.\"}}]}"
+      ],
+      "wordCount": 700,
+      "clientRendered": false,
+      "text": "StackShield — Pre-launch security checks for vibe-coded apps Skip to main content StackShield Pre-launch checkup How it works What it fixes Sign in Get started Now scanning Vercel deployments. Learn more Vibe-coded it fast? StackShield checks it before launch. Pre-launch security for apps built with Lovable, Bolt, v0, Cursor, or Replit. Catch leaked keys, broken RLS, and open CORS before your first real user does. Built with the best tools React.js 19 Typescript 5.7 Shadcn 2.0 Tailwind CSS 4 Ship secure apps, faster. Leaked keys, caught instantly Scans your GitHub repo, Supabase env, and Vercel config for exposed API keys, tokens, and secrets before any user hits your app. You review, we fix Every finding comes with an AI-generated fix. You review and approve — StackShield applies it directly to your repo, database, or deployment. Fits your vibe-coded stack Built for Lovable, Bolt, v0, Cursor, and Replit projects — no custom setup or complicated integrations. Connect in one click, scan in seconds. JS TS RE SB TW PY GO VB RX Your credentials, encrypted and scoped Credentials are stored encrypted (AES-256-GCM) and used only for scanning. Disconnect anytime to revoke access. Scan results are kept for 30 days to detect security drift. Delete your account to remove all data. We need to update this heading before launch SG Sofia G. Let me quickly jump in and fix it Done! Erik D. ED Everything you need. Nothing you don't. Supabase RLS audits Automatically checks every Postgres table for missing or broken Row-Level Security policies. GitHub secrets sweep Scans your entire repository for leaked API keys, tokens, passwords, and other sensitive strings. Vercel env inspection Reviews your Vercel deployment environment variables for exposed secrets and misconfigurations. CORS misconfiguration Catches open CORS headers that would let any site read your API responses. AI-powered auto-fixes Every finding ships with a one-click AI fix — review it, approve it, and it's applied instantly. Production Readiness PDF Get a step-by-step hardening checklist you can share with your team or investors. Works with any AI provider Bring your own Ollama Cloud, OpenAI, or Anthropic key — AI costs stay yours. Full audit receipt Download a complete log of every scan, finding, and fix applied for your records. Security you can trust. And ship on. Every scan is thorough, every fix is reviewed by you, and every receipt is yours to keep. StackShield is built on trust — no surprises, no lock-in. Make the right impression StackShield runs pre-launch security checks so you can ship your vibe-coded app with confidence — no pentest required. Connect your integrations Link Supabase, GitHub, and Vercel in one click using secure sign-in. Credentials are encrypted and scoped. Run a scan StackShield sweeps your stack for leaked keys, broken RLS, open CORS, and exposed env vars. Review & apply fixes Each finding gets an AI-generated fix. Approve the ones you want — we apply them directly. Integrations 3 connected 🟢 Supabase Project: my-app-prod Connected ⚫ GitHub Repo: santa4324/my-app Connected ▲ Vercel Project: my-app-prod Connected Simple, transparent pricing. Scan for free, fix with AI on a plan. No hidden fees. AI costs stay with your provider. Free For everyone starting out — no card needed, no expiry. $ 0 free forever Start free No credit card required Supabase, GitHub & Vercel scanning Manual on-demand scans Security findings report No AI auto-fixing Starter For indie devs and solo founders shipping their first product. $ 20 per month billed monthly Upgrade to Starter Auto-renews monthly at $20.00 until you cancel. Unlimited scanning, all integrations 20 AI auto-fixes per month Bring your own AI provider key Email support Production Readiness Checklist PDF Pro For teams and agencies shipping multiple products. $ 69 per month billed monthly Upgrade to Pro Auto-renews monthly at $69.00 until you cancel. Unlimited scanning, all integrations 200 AI auto-fixes per month Bring your own AI provider key Priority processing & support Production Readiness Checklist PDF Questions and Answers Is StackShield easy to set up? Does StackShield modify my code directly? How does StackShield compare to a full pentest? What AI providers does it support? Can I cancel my plan anytime? What's included in the Production Readiness Checklist PDF? Start building StackShield Product Changelog Receipts Roadmap Resources Security Guides Fix Supabase RLS Leaked API Keys Vibe Coding Risks Company About Blog Careers Contact Pricing Discord Twitter Support Contact Terms Privacy Cookies Refund Accessibility © 2027 StackShield. All rights reserved. Privacy Policy Terms of Service"
+    },
+    "pages": [
+      {
+        "kind": "privacy",
+        "url": "https://stackshield.org/privacy",
+        "linkText": "Privacy",
+        "status": 200,
+        "error": null,
+        "finalUrl": "https://stackshield.org/privacy",
+        "contentType": "text/html; charset=utf-8",
+        "pdf": false,
+        "textLength": 42189,
+        "text": "Privacy Policy — StackShield Skip to main content STACKSHIELD About Terms Privacy Cookies Accessibility Contact Last updated: November 17, 2026 Privacy Policy StackShield (\"StackShield,\" \"we,\" \"us,\" or \"our\") is a security scanning and remediation service for Supabase, GitHub, and Vercel projects. It is operated by Santa Singh Sehra, an individual operator based in Kenya. This Privacy Policy explains what personal information we collect, why we collect it, who we share it with, how long we keep it, and what you can ask us to do with it. It applies to stackshield.org, the StackShield web application, our public instant scanner, our MCP endpoint, our Telegram alerts, and our support channels (together, the \"Service\"). It does not apply to the applications you scan or to the providers you connect; those are governed by their own policies. If you are an end user of an application that one of our customers scanned, please contact that customer — we do not want, and do not collect, your application's user records. California Notice at Collection. The categories of personal information we collect, the sources, the purposes, and the third parties we disclose it to are described in Sections 2, 6 and 9. Your California rights, and the rights available to residents of other U.S. states with comprehensive privacy laws, are described in Section 15. The short version We collect what the Service needs and nothing more. That means your account details, the access you grant to your own projects, the findings we produce, and your billing status. We do not ask for your date of birth, your address, or your payment card number. We never sell your information and we do not run advertising. No data brokers, no ad networks, no cross-site tracking, no profiles built to market to you. Raw code is not stored. Repository files and configuration are read into memory to analyse them, then discarded. We keep structured findings — the rule, the file and line, and a masked fragment of any matched value — for 30 days so we can show history and detect new problems. Tokens and keys are encrypted at rest with AES-256-GCM, scoped to the access you approve, and revoked with the provider when you disconnect. You are in control. You can disconnect any provider, unlink Telegram, remove your AI key, or delete your account and its data instantly from Settings. Every third party that touches your data is listed in Section 9. If that list changes, we will tell you before the change takes effect for your data. Contents 1. Who we are, and our role 2. Personal information we collect 3. What we deliberately do not collect 4. Where the information comes from 5. Cookies, local storage, and tracking 6. How we use personal information 7. Legal bases for processing (EEA and UK) 8. How long we keep information 9. Who we share information with 10. AI features and your own provider key 11. Storage and security 12. Security incidents 13. International transfers 14. Your choices and rights 15. U.S. state privacy rights notice 16. Notice to European users 17. Notice to users in Kenya 18. Children 19. Other sites and services 20. Changes to this policy 21. How to contact us 1. Who we are, and our role The Service is operated by Santa Singh Sehra , an individual operator based in Kenya, trading as StackShield (\"StackShield,\" \"we,\" \"us,\" \"our\"). StackShield is currently offered as a limited beta. This policy describes the beta Service and will be updated as the product changes. We wear two hats, and it matters which one applies. As a controller , we decide how account, billing, support, security, and usage information is handled. That is the information described in Section 2 that relates to you as a user of the Service. For that information, we are the data controller (and the \"business\" under U.S. state privacy laws). As a processor , we handle the technical material from the projects you connect — source files, configuration, schema metadata, and findings — only to run the scans, fixes, and alerts you ask for. We do not mine it, sell it, use it for our own marketing, or use it to train models. For that material, you (or the organisation you represent) are the controller. If you need a separately signed data processing agreement — for example for procurement or Article 28 purposes — contact us at contact@stackshield.org and we will provide one. 2. Personal information we collect 2.1 Information you give us Account information. Your email address, and a password that we never see in plain text — it is passed to our authentication provider, Supabase Auth, which stores only a one-way hash. We also keep your user identifier, your plan, and timestamps relating to your account. At signup you confirm that you are at least 18 and accept our Terms of Service and this policy. Optional profile information. A username, a display name, and, if you choose to personalise reports, a report brand name. These are optional. Connected-provider information. When you connect Supabase, GitHub, or Vercel through their own sign-in screens, we receive OAuth access and refresh tokens, the scopes you approved, an account or installation identifier, and whichever project, team, or repository you select. We never ask you to paste a personal access token. Your AI provider key, if you connect one. The Ollama Cloud API key you paste, stored encrypted, together with the last four characters (so you can recognise which key is connected), the model you selected, and which slot it belongs to. See Section 10. Telegram linking, if you opt in. A short-lived, single-use link code, and — once you send it to our bot — your Telegram chat identifier. If you later send /disconnect to the bot, we clear the identifier. Scan settings. Whether you want scheduled rescans (daily or weekly), the time you prefer, and the low-risk auto-merge setting for GitHub fixes. Support and contact messages. Your name, email address, message, and the technical details you choose to include. The contact form also processes a bot-check token. Waitlist email, if the beta is full. The email address you submit and which page you submitted it from. 2.2 Information we receive from the providers you connect When you run a scan, we call the provider's API with your token and receive the technical material needed to find problems. What that means in practice: GitHub. The repository tree, and the contents of text files in the languages and formats we check (source, configuration, workflow, and environment files), skipping vendored and build directories. We also read the default branch name and file metadata. Fixes are delivered as pull requests you approve, except low-risk fixes you explicitly allow us to auto-merge. Supabase. Project metadata and database schema information: table and column names, row-level security settings, policy definitions, and function metadata. We do not read the rows in your database. Findings may include a column name that looks personal (for example a column called email ), but not its contents. Vercel. Project settings, environment-variable names and the environments they are assigned to, domain and header configuration, and a list of recent preview deployments. We use names and settings to flag exposure; we do not need the values of your environment variables. 2.3 Findings and scan history Each scan produces structured findings: a stable rule identifier, a severity and confidence, a category, a human-readable description, and location data such as a file path and line, a table name, or an environment-variable name. Where a finding relates to a credential, the matched value is reduced to a masked fragment — for example the first few and last few characters — enough for you to locate the value, never enough to use it. We store each scan's findings, severity summary, and timestamp for up to 30 days, linked to your account, so the dashboard can show history and so the next scan can tell you what is new. See Section 8. 2.4 Information collected automatically Technical and request data. IP address, user agent, the endpoint requested, timestamps, response status, and timing. Our hosting and database providers process this to deliver the Service and defend it against abuse. Security and audit logs. When you sign in, connect or disconnect a provider, run a scan, apply a fix, or use an API key, we record an event with your user identifier and a timestamp. Failed authentication attempts record the attempted email address, IP address, user agent, and the reason for rejection. Logged values are scrubbed of tokens, keys, and secrets before they are written. Rate-limit counters. To keep the Service available we keep counters keyed either to your account or, for unauthenticated surfaces such as the instant scanner and the contact form, to your IP address. Bot checks. When Cloudflare Turnstile is enabled, it processes signals from your browser to decide whether you are human. It is used on signup, the waitlist, and the contact form, not to track you around the web. 2.5 Public instant scanner The no-login scanner accepts a URL, fetches that page and the scripts it references, checks two well-known paths, and sends one request to see how the site answers a cross-origin request. It refuses private and internal network addresses. The URL you submit and your IP address are processed to run the scan and enforce a limit of five scans per minute per IP. Findings are returned to your browser and are not stored . If you scan a site you do not own, you confirm you are permitted to do so. 2.6 Content you or we make public Security badge. If you generate a badge, the grade is rendered into an SVG image that you embed on your own site. We do not host a public badge page; the grade becomes public only because you publish it. Nothing else about your account is included. Receipt gallery. Our public gallery shows remediation receipts published by us. Entries are reviewed and redacted before publication — project references, repository names, deployment URLs, and key fragments are masked. We do not publish a customer receipt without that customer's consent. 2.7 Summary table Information Why we have it Email address, hashed password, user identifier Sign-in, account recovery, essential service notices Optional username, display name, report brand name Identifying your account and personalising reports Encrypted OAuth access and refresh tokens, scopes, account and project identifiers Running the scans and applying the fixes you approve Encrypted AI provider key, last four characters, selected model Routing your assistant requests through the provider you connected, under your own account Findings, severity, timestamps, masked fragments, remediation receipts Showing results, detecting new issues between scans, and proving what changed File paths, line numbers, table and column names, environment-variable names Locating issues and proposing accurate fixes Telegram chat identifier and single-use link codes Sending drift alerts only when you link your chat Scan schedule and preferred time Running the automatic rescans you asked for StackShield API keys, stored only as SHA-256 hashes and an eight-character prefix Letting MCP clients run scans as you, and letting you revoke that access Instant-scan URL and IP address Running the scan and enforcing per-IP limits; no account involved Subscription status, plan, current period end, Polar customer and subscription identifiers Applying your plan, showing billing, reconciling invoices and credits Billing name, address, tax identifier, and payment method Collected and held by Polar as merchant of record; we never receive or store your full card number Support messages, contact-form submissions, waitlist email Answering you, keeping a record, and telling you when a beta place opens Request logs, audit events, auth failures, rate-limit counters Keeping the Service secure, available, and debuggable 3. What we deliberately do not collect Some policies list everything a company could conceivably collect. Here is what we do not want and do not take: Your payment card number. Checkout, invoices, and tax are handled by Polar, our merchant of record. We receive subscription status and identifiers, not card data. Your date of birth, home address, or government identifiers. We ask you to confirm you are 18 or over; we do not ask when you were born. Precise location, contacts, photos, microphone, or camera. We do not request these permissions. Your approximate location may be inferred from your IP address by our network provider for security purposes. Special-category data. We do not ask for health, biometric, genetic, religious, political, trade-union, or criminal-offence information. Please do not send it to us. Your application's end-user records. We read schema metadata, not the rows in your database, and we do not want the personal data your application stores. Raw source code at rest. File contents are analysed in memory and not written to our database. Advertising or cross-site behavioural data. No ad pixels, no ad identifiers, no data brokers, no consumer profiles. 4. Where the information comes from From you , when you create an account, connect a provider, paste an AI key, link Telegram, set a schedule, contact support, join the waitlist, or submit a URL to the instant scanner. From your browser and device , as request metadata, IP address, user agent, and bot-check signals. From the providers you authorise — Supabase, GitHub, and Vercel — when we read the project material you asked us to scan. From our service providers , such as Polar (subscription status), Cloudflare (network and security telemetry), and Supabase (authentication events). From your use of the Service , as audit events, scan history, and rate-limit counters. We do not buy personal information from data brokers, and we do not enrich your account with data from public sources or marketing partners. 5. Cookies, local storage, and tracking Your session is not stored in a cookie. StackShield keeps your signed-in session in your browser's local storage, and sends it to our servers as an authentication token on each request. Clearing site data signs you out. Strictly necessary storage. We use local storage for your session and for your cookie-banner choice. Cloudflare, which serves the site, may set security cookies needed to protect the Service (for example bot-management cookies), and Turnstile may set a challenge cookie when it is enabled. These are required for the Service to work safely and cannot be turned off. No analytics or advertising cookies today. We do not currently set analytics cookies and we do not use advertising cookies, pixels, or cross-site trackers. Our hosting provider produces aggregate traffic statistics for us at the edge; that data is not used to identify or profile you. If we introduce optional product analytics, we will ask for your consent first and update this policy and our Cookie Policy . Do Not Track and Global Privacy Control. We do not track you across other websites, so there is no cross-site activity for a Do Not Track signal to stop. We honour Global Privacy Control signals as opt-out requests for sale or sharing, and because we do neither, a GPC signal changes nothing in practice — but it is recorded as your preference where our systems support it. 6. How we use personal information Delivering the Service. Authenticating you, connecting your providers, running scans, generating findings and fixes, applying the changes you approve, producing receipts, badges, and reports, running scheduled rescans, and sending the alerts you enabled. Billing and account administration. Applying your plan, enforcing plan limits, handling upgrades, downgrades, cancellations, and failed payments, and reconciling invoices with Polar. Security and abuse prevention. Enforcing rate limits and the beta signup cap, blocking automated abuse and credential guessing, protecting our infrastructure and that of the sites our scanner visits, detecting fraud, and investigating incidents. Support. Answering your questions, reproducing problems, and keeping a record of what we told you. Operating and improving the product. Debugging failures, measuring reliability and latency, understanding which features are used, and improving detection rules. Where we analyse usage, we prefer aggregated or de-identified data. Legal compliance. Keeping records the law requires, responding to lawful requests, enforcing our Terms, and establishing or defending legal claims. Service notices. Telling you about security issues, material changes to the Service, or changes to this policy. These are not marketing, and you cannot opt out of them while you have an account. What we never do with it: we do not sell it, rent it, trade it, share it for cross-context behavioural advertising, use it to build advertising profiles, or use your content to train AI models. We do not send marketing email; the only email we send is transactional or administrative. We may create aggregated or de-identified data (for example, counts of finding types across all scans) and use it to improve detection. We do not attempt to re-identify it, and we do not include your project identifiers or content in anything we publish. 7. Legal bases for processing (EEA and UK) Where the GDPR or UK GDPR applies, we rely on the following bases. We do not rely on legitimate interests for advertising, because we do not advertise. Purpose Information involved Legal basis Creating and operating your account, running scans and fixes, support Account, provider, project, and scan information; support messages Performance of a contract Security, abuse prevention, rate limiting, bot checks, incident response IP address, device and request data, logs, account identifiers Legitimate interests (protecting the Service and its users) and, where applicable, compliance with law Debugging, reliability, product improvement, aggregate analysis Usage and error logs, aggregated findings Legitimate interests (operating and improving a secure service) Billing, invoices, tax, accounting Subscription records and billing identifiers Performance of a contract and compliance with law Telegram drift alerts Chat identifier, alert text Consent, withdrawn by unlinking or sending /disconnect AI assistant features The prompts, text, code, or images you submit Consent, withdrawn by removing the key or not using the feature Legal claims and lawful requests Any information relevant to the request or claim Legitimate interests and compliance with law Where we rely on legitimate interests, we have assessed that the interest is not overridden by your rights and freedoms, and we keep the information involved to a minimum. You can object to that processing — see Section 14. 8. How long we keep information Category Retention Account, profile, and settings While your account exists. Deleted immediately when you delete your account in Settings. OAuth access and refresh tokens While the connection exists. On disconnect we attempt to revoke the grant with the provider, then delete our copy. AI provider key Until you remove it or delete your account. Scan results, findings, and severity summaries Up to 30 days from the scan, then deleted automatically by our retention job, or immediately on account deletion. MCP API keys Until revoked or deleted with your account. Only the hash and prefix are stored. Rate-limit counters Counters keyed to your account are deleted with it. Counters keyed to an IP address contain only that address and a count; they are overwritten in place as new requests arrive and are not linked to an account or used to build a profile. Audit and error logs Kept for a limited period for security, debugging, and abuse prevention, under our hosting provider's log-retention settings. They are not used to reconstruct a deleted account. Email delivery records and suppression list Delivery records are kept for a limited period for auditing and abuse prevention. An email address that bounced or unsubscribed is kept on a suppression list so we do not contact it again. Support and contact messages While needed to resolve your request and for a reasonable period afterward, then deleted. Waitlist email Until the beta opens to you, you ask to be removed, or we close the list. Billing and tax records Held by Polar for as long as accounting and tax law requires. These records survive account deletion. Backups Encrypted backups held by our database provider may contain a deleted account for a short period until they rotate out, after which the data is gone. Backups are not used to restore individual accounts. To decide how long to keep something, we consider what the information is, how sensitive it is, why we have it, whether we can achieve the same purpose with less, and what the law requires. When a retention period ends, we delete the information or irreversibly anonymise it. Deleting your account yourself. Go to Settings → Account → Delete Account. On confirmation, your account, encrypted tokens, stored AI key, MCP keys, scan history, schedule, Telegram link, and associated records are deleted through cascading deletion, and any active subscription is revoked first so you are not billed again. There is no waiting period and no email request required. 9. Who we share information with We do not sell your personal information, and we do not share it for advertising. We share it only with the providers that help us operate the Service, under contracts that limit them to processing it on our instructions, and with the providers you direct us to contact. Our current sub-processors are: Provider Purpose Information processed Location Cloudflare Application hosting and delivery (Cloudflare Pages), network security, bot checks on signup and forms (Turnstile), and aggregate request analytics IP address, request and response metadata, and request content as it passes through the edge Global edge network Supabase Authentication, Postgres database, and file storage Account details, encrypted tokens, scan results, API key hashes, and gallery images United States Polar Payment processing and merchant of record Billing name, address, tax identifier, payment method, and subscription status, collected directly by Polar United States Resend Transactional email delivery (verification, password reset) Email address and message content United States Telegram Opt-in drift-alert delivery Chat identifier and alert text (only after you link your chat; cleared on /disconnect) Global Ollama Cloud AI assistant, under your own provider key The prompts, text, code, or screenshots you submit to the assistant (transient; we do not store them) Depends on your provider account and settings GitHub, and the Supabase and Vercel accounts you connect Scanning, and applying the fixes you approve, at your direction The project material you authorised us to read or change Their own infrastructure Connecting a provider. When you connect Supabase, GitHub, or Vercel, we exchange data with that provider at your direction. Their handling of it is governed by their own agreements with you. Other disclosures. We may also disclose information where we are legally required to; where necessary to enforce our Terms or protect the rights, safety, or property of StackShield, our users, or the public; to professional advisers under confidentiality; and as part of an actual or prospective merger, acquisition, financing, or sale of assets. If a transaction would transfer your information to a new controller, we will tell you before your information becomes subject to a different privacy policy. Sub-processor changes. We will update this table when we add or replace a sub-processor that processes personal information, and we will notify active users by email or in-app notice before a change materially affects their data. 10. AI features and your own provider key AI is optional and bring-your-own-key. If you never connect a provider key, no content is sent to an AI provider. If you do connect one (currently Ollama Cloud), the key is encrypted at rest, is used only to serve your own requests, and is never returned to your browser. What is sent. When you use the assistant, we send the messages you write and anything you include in them — for example a code snippet, an error message, or a screenshot you attach — to your AI provider, together with the instructions that tell the model how to answer and our own product knowledge. We do not send your stored scan history, your other projects, or your OAuth tokens. What is not sent. Scans and security fixes are produced by our own detection rules and applied through the provider API you authorised. Running a scan or applying a fix does not send your source code to an AI provider. Storage. We do not store your assistant conversations. Your provider may retain and process them under its own terms, which you accepted when you created that key. We do not control that retention, so please check your provider's policy before pasting sensitive material. No training by us. We do not use your content to train AI models. We do not control whether your AI provider uses data under your own account; that is governed by your agreement with them. Please do not paste other people's personal data into the assistant. If you attach a screenshot, remove anything you are not entitled to share. 11. Storage and security OAuth access and refresh tokens and your AI provider key are stored encrypted at rest with AES-256-GCM , using a key held only in our server environment. They are never logged, never sent to your browser, and never stored in plain text. Data in transit is protected with TLS. StackShield MCP API keys are stored only as SHA-256 hashes; the raw key is shown once at creation and cannot be recovered afterwards. Least privilege. We request only the access needed for the features you use, and we ask you to approve the project, repository, or team at consent time. Tokens are refreshed server-side. When you disconnect, we attempt to revoke the grant with the provider — including revoking the GitHub OAuth grant and the Supabase refresh token — before deleting our copy. Redaction and minimisation. Logs are scrubbed of anything that looks like a token, key, secret, or password, and long values are truncated. Findings that involve a credential carry a masked fragment only. Raw file contents are not persisted. Access control. Production systems that store your data are reachable only with server-side credentials that never reach a browser, and our database enforces row-level security so one account cannot read another's records. Access is limited to what is necessary to operate the Service. No method of transmission or storage is perfectly secure, and no security tool can guarantee that nothing will go wrong. We cannot promise absolute security. If you believe your account or a connected token has been compromised, contact us immediately at contact@stackshield.org . 12. Security incidents If we become aware of a personal data breach affecting your information, we will notify affected users without undue delay, describing what happened, what information was involved, and what we are doing about it. Where the GDPR or UK GDPR applies, we will notify the relevant supervisory authority within 72 hours of becoming aware where the law requires it. Where the Kenya Data Protection Act applies, we will notify the Office of the Data Protection Commissioner and affected data subjects as that Act requires. We will take reasonable steps to contain, remediate, and learn from the incident. 13. International transfers StackShield is operated from Kenya, and our providers process information in the United States and on a global network. Your information may therefore be processed in a country other than your own, where privacy laws may differ. Where the GDPR or UK GDPR requires safeguards for a transfer outside the EEA or UK, we rely on appropriate mechanisms — such as Standard Contractual Clauses, the UK International Data Transfer Addendum, or a provider's approved transfer framework — together with technical measures such as encryption in transit and at rest. You can ask us for more detail about the safeguards that apply to your information. 14. Your choices and rights Choices you can exercise yourself, right now: Disconnect a provider from Settings. We revoke the grant where the provider supports it and delete our copy of the token. Unlink Telegram from Settings, or send /disconnect to the bot. Alerts stop immediately. Remove your AI key from Settings. Assistant features stop working until you connect a key again. Revoke an MCP API key from Settings. Tools using it lose access at once. Delete your account in Settings. Your account data and scan history are deleted immediately, and an active subscription is cancelled as part of deletion. Change your cookie choice by clearing site data and choosing again in the banner. Rights you can ask us to exercise. Wherever you live, you can ask us to: Confirm whether we hold personal information about you and give you a copy. Tell you the categories, sources, purposes, and recipients involved. Correct information that is inaccurate or incomplete. Delete information we no longer have a lawful reason to keep. Provide your information in a portable, machine-readable format. Restrict or object to processing based on legitimate interests. Withdraw consent you previously gave, such as Telegram alerts or AI features. Not be discriminated against for exercising these rights. Email contact@stackshield.org to make a request. We respond within 30 days, and we may ask for information to confirm that you control the account before we act. If a request would affect another person's information, we will remove that part rather than refuse the whole request. If we decline a request, we will tell you why and how to appeal. You can use an authorised agent to submit a request on your behalf. We may ask for written permission signed by you, or a power of attorney, and we may still need to verify your identity directly. If you are not satisfied with our response, you can complain to your local supervisory authority, the UK Information Commissioner's Office, or — if you are in Kenya — the Office of the Data Protection Commissioner. We would appreciate the chance to resolve your concern first. 15. U.S. state privacy rights notice This section applies to residents of U.S. states that have comprehensive privacy laws applicable to us, to the extent those laws grant the rights described below (the \"State Privacy Laws\"). It describes how we collect, use, and share personal information and the rights you may have. These rights are not absolute, and we may decline a request where the law permits. For this section, \"Personal Information\" means information that identifies, relates to, or could reasonably be linked with you, as those laws define it. It does not include information exempted from those laws, such as aggregated or de-identified data, or information about your business contacts acting in a commercial capacity where an exemption applies. Your rights Know and access. Request the categories of Personal Information we collect, the sources, the business purposes, the categories of third parties we disclose it to, and a copy of the specific information we hold about you. Correct. Ask us to correct inaccurate Personal Information. Delete. Ask us to delete Personal Information we collected from you. Portability. Receive a copy in a portable format, where the law provides that right. Opt out of sale or sharing. We do not sell Personal Information for money or other valuable consideration, and we do not share it for cross-context behavioural advertising. There is no sale or sharing to opt out of. Opt out of targeted advertising. We do not deliver targeted advertising based on your activity across other sites or services. Opt out of profiling. We do not use Personal Information for profiling or automated decision-making that produces legal or similarly significant effects. Scan grades are automated technical assessments of a project's configuration, not decisions about you. Appeal. Appeal a decision we make on your request. Nondiscrimination. Exercise these rights free from discrimination. We do not offer financial incentives for Personal Information. Categories of Personal Information we collect, use, and disclose The table below maps our practices to the categories used in the California Consumer Privacy Act (Cal. Civ. Code § 1798.140) and equivalent state laws, for the 12 months preceding the effective date of this policy and currently. Information you volunteer in free-form messages may contain other categories not listed. Category Examples Sources Purposes Disclosed to Sold or shared Identifiers Email address, user identifier, username, display name, IP address You, your browser, connected providers Service delivery, security, support, billing Cloudflare, Supabase, Resend, Polar, Telegram (if you opt in) No Customer records and commercial information Plan, subscription status, current period end, customer and subscription identifiers You, Polar Billing, plan administration, support Supabase, Polar No Internet or other network activity Requests, endpoints, timestamps, user agent, scan activity Your use of the Service Security, debugging, availability, aggregate improvement Cloudflare, Supabase No Geolocation (approximate) Region or city inferred from IP address Your network connection Security, rate limiting, abuse prevention Cloudflare No Sensitive Personal Information Account credentials (stored hashed by our auth provider) and API or OAuth tokens (encrypted) You, connected providers Authentication and service delivery only; not used to infer characteristics about you Supabase, Cloudflare No Professional or employment information Company or brand name you optionally add to reports You Personalising reports Supabase No Inferences We do not build consumer profiles or draw inferences about you — — — No We do not knowingly collect, sell, or share the Personal Information of consumers under 16 years of age. We do not use Sensitive Personal Information for any purpose other than providing the Service and securing it. We do not attempt to re-identify de-identified information except to test whether our de-identification complies with the law. Exercising your rights Submit requests to contact@stackshield.org with the subject line \"Privacy request.\" Describe what you want and include enough detail for us to locate your account. You can also delete your account and most of your information yourself in Settings, which is faster than a request. We may need to verify your identity before acting, generally by confirming control of the email address on the account or by asking you to take an action while signed in. Verification is proportionate to the sensitivity of the request. If you use an authorised agent, we may require proof of their authority. If we deny a request, you may appeal by replying to our decision with the word \"Appeal.\" We will respond in writing within the period the law allows, explaining the outcome and any further step available to you, including how to contact your state attorney general. Additional information for California residents Shine the Light. Under California Civil Code § 1798.83, California residents may ask a business with which they have a business relationship primarily for personal, family, or household purposes for the names of third parties to which it disclosed certain personal information for those third parties' direct marketing purposes, and the categories of information disclosed. We do not disclose personal information to third parties for their own direct marketing. If you wish to make a request anyway, email contact@stackshield.org with the statement \"Shine the Light Request,\" your first and last name, and your mailing address, and certify that you are a California resident. We will not accept these requests by telephone or facsimile. Global Privacy Control. We honour GPC signals as opt-out requests for sale or sharing, as required by applicable law. Because we neither sell nor share personal information, no further action is needed. Additional information for Nevada residents Nevada residents may opt out of the sale of certain personal information for monetary consideration. We do not engage in those sales. If you would like to record an opt-out for the future, email contact@stackshield.org . 16. Notice to European users This section applies to individuals in the European Economic Area and the United Kingdom. In this section, \"personal data\" has the meaning given in the GDPR and UK GDPR. Controller. Santa Singh Sehra, trading as StackShield, is the controller for the personal data described in Section 2 as it relates to your use of the Service. For technical material from your projects, we act as a processor on your instructions. You can reach us at the details in Section 21. Establishment and representative. We do not have an establishment in the EEA or the UK. We apply the GDPR and UK GDPR to the extent we offer the Service to individuals there or monitor their behaviour. Our processing is occasional, does not involve special-category data or large-scale monitoring, and is unlikely to result in a high risk to individuals within the meaning of Article 27(2), so we rely on that exemption from appointing a representative. If you are in Europe and want a local point of contact, email us and we will respond directly. Legal bases. Our legal bases are set out in Section 7. Where we rely on consent, you can withdraw it at any time; withdrawal does not affect processing that already happened. Where we rely on legitimate interests, you can object. Your rights. You may request access, correction, deletion, restriction, portability, or object to processing, and you may withdraw consent. You can exercise these through the controls in Section 14 or by emailing contact@stackshield.org . We may need to verify your identity. If we cannot fulfil a request, we will explain why, subject to legal limits. Complaints. You can complain to the data protection regulator in your habitual place of residence, place of work, or where the alleged infringement occurred. In the UK, that is the Information Commissioner's Office (Wycliffe House, Water Lane, Wilmslow, Cheshire SK9 5AF; telephone +44 303 123 1113; ico.org.uk). In the EEA, the contact details of your national regulator are available from the European Data Protection Board. We would welcome the chance to address your concern first. No automated decision-making with significant effects. We do not carry out automated decision-making or profiling that produces legal or similarly significant effects about you. Sensitive data. Please do not submit special-category data to us. If you choose to include it in a support message or assistant prompt, you consent to our processing it for the purpose you provided it, and you should not do so if you are not comfortable with that. 17. Notice to users in Kenya We are operated from Kenya, so the Kenya Data Protection Act 2019 applies to our processing of your personal data. We process it in line with the principles of that Act: lawfulness, fairness and transparency; purpose limitation; data minimisation; accuracy; storage limitation; integrity and confidentiality; and accountability. You have the rights described in Section 14, and under the Act you may also ask to be informed about how your data is used, object to processing, and request that we correct or delete data that is false or misleading. You may exercise these rights by emailing contact@stackshield.org and verifying that you control the account. If we transfer personal data outside Kenya, we do so with appropriate safeguards as required by the Act, including contractual protections and encryption. If you are not satisfied with our handling of a request or a complaint, you may contact the Office of the Data Protection Commissioner (ODPC) in Kenya. 18. Children The Service is not directed to anyone under 18, and we do not knowingly collect personal information from children. You must confirm that you are at least 18 when you sign up; we do not collect your date of birth. If we learn that an account belongs to someone under 18, we will close it and delete the associated data. If you are a parent or guardian and believe a child has given us personal information, contact us and we will delete it. 19. Other sites and services The Service contains links to other websites and integrates with third-party services, including the providers you connect, Polar's checkout, Telegram, GitHub, Vercel, Supabase, and Ollama. Those services are not operated by us, and their own privacy policies apply. We are not responsible for their practices. We encourage you to read the privacy policy of any service you use, especially before you send it sensitive material. 20. Changes to this policy We may update this policy as the beta evolves. We will change the \"Last updated\" date above, and for material changes we will notify active users by email or in-app notice before the change takes effect. If a change would involve using your personal information for a new purpose, we will ask for your consent first where the law requires it. Continuing to use the Service after a change takes effect means you accept the updated policy; if you do not accept it, you can delete your account at any time. 21. How to contact us For privacy questions, data requests, security reports, or to ask for a data processing agreement: Email: contact@stackshield.org Operator: Santa Singh Sehra, trading as StackShield, Kenya Subject line for requests: \"Privacy request\" or \"Security report\", so it reaches the right queue You can also review our Terms of Service , Cookie Policy , and Refund Policy . If you have a question about an application we scanned, please contact the operator of that application — we cannot act on their behalf. About · Guides · Terms · Privacy · Cookies · Contact · Pricing · Refund · Accessibility · Receipt Gallery © 2027 StackShield",
+        "lang": "en",
+        "quality": 7
+      },
+      {
+        "kind": "cookies",
+        "url": "https://stackshield.org/cookies",
+        "linkText": "Cookies",
+        "status": 200,
+        "error": null,
+        "finalUrl": "https://stackshield.org/cookies",
+        "contentType": "text/html; charset=utf-8",
+        "pdf": false,
+        "textLength": 833,
+        "text": "Cookie Policy — StackShield Skip to main content STACKSHIELD About Terms Privacy Cookies Accessibility Contact Last updated: 1970-01-01 Cookie Policy Essential cookies We use session and authentication cookies to keep you signed in and to remember your consent preferences. These cookies are required for StackShield to function and cannot be disabled. Analytics cookies We may use anonymous analytics cookies to understand which features are used and to improve the product. These are optional and only set if you accept the cookie banner. Your choice On your first visit you'll see an Accept / Decline banner. Your preference is stored in your browser's localStorage and can be reset by clearing site data. About · Guides · Terms · Privacy · Cookies · Contact · Pricing · Refund · Accessibility · Receipt Gallery © 2027 StackShield",
+        "lang": "en"
+      },
+      {
+        "kind": "terms",
+        "url": "https://stackshield.org/terms",
+        "linkText": "Terms",
+        "status": 200,
+        "error": null,
+        "finalUrl": "https://stackshield.org/terms",
+        "contentType": "text/html; charset=utf-8",
+        "pdf": false,
+        "textLength": 15188,
+        "text": "Terms of Service — StackShield Skip to main content STACKSHIELD About Terms Privacy Cookies Accessibility Contact Last updated: October 30, 2026 Terms of Service These Terms of Service (\"Terms\") are an agreement between you and Santa Singh Sehra, an individual operator based in Kenya (\"StackShield,\" \"we,\" \"us,\" or \"our\"). They govern your use of stackshield.org and the StackShield security scanning and remediation service (the \"Service\"). By creating an account — which requires accepting these Terms, accepting our Privacy Policy , and confirming that you are at least 18 — or by connecting a Supabase, GitHub, or Vercel account, you agree to them. If you do not agree, please do not use the Service. The short version StackShield is beta software. It may contain bugs, change without notice, or be discontinued. There is no uptime guarantee. Nothing changes in your accounts without your approval — except low-risk fixes you explicitly opt into auto-merging. AI output can be wrong. You review every proposed fix before it is applied, and you are responsible for that review. Paid plans renew monthly until you cancel. You can cancel at any time from Billing . You own your code and data. We process them only to deliver the scans and fixes you ask for. We do not sell your data. We limit our liability and the Service is provided \"as is.\" No security tool can promise complete protection. The rest of this page explains these points in full. Where a summary above and a detailed section disagree, the detailed section applies. 1. Beta status StackShield is currently in a limited beta , capped at 100 accounts. The Service is offered for evaluation and: May contain bugs, incomplete features, or behavior that changes without notice. Has no guaranteed uptime and no service-level agreement (SLA). May be modified, suspended, or discontinued at any time during the beta. May be closed to new signups once the beta cohort is full. We will make reasonable efforts to notify active beta users by email or in-app notice before changes that materially affect their access to the Service or their data. 2. Who can use the Service You must be at least 18 years old and legally able to enter into a binding contract to create an account or use the Service. You confirm your age when you sign up, and we do not collect your date of birth. Accounts must be created and used by an individual — automated registration is not permitted. The Service is not directed to children, and if we learn that an account belongs to someone under 18, we will close it. You may not use the Service if you are barred from receiving it under the laws that apply to you. 3. What the Service does — and does not do StackShield connects to the Supabase, GitHub, and/or Vercel accounts you choose to authorize and looks for common misconfigurations — including exposed keys, disabled Row Level Security, and open CORS policies — then proposes fixes for what it finds. Depending on your plan and settings, the Service can also run scheduled rescans (daily or weekly, at a time you choose) and alert you by Telegram when new issues appear, generate a shareable security badge, produce remediation receipts, and expose the StackShield MCP server so AI tools such as Claude Code or Cursor can run scans as you using a revocable API key. The Service is one layer of defense, not a guarantee . It does not perform a full security audit, it does not detect every vulnerability class, and it is not a substitute for code review, penetration testing, or professional security advice. Findings reflect the configuration and code visible to the Service at the time of a scan and may become outdated the moment your project changes. 4. Accounts and connected services You are responsible for keeping your StackShield login credentials secure, for all activity under your account, and for the accuracy of the information you give us. By connecting a third-party account, you grant StackShield permission to access it through the OAuth tokens you approve, solely to perform the scans and fixes you request. You confirm that you own the accounts and projects you connect or that you have the owner's permission to connect them. You may revoke our access at any time from your StackShield settings or directly within the connected service. Revoking access disables the related functionality. Your use of Supabase, GitHub, Vercel, Telegram, and any AI provider remains governed by their own terms, and you are responsible for complying with them. 5. Fixes require your approval StackShield does not change your connected Supabase, GitHub, or Vercel accounts without your explicit confirmation of the exact proposed change — with one exception: if you turn on \"auto-merge low-risk fixes,\" approved low-risk pull requests may be merged automatically. Fixes marked \"needs-review\" always wait for your explicit approval, even when auto-merge is enabled. An unapproved change reaching your account would be a product bug, not intended behavior — please report it to contact@stackshield.org immediately. 6. Your responsibilities You are responsible for: Reviewing the exact change shown before confirming it. Testing fixes in a non-production or staging environment first, where practical, and verifying that they work for your application. Keeping your own backups so that a failed or incorrect change is recoverable. Having the legal authority to connect and scan the accounts and projects you authorize. Complying with the terms of Supabase, GitHub, Vercel, Telegram, and any AI provider you connect. 7. Bring your own AI provider key (BYOK) AI-assisted fix analysis runs on an AI provider account that you connect and pay for separately (currently Ollama Cloud). Your key is encrypted at rest and used only to serve your own requests. You are responsible for your AI provider costs, usage limits, and compliance with that provider's terms. StackShield does not include AI usage costs in any plan, does not mark up AI usage, and is not responsible for charges incurred on your connected key. Your plan's monthly AI fix allowance (for example, 20 fixes per month on Starter and 200 on Pro) is described on our pricing page . 8. AI-generated output Scan findings, proposed fixes, and remediation suggestions are generated by third-party AI models under your own BYOK credentials. We design our prompts and validation logic to produce accurate, safe output, but AI-generated content may be incomplete, inaccurate, or contain unintended side effects . We do not guarantee the correctness, completeness, or safety of any AI-generated output and are not liable for harm caused by applying such output without your own verification. 9. Plans, prices, and automatic renewal The plans, prices, and included features currently offered are those shown on our pricing page , and the price displayed when you subscribe is the price that applies to you. Prices are in US Dollars and exclude any taxes that may apply; applicable taxes are calculated at checkout based on your billing location. Paid plans are billed through our payment processor, Polar, which acts as merchant of record and handles payment collection, invoicing, and sales tax. Paid subscriptions renew automatically at the start of each monthly billing period until you cancel , and the renewal amount is shown next to the subscribe button before you commit. 10. Cancellation You may cancel at any time from Billing in your account. Cancellation takes effect at the end of the current billing period: you keep access until then, and no further charges are made. Deleting your account also cancels any active subscription automatically (see Section 5 of our Privacy Policy ). We do not require an email or phone request to cancel, and you do not have to give a reason. 11. Refunds Payments already made are generally non-refundable, and we do not pro-rate unused time when you cancel mid-cycle. Exceptional cases — for example, a charge caused by a billing error on our side — are reviewed individually when you contact us within 30 days of the charge. Our full cancellation and refund policy, including the EU/UK 14-day right of withdrawal and how it applies to immediate access to a digital service, is set out on our Refund Policy page. Nothing in these Terms limits a refund or withdrawal right you have under mandatory consumer law. 12. Plan changes, failed payments, and price changes Upgrades take effect immediately: Polar credits the unused portion of your current plan and charges the prorated difference for the rest of the current billing period to the payment method on file when you confirm the change. You are shown the amount before that charge is made, and your next renewal is at the new plan's full price. Downgrades also take effect immediately, and the unused portion of the higher plan is credited toward future invoices rather than refunded. If your payment method cannot be charged for a plan change or renewal, we may retry the charge, suspend paid features, or move the account back to the Free plan; access granted while a payment is pending does not waive the payment obligation. We may change plan prices. For existing subscribers we will give notice by email or in-app before a new price takes effect, and the new price applies from your next renewal after that notice. If you do not want to continue at the new price, you may cancel before the renewal date as described in Section 10. Beta pricing and any \"founding user\" terms are honored as stated at signup unless we notify you otherwise in advance. 13. Acceptable use You agree not to: Connect, scan, or fix any account, project, or system you are not authorized to access. Use the Service to gain unauthorized access to any system, or in a way that breaks the law or a third party's rights. Circumvent usage limits, rate limits, the beta signup cap, or the bot-protection checks on our signup and scanning surfaces. Resell, sublicense, or provide the Service to others as your own product, or use it to attack, overload, or probe systems you do not own. Upload or transmit malware, or attempt to compromise the integrity or security of the Service itself. Abuse our staff, use our notification channels (including Telegram) to send spam, or use the Service for any purpose other than securing projects you are responsible for. We may suspend or terminate accounts that violate this section. Where practical, we will tell you why. 14. Your content and our intellectual property You keep everything you bring. Your code, configuration, project data, and connected-account data remain yours. You grant us a limited, non-exclusive license to access, process, and display that material only as needed to operate the Service for you — running the scans and fixes you request — and as described in our Privacy Policy . That license ends when your data is deleted. We keep what we build. The Service, including its software, design, prompts, detection rules, and the StackShield name and marks, belongs to us and our licensors. These Terms do not grant you any ownership of, or right to copy, resell, or reuse, the Service or its components. You may not use our marks for promotional purposes without written permission. Feedback is welcome and non-confidential. If you send us suggestions, we may use them to improve the Service without obligation or compensation to you. 15. Availability, changes, and no warranty We may add, change, or remove features during the beta, and we may suspend the Service for maintenance or because of an incident. The Service is provided \"as is\" and \"as available,\" without warranty of any kind, express or implied, including any implied warranty of merchantability, fitness for a particular purpose, or non-infringement. We do not warrant that all vulnerabilities will be detected, that every proposed fix will be correct, complete, or free of side effects, or that the Service will be uninterrupted, secure, or error-free. 16. Limitation of liability To the maximum extent permitted by law: StackShield and its operator are not liable for indirect, incidental, special, consequential, or punitive damages, or for lost profits, lost revenue, lost data, downtime, or security incidents, arising from your use of the Service. Our total liability for all claims relating to the Service is limited to the greater of (a) the amount you paid us in the 12 months before the claim or (b) USD $100. This cap does not apply where a change we applied to your account without your review and approval caused the harm. Nothing in these Terms limits liability that cannot lawfully be limited, and nothing here reduces your mandatory consumer rights. 17. Indemnification You agree to indemnify and hold StackShield harmless from third-party claims, damages, and reasonable expenses arising from: (a) your misuse of the Service, (b) your breach of these Terms, or (c) your connecting or scanning accounts and projects you were not authorized to connect. 18. Termination You may stop using the Service and delete your account at any time. We may suspend or terminate an account that violates these Terms, abuses the Service, attempts to compromise its integrity, or where we are required to do so by law. On termination, your right to use the Service ends, and we delete your data as described in our Privacy Policy . Sections 8 (AI-generated output), 14 (content and intellectual property), 15 (no warranty), 16 (limitation of liability), 17 (indemnification), and 20 (governing law) survive termination. 19. Changes to these Terms We may update these Terms as the beta evolves. We will update the \"Last updated\" date above, and for material changes we will notify active users by email or in-app notice before the changes take effect. Continuing to use the Service after a change takes effect means you accept the updated Terms. If you do not accept them, you may cancel and stop using the Service. 20. Governing law and disputes These Terms are governed by the laws of the Republic of Kenya, without regard to conflict-of-law principles, and mandatory consumer protections in your country of residence still apply to you. Before starting formal proceedings, please contact us at contact@stackshield.org so we can try to resolve the issue informally. If we cannot, disputes are subject to the exclusive jurisdiction of the courts of Nairobi, Kenya. 21. General Severability: if any provision is found unenforceable, the rest remain in effect. No waiver: if we do not enforce a provision, we do not give up the right to enforce it later. Entire agreement: these Terms, together with our Privacy Policy , Refund Policy , and Cookie Policy , are the entire agreement between you and StackShield about the Service. Assignment: you may not assign these Terms without our consent; we may assign them in connection with a merger, acquisition, or sale of assets, and we will notify you if that happens. Force majeure: we are not liable for delay or failure caused by events beyond our reasonable control. 22. Contact Questions about these Terms: contact@stackshield.org About · Guides · Terms · Privacy · Cookies · Contact · Pricing · Refund · Accessibility · Receipt Gallery © 2027 StackShield",
+        "lang": "en"
+      },
+      {
+        "kind": "contact",
+        "url": "https://stackshield.org/contact",
+        "linkText": "Contact",
+        "status": 200,
+        "error": null,
+        "finalUrl": "https://stackshield.org/contact",
+        "contentType": "text/html; charset=utf-8",
+        "pdf": false,
+        "textLength": 339,
+        "text": "Contact — StackShield Skip to main content STACKSHIELD Contact Questions, security reports, or feedback? We're here to help. contact@stackshield.org Reach out directly and we'll get back to you as soon as possible. About · Guides · Terms · Privacy · Cookies · Contact · Pricing · Refund · Accessibility · Receipt Gallery © 2027 StackShield",
+        "lang": "en"
+      },
+      {
+        "kind": "accessibility",
+        "url": "https://stackshield.org/accessibility",
+        "linkText": "Accessibility",
+        "status": 200,
+        "error": null,
+        "finalUrl": "https://stackshield.org/accessibility",
+        "contentType": "text/html; charset=utf-8",
+        "pdf": false,
+        "textLength": 3768,
+        "text": "Accessibility Statement — StackShield Skip to main content STACKSHIELD About Terms Privacy Cookies Accessibility Contact Last updated: November 17, 2026 Accessibility Statement StackShield is committed to ensuring digital accessibility for all users, including people with disabilities. We are continually improving the user experience for everyone and applying the relevant accessibility standards. Conformance status We aim for WCAG 2.1 Level AA conformance across the StackShield web application. This statement describes where the product stands today rather than a claim of full conformance: the known limitations below are the gaps we are aware of, and we welcome reports of ones we have missed. StackShield is a website. It does not rely on audio, video, or timed interaction, so the accessibility work that matters most here is structure, labelling, keyboard operation, and contrast — the things a screen reader, braille display, or switch device needs in order to convey the page. What we've done Semantic HTML — Pages use a heading hierarchy, landmark regions (header, navigation, main, footer), native buttons and links, and a skip link that moves focus to the main content. Form labels — Inputs have an associated label or an accessible name, required fields are marked, and validation errors are announced when they appear. Keyboard navigation — All interactive elements (buttons, links, form inputs, dialogs) are reachable and operable via keyboard alone. Focus indicators are visible. Color contrast — Text and interactive elements meet or exceed the 4.5:1 contrast ratio for normal text and 3:1 for large text. Screen reader support — Native HTML is used first, with ARIA only where it fills a gap. Errors, sign-in progress, scan progress, and assistant replies are exposed as live regions, so they are announced instead of appearing silently. Error identification — Form errors are described in text and announced as soon as they appear, rather than only changing colour or position. Responsive design — The application is usable across viewport sizes from 320px to 2560px+. Known limitations We are aware of the following areas where accessibility can be improved: Terminal-style scan output — The live scan terminal is a monospace scrolling log. It is exposed as a polite live region and we provide a summary view alongside it, but long runs produce a lot of announcements. Downloadable checklist PDF — Our readiness checklist is delivered as a PDF, which may not be fully tagged for screen readers. Email us and we will send an accessible version. Bot protection — Cloudflare Turnstile runs on signup and our forms. It is a third-party challenge and can be a barrier for some users; contact us if you cannot complete it. Third-party content — Some pages link to external services (Supabase, GitHub, Vercel, Polar) whose accessibility we do not control. Testing approach We test accessibility using: Manual keyboard-only navigation testing axe DevTools automated scanning WAVE Web Accessibility Evaluation Tool Browser zoom testing up to 200% Screen reader testing (VoiceOver on macOS) Feedback We welcome your feedback on the accessibility of StackShield. If you encounter an accessibility barrier or have suggestions for improvement, please contact us at contact@stackshield.org . We take all accessibility reports seriously and aim to respond within 5 business days. Enforcement If you are not satisfied with our response, you have the right to escalate your concern. Depending on your jurisdiction, you may contact your national accessibility enforcement body. We are committed to working with you to resolve any issues. About · Guides · Terms · Privacy · Cookies · Contact · Pricing · Refund · Accessibility · Receipt Gallery © 2027 StackShield",
+        "lang": "en"
+      },
+      {
+        "kind": "returns",
+        "url": "https://stackshield.org/refund",
+        "linkText": "Refund",
+        "status": 200,
+        "error": null,
+        "finalUrl": "https://stackshield.org/refund",
+        "contentType": "text/html; charset=utf-8",
+        "pdf": false,
+        "textLength": 2508,
+        "text": "Refund Policy — StackShield Skip to main content STACKSHIELD About Terms Privacy Cookies Accessibility Contact Last updated: 1970-01-01 Refund Policy Thank you for choosing StackShield. We strive to provide the best experience possible for our users. Please read our policy regarding cancellations and refunds carefully. 1. Subscription Billing and Cancellations StackShield operates on a subscription-based model. You are billed in advance on a recurring monthly or annual basis, depending on the plan you select. Cancellation: You can cancel your subscription at any time directly through your account dashboard. Effect of Cancellation: Upon cancellation, your subscription will remain active, and you will retain full access to all paid features until the end of your current billing cycle. No further recurring charges will be applied. 2. No Refunds (All Sales Are Final) Except as explicitly required by applicable law, all payments made to StackShield are non-refundable. We do not offer pro-rated refunds or credits for partial months of service, downgraded plans, or unused time on an active subscription. To prevent being charged for your next billing period, please ensure you cancel your subscription before your automatic renewal date. 3. Regional Exceptions (EU & UK Customers) If you reside in the European Union, the United Kingdom, or another jurisdiction with mandatory local consumer protection laws, you may be entitled to a refund under specific circumstances: Right of Withdrawal: Under EU/UK consumer law, you have a right to cancel your subscription within 14 days of your initial purchase. Waiver of Right: Please note that when you purchase a digital subscription and immediately access or utilize the StackShield services, you explicitly consent to the immediate performance of the service and acknowledge that you waive your 14-day right of withdrawal. 4. Exceptional Circumstances We value our community and understand that unique situations can happen. If you believe your account was billed in error due to a technical glitch or system malfunction on our end, please reach out to our support team within 30 days of the charge. We review these rare instances on a case-by-case basis. 5. Contact Us If you have any questions about your billing, subscriptions, or need assistance canceling your account, please contact us at: Email: contact@stackshield.org About · Guides · Terms · Privacy · Cookies · Contact · Pricing · Refund · Accessibility · Receipt Gallery © 2027 StackShield",
+        "lang": "en"
+      }
+    ],
+    "renderedPages": [],
+    "linksByKind": {
+      "contact": [
+        {
+          "href": "https://stackshield.org/contact",
+          "text": "Contact"
+        }
+      ],
+      "terms": [
+        {
+          "href": "https://stackshield.org/terms",
+          "text": "Terms"
+        }
+      ],
+      "privacy": [
+        {
+          "href": "https://stackshield.org/privacy",
+          "text": "Privacy"
+        }
+      ],
+      "cookies": [
+        {
+          "href": "https://stackshield.org/cookies",
+          "text": "Cookies"
+        }
+      ],
+      "returns": [
+        {
+          "href": "https://stackshield.org/refund",
+          "text": "Refund"
+        }
+      ],
+      "accessibility": [
+        {
+          "href": "https://stackshield.org/accessibility",
+          "text": "Accessibility"
+        }
+      ]
+    },
+    "robots": {
+      "status": 200,
+      "body": "# As a condition of accessing this website, you agree to abide by the following\n# content signals:\n\n# (a)  If a Content-Signal = yes, you may collect content for the corresponding\n#      use.\n# (b)  If a Content-Signal = no, you may not collect content for the\n#      corresponding use.\n# (c)  If the website operator does not include a Content-Signal for a\n#      corresponding use, the website operator neither grants nor restricts\n#      permission via Content-Signal with respect to the corresponding use.\n\n# The content signals and their meanings are:\n\n# search:   building a search index and providing search results (e.g., returning\n#           hyperlinks and short excerpts from your website's contents). Search does not\n#           include providing AI-generated search summaries.\n# ai-input: inputting content into one or more AI models (e.g., retrieval\n#           augmented generation, grounding, or other real-time taking of content for\n#           generative AI search answers).\n# ai-train: training or fine-tuning AI models.\n# use:      how AI systems may consume the content (immediate, reference, or full).\n\n# ANY RESTRICTIONS EXPRESSED VIA CONTENT SIGNALS ARE EXPRESS RESERVATIONS OF\n# RIGHTS UNDER ARTICLE 4 OF THE EUROPEAN UNION DIRECTIVE 2019/790 ON COPYRIGHT\n# AND RELATED RIGHTS IN THE DIGITAL SINGLE MARKET.\n\n# BEGIN Cloudflare Managed content\n\n\nUser-agent: *\nContent-Signal: search=yes,ai-train=no,use=reference\nAllow: /\n\n# Training crawlers\nUser-agent: Amazonbot\nDisallow: /\n\nUser-agent: Applebot-Extended\nDisallow: /\n\nUser-agent: Bytespider\nDisallow: /\n\nUser-agent: CCBot\nDisallow: /\n\nUser-agent: ClaudeBot\nDisallow: /\n\nUser-agent: Diffbot\nDisallow: /\n\nUser-agent: Google-Extended\nDisallow: /\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: omgili\nDisallow: /\n\nUser-agent: anthropic-ai\nDisallow: /\n\nUser-agent: Claude-Web\nDisallow: /\n\nUser-agent: cohere-ai\nDisallow: /\n\nUser-agent: MistralAI-Training\nDisallow: /\n\nUser-agent: meta-externalagent\nDisallow: /\n\nUser-agent: GoogleOther\nDisallow: /\n\nUser-agent: Baiduspider\nDisallow: /\n\nUser-agent: PetalBot\nDisallow: /\n\nUser-agent: AwarioSmartBot\nUser-agent: AwarioRssBot\nDisallow: /\n\nUser-agent: Google-CloudVertexBot\nDisallow: /\n\nUser-agent: QualifiedBot\nDisallow: /\n\nUser-agent: Cotoyogi\nDisallow: /\n\nUser-agent: ICC-Crawler\nDisallow: /\n\nUser-agent: atlassian-bot\nDisallow: /\n\nUser-agent: FishBot\nDisallow: /\n\nUser-agent: BorderxBot\nDisallow: /\n\nUser-agent: NavuBot\nDisallow: /\n\nUser-agent: SemrushBot-SWA\nDisallow: /\n\nUser-agent: WARDBot\nDisallow: /\n\nUser-agent: magpie-crawler\nDisallow: /\n\nUser-agent: KimiBot\nDisallow: /\n\nUser-agent: CitibotSiteCrawler\nDisallow: /\n\n# END Cloudflare Managed Content\n\n# ── Default rules for all crawlers ──\nUser-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /billing\nDisallow: /settings\nDisallow: /scan$\nDisallow: /reset-password\nDisallow: /forgot-password\n\n# ── AI crawlers (GEO): explicitly allowed to read all public pages ──\n# Being crawlable by these bots is what gets StackShield cited by\n# ChatGPT, Claude, Perplexity, Gemini, and Google AI Overviews.\nUser-agent: GPTBot\nUser-agent: OAI-SearchBot\nUser-agent: ChatGPT-User\nUser-agent: ClaudeBot\nUser-agent: Claude-User\nUser-agent: Claude-SearchBot\nUser-agent: anthropic-ai\nUser-agent: PerplexityBot\nUser-agent: Perplexity-User\nUser-agent: Google-Extended\nUser-agent: Applebot-Extended\nUser-agent: CCBot\nUser-agent: meta-externalagent\nAllow: /\nAllow: /scan-instant\nDisallow: /api/\nDisallow: /billing\nDisallow: /settings\nDisallow: /scan$\nDisallow: /reset-password\nDisallow: /forgot-password\n\nSitemap: https://stackshield.org/sitemap.xml\n"
+    },
+    "sitemap": {
+      "url": "https://stackshield.org/sitemap.xml",
+      "inRobots": true,
+      "status": 200,
+      "valid": true,
+      "urls": 17,
+      "lastmod": true,
+      "index": false
+    },
+    "llms": {
+      "status": 200,
+      "present": true,
+      "size": 1954,
+      "sample": "# StackShield\n\n> Pre-launch security checks for vibe-coded apps. Connect Supabase, GitHub, or Vercel to catch leaked keys, broken RLS, and open CORS before shipping.\n\nStackShield is a safety net for apps built with vibe-coding tools like Lovable, Bolt, v0, and Cursor. It scans your connected project"
+    },
+    "securityTxt": {
+      "status": 404,
+      "body": null
+    },
+    "notFound": {
+      "path": "/__kagicyber_qm5d39jx",
+      "status": 404,
+      "sample": "StackShield — Pre-launch security checks for vibe-coded apps Skip to main content 404 Page not found The page you're looking for doesn't exist or has been moved. Go home"
+    },
+    "linkCheck": [
+      {
+        "url": "https://stackshield.org/login",
+        "status": 200,
+        "error": null
+      },
+      {
+        "url": "https://stackshield.org/receipt-gallery",
+        "status": 200,
+        "error": null
+      },
+      {
+        "url": "https://stackshield.org/guides",
+        "status": 200,
+        "error": null
+      },
+      {
+        "url": "https://stackshield.org/guides/supabase-rls-not-working",
+        "status": 200,
+        "error": null
+      },
+      {
+        "url": "https://stackshield.org/guides/leaked-api-keys-vibe-coded-app",
+        "status": 200,
+        "error": null
+      },
+      {
+        "url": "https://stackshield.org/guides/vibe-coding-security-risks",
+        "status": 200,
+        "error": null
+      },
+      {
+        "url": "https://stackshield.org/about",
+        "status": 200,
+        "error": null
+      },
+      {
+        "url": "https://stackshield.org/signup",
+        "status": 200,
+        "error": null
+      }
+    ],
+    "scripts": [
+      {
+        "url": "https://stackshield.org/assets/index-WPMlKHzt.js",
+        "status": 200,
+        "size": 330285,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/rolldown-runtime-B0Z9INg1.js",
+        "status": 200,
+        "size": 901,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/useStore-CiCX_4L5.js",
+        "status": 200,
+        "size": 9670,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/createServerFn-DJbJx-xS.js",
+        "status": 200,
+        "size": 38017,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/createLucideIcon-Lo0XXCHH.js",
+        "status": 200,
+        "size": 20514,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/invariant-DEEwAagU.js",
+        "status": 200,
+        "size": 60,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/not-found-DIgawKw1.js",
+        "status": 200,
+        "size": 55,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/redirect-Dhm19zUi.js",
+        "status": 200,
+        "size": 500,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/jsx-runtime-B74pBk57.js",
+        "status": 200,
+        "size": 435,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/useNavigate-CeLxDnfD.js",
+        "status": 200,
+        "size": 232,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/createMiddleware-DQnh37QV.js",
+        "status": 200,
+        "size": 307,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/client-BUrgGMqL.js",
+        "status": 200,
+        "size": 210795,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/QueryClientProvider-CHYK3aZS.js",
+        "status": 200,
+        "size": 460,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/filter-props-pK6SJek-.js",
+        "status": 200,
+        "size": 1488,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/shield-check-DmLzjI0K.js",
+        "status": 200,
+        "size": 320,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/preload-helper-Czpn1I53.js",
+        "status": 200,
+        "size": 1196,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/Footer-BECFxBz7.js",
+        "status": 200,
+        "size": 1922,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/routes-BkKeqLfr.js",
+        "status": 200,
+        "size": 39742,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/useServerFn-ClE82a7A.js",
+        "status": 200,
+        "size": 412,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/arrow-right-DEZmo6hy.js",
+        "status": 200,
+        "size": 165,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/check-48asiUh4.js",
+        "status": 200,
+        "size": 124,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/circle-check-CUUYFrV5.js",
+        "status": 200,
+        "size": 178,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/loader-circle-DUf8U8xb.js",
+        "status": 200,
+        "size": 144,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/terminal-TCrUp8kD.js",
+        "status": 200,
+        "size": 162,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/zap-Cyhp9H7g.js",
+        "status": 200,
+        "size": 262,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/billing.functions-BupHA8mm.js",
+        "status": 200,
+        "size": 549,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/polar.functions-CXySMJtc.js",
+        "status": 200,
+        "size": 835,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/routes-CiCsOfIr.js",
+        "status": 200,
+        "size": 493,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/routes-tw_C55Tw.js",
+        "status": 200,
+        "size": 707,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      },
+      {
+        "url": "https://stackshield.org/assets/auth-middleware-jScsstZa.js",
+        "status": 200,
+        "size": 88,
+        "sourceMap": null,
+        "cacheControl": "public, max-age=31536000, immutable"
+      }
+    ],
+    "thirdPartyScripts": [],
+    "sourceMaps": [],
+    "tls": {
+      "ok": true,
+      "authorized": true,
+      "authorizationError": null,
+      "protocol": "TLSv1.3",
+      "subject": "stackshield.org",
+      "issuer": "Google Trust Services",
+      "validFrom": "Nov  6 10:47:03 2026 GMT",
+      "validTo": "Feb  4 11:46:57 2027 GMT",
+      "san": "DNS:stackshield.org",
+      "daysLeft": 34
+    },
+    "legacyTls": false,
+    "dns": {
+      "domain": "stackshield.org",
+      "mx": [
+        "route3.mx.cloudflare.net",
+        "route1.mx.cloudflare.net",
+        "route2.mx.cloudflare.net"
+      ],
+      "caa": [],
+      "spf": [
+        "v=spf1 include:_spf.mx.cloudflare.net ~all"
+      ],
+      "dmarc": [
+        "v=DMARC1; p=none; pct=100; rua=mailto:dmarcreports@lovable.dev"
+      ],
+      "resolved": true
+    },
+    "dnsDeep": {
+      "mx": [
+        {
+          "exchange": "route1.mx.cloudflare.net",
+          "priority": 64
+        },
+        {
+          "exchange": "route2.mx.cloudflare.net",
+          "priority": 50
+        },
+        {
+          "exchange": "route3.mx.cloudflare.net",
+          "priority": 93
+        }
+      ],
+      "dkimSelectors": [
+        "k2"
+      ],
+      "mtaSts": false,
+      "tlsRpt": false,
+      "caa": [],
+      "dnssec": false
+    },
+    "subdomains": null,
+    "browser": null
+  }
+}
